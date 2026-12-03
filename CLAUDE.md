@@ -23,7 +23,8 @@ npm test                # backend tests
 ```
 Inside `backend/`:
 ```
-npm run db:reset                                            # schema.sql + seed (erases the database in DATABASE_URL)
+npm run db:reset                                            # schema.sql + full demo seed (erases the database in DATABASE_URL)
+npm run db:reset:clean                                      # schema.sql + clean start: admin, 1 restaurant + menu, settings only
 node --env-file-if-exists=.env --test test/orders.test.js   # one test file
 node --env-file-if-exists=.env --test --test-name-pattern="cancel" test/orders.test.js   # matching tests only
 ```

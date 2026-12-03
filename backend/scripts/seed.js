@@ -5,7 +5,8 @@
 // demo SHA-256 password hashes with bcrypt hashes, and inserts everything in one transaction.
 // Demo orders and shifts in mock.js are dated "today", so re-run `npm run db:reset` before a demo.
 //
-// Usage: npm run db:seed   (after npm run db:schema)
+// Usage: npm run db:seed           (after npm run db:schema) – the full demo data (the tests need this)
+//        npm run db:seed -- --clean                         – a clean start, see cleanStart() below
 
 import { mkdtemp, readFile, writeFile, cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -47,7 +48,38 @@ async function loadMock() {
   return import(pathToFileURL(path.join(dir, 'mock.js')).href)
 }
 
+// Clean start (--clean): only what the app needs to work, so the team adds everything else by hand.
+// Kept: the admin account (who can approve operators and create riders; customers sign up themselves),
+// one restaurant with its menu, and the settings (barangays + fees, cuisines, rates, gas tiers, deductions).
+// Left out: every other user, restaurant and menu, and all orders, shifts, reviews and notifications.
+const CLEAN_ADMIN_EMAIL = 'admin@sonic.ph'
+const CLEAN_RESTAURANT = 'Crispy Crust Pizzeria'
+const SETTINGS_TABLES = ['barangays', 'cuisine_types', 'rate_settings', 'gas_allowance_tiers', 'deduction_types']
+
+function cleanStart(mock) {
+  const restaurant = mock.restaurants.find((r) => r.name === CLEAN_RESTAURANT)
+  const admin = mock.users.find((u) => u.email === CLEAN_ADMIN_EMAIL)
+  if (!restaurant || !admin) throw new Error(`mock.js has no "${CLEAN_RESTAURANT}" or ${CLEAN_ADMIN_EMAIL}`)
+
+  const ofRestaurant = (rows) => rows.filter((r) => r.restaurant_id === restaurant.restaurant_id)
+  const categories = ofRestaurant(mock.menu_categories)
+  const categoryIds = categories.map((c) => c.menu_category_id)
+  const data = {
+    users: [admin],
+    restaurants: [restaurant],
+    restaurant_cuisines: ofRestaurant(mock.restaurant_cuisines),
+    restaurant_hours: ofRestaurant(mock.restaurant_hours),
+    menu_categories: categories,
+    menu_items: mock.menu_items.filter((i) => categoryIds.includes(i.menu_category_id)),
+  }
+  for (const table of SETTINGS_TABLES) data[table] = mock[table]
+  return data // every table not listed here stays empty
+}
+
+const clean = process.argv.includes('--clean')
 const mock = await loadMock()
+const data = clean ? cleanStart(mock) : mock
+if (clean) console.log(`Clean start: only ${CLEAN_ADMIN_EMAIL}, ${CLEAN_RESTAURANT} and its menu, plus the settings.`)
 const client = new pg.Client({ connectionString: process.env.DATABASE_URL })
 await client.connect()
 await client.query("SET TIME ZONE 'Asia/Manila'")
@@ -57,7 +89,7 @@ const demoHash = await bcrypt.hash(DEMO_PASSWORD, 10)
 try {
   await client.query('BEGIN')
   for (const table of TABLES) {
-    let rows = mock[table]
+    let rows = data[table]
     if (!Array.isArray(rows) || rows.length === 0) continue
 
     // Some mock reviews point to orders that were never mocked (order_id 1–6). A real review
@@ -107,7 +139,11 @@ try {
   }
 
   await client.query('COMMIT')
-  console.log(`Seeded. Every demo account uses the password "${DEMO_PASSWORD}".`)
+  console.log(
+    clean
+      ? `Seeded (clean start). Log in as ${CLEAN_ADMIN_EMAIL} with the password "${DEMO_PASSWORD}" and add the rest in the app.`
+      : `Seeded. Every demo account uses the password "${DEMO_PASSWORD}".`,
+  )
 } catch (err) {
   await client.query('ROLLBACK')
   console.error('Seed failed, nothing was saved:', err.message, err.detail ?? '')

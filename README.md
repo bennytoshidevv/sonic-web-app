@@ -48,6 +48,16 @@ npm run db:reset                              # ends with: Seeded. Every demo ac
 cd ..
 ```
 
+**Full demo or clean start?** Both erase the database first; pick one:
+
+| Command (in `backend/`) | What you get |
+|---|---|
+| `npm run db:reset` | The full demo: 8 accounts, 6 restaurants with menus, orders, rider shifts. Needed for `npm test`. |
+| `npm run db:reset:clean` | A clean start: only `admin@sonic.ph`, Crispy Crust Pizzeria with its menu, and the settings (barangays and fees, cuisines, rates, gas tiers, deductions). You add everyone and everything else in the app. |
+
+On a clean start, the admin creates riders (Users page) and approves operator applications from `/operator/apply`,
+customers sign up at `/customer/register`, and staff add restaurants and menus.
+
 ## Run it (every time)
 
 Open **two PowerShell windows** in the `sonic-web-app` folder:

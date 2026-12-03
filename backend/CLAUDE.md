@@ -65,8 +65,10 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
 
 ## Workflow
 - One module at a time: routes → `test/<module>.test.js` (happy path, wrong role, someone else's data,
-  each error code) → `npm run db:reset && npm test` → update the API table in `README.md` → wait for OK.
-- One commit per module on the `backend` branch. Don't push unless asked.
+  each error code) → `npm run db:reset && npm test` → update the API table in `README.md` → add the matching
+  function in `frontend/src/api/index.js` if a page needs it → wait for OK.
+- Run one test file: `node --env-file-if-exists=.env --test test/<module>.test.js`.
+- One commit per module, on `main` (the old `backend` branch is merged). Don't push unless asked.
 - Ask before changing `db/schema.sql`; if approved, keep `scripts/seed.js` working and say what to update
   in the dbdiagram.io ERD. Never commit `.env` or keys.
 
@@ -76,7 +78,8 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
 - Rejected rider/operator applications stay `inactive`; no new account status.
 - An online order (gcash, maya, qr_ph, card) can be confirmed only after it is paid (409 `payment_required`). It can still be rejected.
 - Operator "Delivered today" filter = today only.
-- Priority: modules 1–8, then connecting the frontend. PayMongo, a notifications page and deployment only if time is left.
+- Done: modules 1–8, connecting the frontend, PayMongo (module 10: checkout session + signed webhook), the
+  notifications API, and the Google Cloud deployment guide (`README.md`). A notifications page only if time is left.
 - Module 1: keep the mock's response shape, plus extra fields `average_rating` (SQL, 1 decimal, null if no reviews) and
   `review_count` on restaurants. Catalog reads are public; favorites need a customer login. Menu and reviews of a missing
   or disabled restaurant answer 404.

@@ -8,7 +8,8 @@ This folder (`frontend/`) is the React app. The Express + PostgreSQL API lives i
 - React (Vite), JavaScript (not TypeScript)
 - Tailwind CSS v4 via `@tailwindcss/vite`; design tokens live in `src/index.css` under `@theme`
 - react-router-dom for routing, lucide-react for icons
-- Commands: `npm run dev` (http://localhost:5173), `npm run build`
+- Data comes from the Express API in `../backend` through `src/api/` (start the backend first)
+- Commands: `npm run dev` (http://localhost:5173), `npm run build`, `npm run lint` (oxlint)
 
 ## Reference files (read these before building a screen)
 - `DESIGN.md` – the design system. Follow it for every color, font, radius, shadow and component.
@@ -48,14 +49,16 @@ src/
                    reuses operator pages by import
   shared/
     auth/          AuthContext, RequireRole (role guard), AuthLayout, LoginPage, SignupPage
-    components/    Button, Input, Select, Chip, Alert, BottomSheet, EmptyState, StatusBadge, Toast, Placeholder
+    components/    Button, Input, Select, Chip, Alert, BottomSheet, EmptyState, StatusBadge, Toast, Placeholder,
+                   ServerStatus (banner when the API can't be reached)
     layouts/       StaffLayout (desktop sidebar for operator and admin)
     pages/         Welcome (the "/" page)
     utils/         format.js (money/time), calc.js (totals, rider pay), labels.js, validate.js
     assets/        logo.jpg
-  mock/mock.js     mock data shaped like the ERD tables
+  api/             index.js (the data functions every page imports), client.js (fetch, JWT session, errors)
+  mock/mock.js     demo data shaped like the ERD tables + the API spec; seeded into the database by the backend
 ```
-- Import with the path aliases: `@app`, `@shared`, `@customer`, `@rider`, `@operator`, `@admin`, `@mock`
+- Import with the path aliases: `@app`, `@shared`, `@customer`, `@rider`, `@operator`, `@admin`, `@api`, `@mock`
   (set in `vite.config.js` and `jsconfig.json`), e.g. `import Button from '@shared/components/Button'`.
 - Admin reuses operator pages by importing them from `@operator/pages`; never copy them.
 
@@ -73,12 +76,19 @@ src/
   Admin can also open operator pages.
 - Customer and rider pages are mobile-first (390px). Operator and admin pages are desktop-first (1440px).
 
-## Mock data (until the backend exists)
-- Keep all mock data in `src/mock/mock.js`, using the ERD table and column names
+## Data: `src/api/` and `src/mock/mock.js`
+- Pages get data only from `@api` (e.g. `import { getRestaurants } from '@api'`), never from `@mock`.
+  `api/index.js` keeps the mock's function names and return shapes, but never takes the logged-in user's id:
+  the API reads it from the JWT. Errors come back as `{ error, message }` (not thrown); "not found" becomes `null`.
+- `api/client.js` stores `{ token, user }` in `sessionStorage`, sends `Authorization: Bearer <token>`, and fires
+  window events when the server is down or the session has ended (`ServerStatus`, `AuthContext` listen for them).
+- `src/mock/mock.js` is still important: it is the spec the backend follows (one function = one endpoint) and the
+  demo data that `backend/scripts/seed.js` loads into PostgreSQL. Keep ERD table and column names
   (e.g. `users: [{ user_id, full_name, email, contact_number, role, account_status }]`).
+  Editing its data changes the seeded database after `npm run db:reset` in `backend/`.
+- New data need: mock function → backend route + test → matching function in `api/index.js` → page.
 - Customer, rider and transaction data is dummy. Restaurant and menu data may be real.
-- Put data access in small functions (e.g. `login(email, password)`, `getRestaurants()`)
-  so they can be swapped for real API calls (JWT auth) later without changing the pages.
+- The cart stays in the browser (`CartContext`) until checkout.
 - Never show or store passwords in plain text in the UI.
 
 ## Business rules the UI must show correctly

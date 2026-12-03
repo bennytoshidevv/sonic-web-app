@@ -168,6 +168,14 @@ export const getRidersOverview = () => api.get('/staff/riders')
 // For the "save" functions: an id in the data means edit (PUT), no id means add (POST).
 const save = (path, id, body) => (id ? api.put(`${path}/${id}`, body) : api.post(path, body))
 
+// Uploads a photo first; the returned { url } is then saved with the restaurant (logo_url) or menu item (photo_url).
+// folder: 'restaurants' | 'menu-items'. Returns { url } or { error: 'invalid_file_type' | 'file_too_large' | ... }.
+export function uploadPhoto(folder, file) {
+  const form = new FormData()
+  form.append('photo', file)
+  return api.post(`/uploads/${folder}`, form)
+}
+
 export const getRestaurantsForStaff = () => api.get('/staff/restaurants')
 export const saveRestaurant = ({ restaurant_id, ...data }) => save('/staff/restaurants', restaurant_id, data)
 export const setRestaurantOpenStatus = (restaurant_id, open_status) =>

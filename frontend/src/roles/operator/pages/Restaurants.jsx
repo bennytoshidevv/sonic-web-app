@@ -10,6 +10,7 @@ import { getCuisineTypes, getRestaurantsForStaff, saveRestaurant, setRestaurantA
 import { errorText } from '@shared/utils/errors'
 import { formatPhoneNumber, formatTodayHours } from '@shared/utils/format'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
+import PhotoPicker from '@operator/components/PhotoPicker'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -21,7 +22,9 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
     address: restaurant?.address || '',
     contact_number: restaurant?.contact_number || '',
     cuisine_ids: restaurant?.cuisine_ids || [],
+    logo_url: restaurant?.logo_url || '',
   })
+  const [uploading, setUploading] = useState(false)
   const [hours, setHours] = useState(
     DAYS.map((_, day) => {
       const row = restaurant?.hours.find((h) => h.day_of_week === day)
@@ -62,6 +65,7 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
     await onSave({
       restaurant_id: restaurant?.restaurant_id,
       ...form,
+      logo_url: form.logo_url || undefined, // no logo chosen: leave it out (the API keeps the current one)
       hours: hours.flatMap((h, day) => (h.closed ? [] : [{ day_of_week: day, open_time: `${h.open}:00`, close_time: `${h.close}:00` }])),
     })
     setSaving(false)
@@ -69,6 +73,13 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <PhotoPicker
+        label="Restaurant logo"
+        folder="restaurants"
+        value={form.logo_url}
+        onChange={(url) => setForm({ ...form, logo_url: url })}
+        onUploading={setUploading}
+      />
       <Input label="Restaurant name" id="name" icon={Store} required value={form.name} onChange={handleChange} error={errors.name} />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="description" className="text-body font-medium">
@@ -150,11 +161,9 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
         )}
       </fieldset>
 
-      <p className="text-caption text-sonic-muted">Logo upload comes with the backend.</p>
-
       <div className="flex flex-col gap-2 md:flex-row-reverse">
-        <Button type="submit" fullWidth disabled={saving}>
-          {saving ? 'Saving…' : 'Save restaurant'}
+        <Button type="submit" fullWidth disabled={saving || uploading}>
+          {saving ? 'Saving…' : uploading ? 'Uploading photo…' : 'Save restaurant'}
         </Button>
         <Button variant="secondary" fullWidth onClick={onCancel}>
           Cancel
@@ -281,8 +290,8 @@ export default function Restaurants() {
                 <tr key={r.restaurant_id} className={r.is_active ? '' : 'bg-sonic-bg/60 text-sonic-muted'}>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sonic-blue-50 font-display font-bold text-sonic-blue">
-                        {r.name[0]}
+                      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sonic-blue-50 font-display font-bold text-sonic-blue">
+                        {r.logo_url ? <img src={r.logo_url} alt="" className="size-full object-cover" /> : r.name[0]}
                       </span>
                       <div className="min-w-0">
                         <p className="font-semibold text-sonic-ink">{r.name}</p>

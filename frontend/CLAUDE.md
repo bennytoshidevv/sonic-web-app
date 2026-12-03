@@ -43,7 +43,7 @@ src/
     customer/      routes.jsx, layout/, pages/, components/, hooks/, context/ (CartContext)
                    pages: Home, RestaurantMenu, Cart, Checkout, OrderTracking, Orders, RateOrder, Profile
     rider/         routes.jsx, layout/, pages/: Dashboard, Deliveries, DeliveryDetails, History, Wallet
-    operator/      routes.jsx, layout/, components/ (AssignRiderSheet), hooks/ (useStaffPaths: links for /operator or /admin),
+    operator/      routes.jsx, layout/, components/ (AssignRiderSheet, PhotoPicker: logo/menu photo upload), hooks/ (useStaffPaths: links for /operator or /admin),
                    pages/: LiveOrders, OrderDetails, Restaurants, Menus, Users (riders, customers, applications), Settlements
     admin/         routes.jsx, layout/, components/ (BarChart, RankedBars), pages/: Reports, Settings, RiderSavings;
                    reuses operator pages by import

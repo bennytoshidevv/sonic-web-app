@@ -20,6 +20,7 @@ import {
 } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
+import PhotoPicker from '@operator/components/PhotoPicker'
 
 // Small on/off switch for "available" (is_available = false means sold out)
 function AvailabilitySwitch({ checked, onChange, label }) {
@@ -41,9 +42,11 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
     price: item ? String(item.price) : '',
     description: item?.description || '',
     is_available: item ? item.is_available : true,
+    photo_url: item?.photo_url || '',
   })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
   function handleChange(e) {
     let { value } = e.target
@@ -61,12 +64,25 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaving(true)
-    await onSave({ item_id: item?.item_id, ...form, menu_category_id: Number(form.menu_category_id), price: Number(form.price) })
+    await onSave({
+      item_id: item?.item_id,
+      ...form,
+      menu_category_id: Number(form.menu_category_id),
+      price: Number(form.price),
+      photo_url: form.photo_url || undefined, // no photo chosen: leave it out (the API keeps the current one)
+    })
     setSaving(false)
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <PhotoPicker
+        label="Item photo"
+        folder="menu-items"
+        value={form.photo_url}
+        onChange={(url) => setForm({ ...form, photo_url: url })}
+        onUploading={setUploading}
+      />
       <Input label="Item name" id="name" icon={UtensilsCrossed} required value={form.name} onChange={handleChange} error={errors.name} />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Select label="Category" id="menu_category_id" icon={Tag} required value={form.menu_category_id} onChange={handleChange} error={errors.menu_category_id}>
@@ -106,8 +122,8 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
         Price changes apply to new carts. Orders already placed keep the price they were placed with.
       </p>
       <div className="flex flex-col gap-2 md:flex-row-reverse">
-        <Button type="submit" fullWidth disabled={saving}>
-          {saving ? 'Saving…' : 'Save item'}
+        <Button type="submit" fullWidth disabled={saving || uploading}>
+          {saving ? 'Saving…' : uploading ? 'Uploading photo…' : 'Save item'}
         </Button>
         <Button variant="secondary" fullWidth onClick={onCancel}>
           Cancel
@@ -369,8 +385,12 @@ export default function Menus() {
                         <tr key={item.item_id} className={item.is_available ? '' : 'bg-red-50/40'}>
                           <td className="px-4 py-3">
                             <div className="flex items-start gap-3">
-                              <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-sonic-blue-50">
-                                <UtensilsCrossed className="size-5 text-sonic-blue/50" aria-hidden="true" />
+                              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sonic-blue-50">
+                                {item.photo_url ? (
+                                  <img src={item.photo_url} alt="" className="size-full object-cover" />
+                                ) : (
+                                  <UtensilsCrossed className="size-5 text-sonic-blue/50" aria-hidden="true" />
+                                )}
                               </span>
                               <div className="min-w-0">
                                 <p className="font-semibold">{item.name}</p>

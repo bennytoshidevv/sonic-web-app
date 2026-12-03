@@ -35,17 +35,20 @@ export function clearSession() {
 
 // Calls the API. Returns the JSON answer, or { error, message } when the API refuses the request
 // (or { error: 'network' } when the API can't be reached at all).
+// `body` is usually an object (sent as JSON). A FormData body (a file upload) is sent as it is:
+// the browser then sets the "multipart/form-data" content type itself.
 export async function request(method, path, body) {
   const token = loadSession()?.token
+  const isForm = body instanceof FormData
   let res
   try {
     res = await fetch(API_URL + path, {
       method,
       headers: {
-        ...(body !== undefined && { 'content-type': 'application/json' }),
+        ...(body !== undefined && !isForm && { 'content-type': 'application/json' }),
         ...(token && { authorization: `Bearer ${token}` }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     })
   } catch {
     return { error: 'network', message: 'Cannot reach the server. Check your connection.' }

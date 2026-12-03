@@ -41,6 +41,9 @@ async function loadMock() {
   await cp(path.join(frontendSrc, 'shared/utils'), path.join(dir, 'utils'), { recursive: true })
   const code = (await readFile(path.join(frontendSrc, 'mock/mock.js'), 'utf8')).replaceAll("'@shared/utils/", "'./utils/")
   await writeFile(path.join(dir, 'mock.js'), code)
+  // The temp folder has no package.json, so newer Node versions would read the copies as old-style
+  // CommonJS and fail on `import`. This marks them as ES modules, like the rest of the project.
+  await writeFile(path.join(dir, 'package.json'), '{ "type": "module" }')
   return import(pathToFileURL(path.join(dir, 'mock.js')).href)
 }
 

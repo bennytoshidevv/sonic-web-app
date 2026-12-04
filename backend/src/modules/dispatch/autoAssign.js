@@ -1,4 +1,4 @@
-import { notify } from '../../utils/notify.js'
+import { notify, notifyStaff } from '../../utils/notify.js'
 import { orderTypeSql } from '../orders/orders.service.js'
 import { freeRiderIfIdle } from '../rider/rider.service.js'
 
@@ -29,7 +29,8 @@ export async function endActiveAssignments(db, deliveryId, endReason) {
 
 // The insert used by the manual and the automatic assignment: one delivery per order (created on the
 // first assignment, reused when reassigning), the old assignment ends as 'reassigned', the new one waits
-// for the rider's answer (response_status 'pending'), and the rider is notified.
+// for the rider's answer (response_status 'pending'), and the rider is notified. A rider who loses the order
+// to another rider is told too, so they don't ride to the store for nothing.
 export async function createAssignment(db, { order, riderId, assignedBy, message }) {
   const { rows } = await db.query(
     `INSERT INTO deliveries (order_id, delivery_status) VALUES ($1, 'assigned')
@@ -38,7 +39,10 @@ export async function createAssignment(db, { order, riderId, assignedBy, message
     [order.order_id],
   )
   const deliveryId = rows[0].delivery_id
-  await endActiveAssignments(db, deliveryId, 'reassigned')
+  const oldRiders = await endActiveAssignments(db, deliveryId, 'reassigned')
+  for (const oldRiderId of oldRiders.filter((id) => id !== riderId)) {
+    await notify(db, { user_id: oldRiderId, order_id: order.order_id, type: 'rider_assignment', message: `${order.order_number} was moved to another rider.` })
+  }
   await db.query('INSERT INTO delivery_assignments (delivery_id, rider_id, assigned_by) VALUES ($1, $2, $3)', [
     deliveryId,
     riderId,
@@ -108,8 +112,11 @@ async function storeNames(db, orderId) {
 // the next rider who becomes free (assignWaitingOrders). Returns { rider_id, full_name } when assigned.
 //   assignedBy: the operator who confirmed the order (default: read from the status history).
 //   excludeRiderIds: riders not to pick (riders who rejected the order are always left out).
+//   notifyIfWaiting: tell staff when no rider is free (only at confirm and after a reject; not every time
+//     assignWaitingOrders retries, or staff would get the same message again and again).
+//   excludeStaffId: the staff member who did the action (they see it on the page already).
 // The order status does not change; a history remark records who was picked.
-export async function autoAssignOrder(db, orderId, { assignedBy = null, excludeRiderIds = [] } = {}) {
+export async function autoAssignOrder(db, orderId, { assignedBy = null, excludeRiderIds = [], notifyIfWaiting = false, excludeStaffId = null } = {}) {
   const { rows } = await db.query(
     `SELECT o.*, ${orderTypeSql('o')} AS fulfillment_type,
             EXISTS (SELECT 1 FROM deliveries d JOIN delivery_assignments a ON a.delivery_id = d.delivery_id
@@ -130,7 +137,12 @@ export async function autoAssignOrder(db, orderId, { assignedBy = null, excludeR
   if (!by) return null
 
   const rider = await pickRider(db, orderId, excludeRiderIds)
-  if (!rider) return null
+  if (!rider) {
+    if (notifyIfWaiting) {
+      await notifyStaff(db, { order_id: orderId, type: 'rider_assignment', message: `${order.order_number} is waiting for a free rider.`, excludeUserId: excludeStaffId })
+    }
+    return null
+  }
 
   const stores = await storeNames(db, orderId)
   await createAssignment(db, {

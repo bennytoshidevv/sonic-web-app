@@ -207,7 +207,7 @@ describe('webhook', () => {
     assert.equal(details.order.order_status, 'pending')
     assert.equal(details.history.at(-1).remarks, 'Online payment received (Maya)')
     assert.equal(details.history.at(-1).changed_by, null)
-    const [note] = await rowsOf("SELECT * FROM notifications WHERE order_id = $1 AND type = 'payment'", order.order_id)
+    const [note] = await rowsOf("SELECT * FROM notifications WHERE order_id = $1 AND type = 'payment' AND user_id = $2", order.order_id, order.customer_id)
     assert.match(note.message, /received your online payment/)
     const [saved] = await rowsOf('SELECT * FROM payment_webhook_events WHERE provider_event_id = $1', event.data.id)
     assert.deepEqual(saved.raw_payload, event)
@@ -226,7 +226,7 @@ describe('webhook', () => {
     assert.equal((await webhook(paidEvent(session, payment.amount * 100))).status, 200)
     assert.equal((await rowsOf('SELECT 1 FROM payment_webhook_events WHERE provider_event_id = $1', event.data.id)).length, 1)
     assert.equal((await rowsOf("SELECT 1 FROM order_status_history WHERE order_id = $1 AND remarks LIKE 'Online payment%'", order.order_id)).length, 1)
-    assert.equal((await rowsOf("SELECT 1 FROM notifications WHERE order_id = $1 AND type = 'payment'", order.order_id)).length, 1)
+    assert.equal((await rowsOf("SELECT 1 FROM notifications WHERE order_id = $1 AND type = 'payment' AND user_id = $2", order.order_id, order.customer_id)).length, 1)
   })
 
   test('an event that failed halfway is processed on the retry', async () => {

@@ -3,6 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
+import { formatMoney, notify, shortDate } from '../../utils/notify.js'
 import { savingsBalance } from '../../utils/calc.js'
 import { checkBoolean, checkMoney, optionalText, requiredText, tierRangeProblem, toId } from '../../utils/validate.js'
 import { getStaffOrders } from '../orders/orders.service.js'
@@ -228,6 +229,12 @@ router.post('/rate-settings', async (req, res) => {
        VALUES ($1, $2, $3::timestamp, $4) RETURNING *`,
       [fee, pct, effectiveFrom, req.user.user_id],
     )
+    // Event 20: every active rider sees the new pay rules (one INSERT ... SELECT, same transaction)
+    await db.query(
+      `INSERT INTO notifications (user_id, type, message)
+       SELECT user_id, 'rates', $1 FROM users WHERE role = 'rider' AND account_status = 'active'`,
+      [`New rates from ${shortDate(rows[0].effective_from)}: rider share ${Number(pct)}%, extra store ${formatMoney(fee)}.`],
+    )
     await audit(db, { user_id: req.user.user_id, action: 'create_rate_setting', target_entity: 'rate_settings', target_id: rows[0].setting_id, old_value: before[0] ?? null, new_value: rows[0] })
     return rows[0]
   })
@@ -293,6 +300,12 @@ router.post('/savings/:riderId/withdrawals', async (req, res) => {
       target_id: rows[0].entry_id,
       old_value: { balance },
       new_value: { ...rows[0], balance: Math.round((balance - amount) * 100) / 100 },
+    })
+    // Event 16
+    await notify(db, {
+      user_id: riderId,
+      type: 'savings',
+      message: `${formatMoney(amount)} was withdrawn from your savings. Balance ${formatMoney(Math.round((balance - amount) * 100) / 100)}.`,
     })
     return rows[0]
   })

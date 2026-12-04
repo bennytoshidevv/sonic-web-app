@@ -153,7 +153,9 @@ describe('a full shift', () => {
     assert.deepEqual(dash.deductions.map((d) => d.name), ['Box rent', 'Rider savings', 'Operator fee'])
 
     const { rows } = await pool.query("SELECT message FROM notifications WHERE user_id = $1 AND order_id = $2 ORDER BY notification_id", [customerId, orderId])
-    assert.match(rows.at(-1).message, /delivered/)
+    // "Your order was delivered." then the rating reminder
+    assert.match(rows.at(-2).message, /delivered/)
+    assert.match(rows.at(-1).message, /Rate your order and rider/)
   })
 
   test('history and wallet', async () => {

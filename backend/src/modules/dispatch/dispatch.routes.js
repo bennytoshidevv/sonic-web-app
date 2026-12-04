@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
-import { notify, notifyOrderStatus } from '../../utils/notify.js'
+import { formatMoney, markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
 import { optionalText, toId } from '../../utils/validate.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
@@ -66,6 +66,7 @@ router.get('/orders', async (req, res) => {
 router.get('/orders/:id', async (req, res) => {
   const order = await getStaffOrder(toId(req.params.id, 'order id'))
   if (!order) throw notFound('not_found', 'Order not found')
+  await markOrderNotificationsRead(req.user.user_id, order.order.order_id)
   res.json(order)
 })
 
@@ -100,7 +101,14 @@ router.post('/orders/:id/advance', async (req, res) => {
     const { rows } = await db.query('UPDATE customer_orders SET order_status = $2 WHERE order_id = $1 RETURNING *', [orderId, next])
     await addHistory(db, orderId, next, req.user.user_id)
     await notifyOrderStatus(db, rows[0], next)
-    if (next === 'confirmed' && type === 'to_buy') await autoAssignOrder(db, orderId, { assignedBy: req.user.user_id })
+    if (next === 'confirmed' && type === 'to_buy') {
+      await autoAssignOrder(db, orderId, { assignedBy: req.user.user_id, notifyIfWaiting: true, excludeStaffId: req.user.user_id })
+    }
+    if (next === 'confirmed' && type === 'to_pickup') {
+      // Event 22: the other staff know the order still has to go to the store by Messenger.
+      const unsent = await unsentStores(db, orderId)
+      await notifyStaff(db, { order_id: orderId, type: 'store', message: `Send ${rows[0].order_number} to ${unsent.join(' and ')} on Messenger.`, excludeUserId: req.user.user_id })
+    }
     return rows[0]
   })
   res.json({ order })
@@ -136,11 +144,15 @@ router.post('/orders/:id/reject', async (req, res) => {
       // A freed rider can take a to-buy order that is waiting for a rider.
       if (riders.length) await assignWaitingOrders(db)
     }
-    await db.query(
+    const { rows: refunds } = await db.query(
       `INSERT INTO refunds (payment_id, amount, reason)
-       SELECT payment_id, amount, $2 FROM payments WHERE order_id = $1 AND payment_status = 'paid'`,
+       SELECT payment_id, amount, $2 FROM payments WHERE order_id = $1 AND payment_status = 'paid'
+       RETURNING amount`,
       [orderId, `Order rejected: ${reason}`],
     )
+    if (refunds[0]) {
+      await notify(db, { user_id: current.customer_id, order_id: orderId, type: 'payment', message: `${current.order_number}: Your payment of ${formatMoney(refunds[0].amount)} will be refunded.` })
+    }
     return rows[0]
   })
   closeCheckout(orderId) // not awaited: staff shouldn't wait for PayMongo (it never throws)

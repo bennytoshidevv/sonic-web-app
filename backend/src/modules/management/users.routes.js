@@ -4,6 +4,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, forbidden, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
+import { notify } from '../../utils/notify.js'
 import { checkContactNumber, checkPassword, cleanEmail, optionalText, requireFields, toId } from '../../utils/validate.js'
 
 // Operator management, part 3 (module 6): customers, operators, rider accounts and account status.
@@ -101,6 +102,14 @@ router.put('/:id/status', async (req, res) => {
     if (target.role === 'operator' && req.user.role !== 'admin') throw forbidden('not_allowed', 'Only the admin can change operator accounts')
 
     await db.query('UPDATE users SET account_status = $2, updated_at = now() WHERE user_id = $1', [userId, status])
+    // Event 19: the person can log in now. inactive -> active is an approved application; suspended -> active is a return.
+    if (status === 'active' && target.account_status !== 'active') {
+      await notify(db, {
+        user_id: userId,
+        type: 'account',
+        message: target.account_status === 'inactive' ? 'Welcome! Your account was approved.' : 'Your account is active again.',
+      })
+    }
     if (status !== 'active' && target.role === 'rider') {
       await db.query("UPDATE rider_profiles SET availability_status = 'offline' WHERE user_id = $1", [userId])
     }

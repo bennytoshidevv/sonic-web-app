@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
+import { markOrderNotificationsRead, notifyStaff } from '../../utils/notify.js'
 import { optionalText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
@@ -50,6 +51,7 @@ router.get('/orders', ...customerOnly, async (req, res) => {
 router.get('/orders/:id', ...customerOnly, async (req, res) => {
   const details = await getOrderDetails(toId(req.params.id, 'order id'), req.user.user_id)
   if (!details) throw notFound('not_found', 'Order not found')
+  await markOrderNotificationsRead(req.user.user_id, details.order.order_id)
   res.json(details)
 })
 
@@ -78,6 +80,8 @@ router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
          FROM payments WHERE order_id = $1 AND payment_status = 'paid'`,
       [orderId],
     )
+    // Event 3: staff stop working on it
+    await notifyStaff(db, { order_id: orderId, type: 'order_status', message: `${current.order_number} was cancelled by the customer.` })
     return rows[0]
   })
   closeCheckout(orderId) // not awaited: the customer shouldn't wait for PayMongo (it never throws)
@@ -104,6 +108,27 @@ function readRating(entry) {
     throw badRequest('invalid', 'Ratings must be whole stars from 1 to 5')
   }
   return { rating: entry.rating, comment: optionalText(entry.comment, 'Comment', 500) }
+}
+
+// Event 12: staff hear only about low ratings (2 stars or less), so they are not flooded by every review.
+const LOW_RATING = 2
+async function notifyLowRatings(db, order, storeRatings, riderRating) {
+  for (const r of storeRatings.filter((s) => s.rating <= LOW_RATING)) {
+    const { rows } = await db.query('SELECT name FROM restaurants WHERE restaurant_id = $1', [r.restaurant_id])
+    await notifyStaff(db, { order_id: order.order_id, type: 'review', message: `New ${r.rating}★ review for ${rows[0].name} on ${order.order_number}` })
+  }
+  if (riderRating && riderRating.rating <= LOW_RATING) {
+    // The rider who delivered it (the completed assignment)
+    const { rows } = await db.query(
+      `SELECT u.full_name FROM deliveries d
+         JOIN delivery_assignments a ON a.delivery_id = d.delivery_id AND a.end_reason = 'completed'
+         JOIN users u ON u.user_id = a.rider_id
+        WHERE d.order_id = $1`,
+      [order.order_id],
+    )
+    const who = rows[0] ? ` for ${rows[0].full_name}` : ''
+    await notifyStaff(db, { order_id: order.order_id, type: 'review', message: `New ${riderRating.rating}★ rider review${who} on ${order.order_number}` })
+  }
 }
 
 // POST /api/orders/:id/reviews  { restaurantRatings: [{ restaurant_id, rating, comment }], riderRating } -> { ok } (submitOrderReviews)
@@ -147,6 +172,7 @@ router.post('/orders/:id/reviews', ...customerOnly, async (req, res) => {
         riderRating.comment,
       ])
     }
+    await notifyLowRatings(db, order, storeRatings, riderRating)
   })
   res.status(201).json({ ok: true })
 })

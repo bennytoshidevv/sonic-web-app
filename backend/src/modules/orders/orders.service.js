@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../../db.js'
 import { badRequest, conflict } from '../../middleware/errors.js'
 import { orderTotal } from '../../utils/calc.js'
+import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../../utils/notify.js'
 
 // Order logic shared by the customer, operator and rider routes.
 
@@ -275,6 +276,15 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     // COD stays pending until the rider collects the cash; online methods stay pending until
     // PayMongo confirms the payment (module 10).
     await db.query('INSERT INTO payments (order_id, payment_method, amount) VALUES ($1, $2, $3)', [orderId, paymentMethod, total])
+
+    // Event 1: every operator and the admin hear about the new order (same transaction: no order, no notification).
+    const { rows: customer } = await db.query('SELECT full_name FROM users WHERE user_id = $1', [customerId])
+    const stores = storeIds.length === 1 ? '1 store' : `${storeIds.length} stores`
+    await notifyStaff(db, {
+      order_id: orderId,
+      type: 'new_order',
+      message: `New order ${orderNumber} from ${firstName(customer[0].full_name)} – ${formatMoney(total)}, ${PAYMENT_METHOD_NAMES[paymentMethod]}, ${stores}`,
+    })
 
     return orderRows[0]
   })

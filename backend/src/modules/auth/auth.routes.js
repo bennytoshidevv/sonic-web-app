@@ -4,6 +4,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, signToken } from '../../middleware/auth.js'
 import { badRequest, conflict, forbidden, unauthorized } from '../../middleware/errors.js'
 import { checkContactNumber, checkPassword, cleanEmail, requireFields } from '../../utils/validate.js'
+import { notifyStaff } from '../../utils/notify.js'
 
 // Auth: login, customer sign-up, rider/operator applications, own profile and password.
 // Responses keep the same shape as the mock functions ({ user }, { ok: true }, { error }).
@@ -84,6 +85,12 @@ router.post('/apply', async (req, res) => {
         [rows[0].user_id, req.body.vehicle_type.trim(), req.body.plate_number?.trim() || null],
       )
     }
+    // Events 17 and 18: whoever approves applications is told. Operators approve riders; only the admin approves operators.
+    await notifyStaff(db, {
+      type: 'application',
+      message: `New ${role} application: ${req.body.full_name.trim()}.`,
+      adminOnly: role === 'operator',
+    })
   })
   res.status(201).json({ ok: true })
 })

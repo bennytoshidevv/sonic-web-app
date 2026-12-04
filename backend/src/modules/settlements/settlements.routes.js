@@ -3,6 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { pettyCashOnHand } from '../../utils/calc.js'
+import { formatMoney, notify, shortDate } from '../../utils/notify.js'
 import { checkMoney, optionalText, toId } from '../../utils/validate.js'
 import { SHIFT_VIEW, shiftMoney } from '../rider/rider.service.js'
 
@@ -21,6 +22,22 @@ router.use(requireAuth, requireRole('operator'))
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 // Petty cash entries staff may add. 'purchase' is recorded by the rider app for an order.
 const STAFF_TXN_TYPES = ['cash_issued', 'gcash_topup', 'cash_returned', 'adjustment']
+
+// Event 14: what the rider is told about a petty cash entry staff recorded
+const PETTY_CASH_MESSAGES = {
+  cash_issued: (amount) => `Sonic issued ${formatMoney(amount)} petty cash.`,
+  gcash_topup: (amount, ref) => `GCash top-up of ${formatMoney(amount)} received (ref ${ref}).`,
+  cash_returned: (amount) => `Your petty cash return of ${formatMoney(amount)} was recorded.`,
+  adjustment: (amount) => `A petty cash adjustment of ${formatMoney(amount)} was recorded.`,
+}
+
+// Event 15: "Your shift on Dec 5 was settled: you remitted ₱120.00."
+function settlementMessage(shiftDate, cashReceived, payout, payoutMethod) {
+  const day = `Your shift on ${shortDate(shiftDate)} was settled`
+  if (payout > 0) return `${day}: Sonic paid you ${formatMoney(payout)} by ${payoutMethod === 'gcash' ? 'GCash' : 'cash'}.`
+  if (cashReceived > 0) return `${day}: you remitted ${formatMoney(cashReceived)}.`
+  return `${day}.`
+}
 
 // One shift's view (same shape as the rider's History), locked first when changing it, so two
 // operators can't settle the same shift or spend its petty cash at the same time.
@@ -92,6 +109,7 @@ router.post('/:id/settlement', async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [shiftId, req.user.user_id, cashReceived, toPayRider, payoutMethod, payoutReference, optionalText(req.body?.notes, 'Notes', 500)],
     )
+    await notify(db, { user_id: view.shift.rider_id, type: 'settlement', message: settlementMessage(view.shift.shift_date, cashReceived, toPayRider, payoutMethod) })
   })
   res.status(201).json({ ok: true })
 })
@@ -119,6 +137,7 @@ router.post('/:id/petty-cash', async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [shiftId, type, amount, type === 'gcash_topup' ? reference : null, req.user.user_id, optionalText(req.body?.note, 'Note', 300)],
     )
+    await notify(db, { user_id: view.shift.rider_id, type: 'petty_cash', message: PETTY_CASH_MESSAGES[type](amount, reference) })
   })
   res.status(201).json({ ok: true })
 })

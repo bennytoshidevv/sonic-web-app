@@ -1,6 +1,6 @@
 import { query, withTransaction } from '../../db.js'
 import { conflict, notFound } from '../../middleware/errors.js'
-import { notify } from '../../utils/notify.js'
+import { notify, notifyStaff } from '../../utils/notify.js'
 import { createSession, expireSession, isOnlineMethod, isPaymongoReady, paidPaymentOf, retrieveSession, toCentavos } from './paymongo.js'
 
 // Online payments. The checkout session id (cs_...) is kept in payments.provider_reference_id.
@@ -60,6 +60,15 @@ async function markPaid(db, order, payment, session) {
       order.order_status === 'cancelled'
         ? `${order.order_number}: We received your payment after the order was cancelled. A refund was requested.`
         : `${order.order_number}: We received your online payment.`,
+  })
+  // Event 2: staff can confirm the order now (an unpaid online order can't be confirmed), or must refund it.
+  await notifyStaff(db, {
+    order_id: order.order_id,
+    type: 'payment',
+    message:
+      order.order_status === 'cancelled'
+        ? `${order.order_number} was paid by ${METHOD_NAMES[payment.payment_method]} after it was cancelled – a refund is needed.`
+        : `${order.order_number} was paid by ${METHOD_NAMES[payment.payment_method]}. You can confirm it now.`,
   })
 }
 

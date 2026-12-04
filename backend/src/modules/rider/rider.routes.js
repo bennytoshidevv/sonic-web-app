@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { pettyCashOnHand } from '../../utils/calc.js'
-import { notifyOrderStatus } from '../../utils/notify.js'
+import { markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
 import { toId } from '../../utils/validate.js'
 import { assignWaitingOrders, autoAssignOrder } from '../dispatch/autoAssign.js'
 import { ORDER_DETAILS, RIDER_ORDER_DETAILS, orderTypeSql } from '../orders/orders.service.js'
@@ -61,6 +61,28 @@ async function lockAcceptedAssignment(db, riderId, orderId) {
 }
 
 // A new dispatch of this rider that still waits for an answer, locked. 404 'not_found' otherwise.
+// The rider as staff and customers see them: name, vehicle and plate.
+async function riderInfo(db, riderId) {
+  const { rows } = await db.query(
+    'SELECT u.full_name, p.vehicle_type, p.plate_number FROM users u JOIN rider_profiles p ON p.user_id = u.user_id WHERE u.user_id = $1',
+    [riderId],
+  )
+  return rows[0]
+}
+
+// The order behind an assignment: number, customer and type (to buy / to pickup).
+async function assignmentOrder(db, assignmentId) {
+  const { rows } = await db.query(
+    `SELECT o.order_id, o.order_number, o.customer_id, ${orderTypeSql('o')} AS fulfillment_type
+       FROM delivery_assignments a
+       JOIN deliveries d ON d.delivery_id = a.delivery_id
+       JOIN customer_orders o ON o.order_id = d.order_id
+      WHERE a.assignment_id = $1`,
+    [assignmentId],
+  )
+  return rows[0]
+}
+
 async function lockPendingAssignment(db, riderId, assignmentId) {
   const { rows } = await db.query(
     `SELECT * FROM delivery_assignments
@@ -125,6 +147,8 @@ router.post('/shift/start', async (req, res) => {
     )
     await applyDeductions(db, 'per_shift', rows[0])
     await db.query("UPDATE rider_profiles SET availability_status = 'available' WHERE user_id = $1", [riderId])
+    const rider = await riderInfo(db, riderId)
+    await notifyStaff(db, { type: 'shift', message: `${rider.full_name} started a shift.` })
     await assignWaitingOrders(db) // the oldest to-buy order waiting for a rider may go to this rider now
     return rows[0]
   })
@@ -145,6 +169,8 @@ router.post('/shift/end', async (req, res) => {
       [open.shift_id],
     )
     await db.query("UPDATE rider_profiles SET availability_status = 'offline' WHERE user_id = $1", [riderId])
+    const rider = await riderInfo(db, riderId)
+    await notifyStaff(db, { type: 'shift', message: `${rider.full_name} ended a shift – ready to settle.` })
     return rows[0]
   })
   res.json({ shift })
@@ -210,6 +236,19 @@ router.post('/assignments/:id/accept', async (req, res) => {
       [assignmentId],
     )
     await db.query("UPDATE rider_profiles SET availability_status = 'busy' WHERE user_id = $1", [req.user.user_id])
+
+    // Event 8 (staff) and event 6 (customer). The customer hears about the rider only once the rider accepts,
+    // so a dispatch that is rejected never tells the customer the wrong name.
+    const order = await assignmentOrder(db, assignmentId)
+    const rider = await riderInfo(db, req.user.user_id)
+    await notifyStaff(db, { order_id: order.order_id, type: 'rider_assignment', message: `${rider.full_name} accepted ${order.order_number}.` })
+    const vehicle = [rider.vehicle_type, rider.plate_number].filter(Boolean).join(', ')
+    await notify(db, {
+      user_id: order.customer_id,
+      order_id: order.order_id,
+      type: 'rider_assignment',
+      message: `${order.order_number}: Your rider is ${rider.full_name}${vehicle ? ` (${vehicle})` : ''}.`,
+    })
   })
   res.json({ ok: true })
 })
@@ -236,7 +275,17 @@ router.post('/assignments/:id/reject', async (req, res) => {
         WHERE assignment_id = $1`,
       [assignmentId],
     )
-    await autoAssignOrder(db, rows[0].order_id, { excludeRiderIds: [riderId] })
+    const next = await autoAssignOrder(db, rows[0].order_id, { excludeRiderIds: [riderId] })
+
+    // Event 9: staff know what happens to the order now
+    const order = await assignmentOrder(db, assignmentId)
+    const rider = await riderInfo(db, riderId)
+    const after = next
+      ? `auto-assigned to ${next.full_name}.`
+      : order.fulfillment_type === 'to_buy'
+        ? 'waiting for a free rider.'
+        : 'assign another rider.'
+    await notifyStaff(db, { order_id: order.order_id, type: 'rider_assignment', message: `${rider.full_name} rejected ${order.order_number} – ${after}` })
   })
   res.json({ ok: true })
 })
@@ -286,6 +335,10 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
       )
       await recordEarning(db, { deliveryId: assignment.delivery_id, shift, baseDeliveryFee: rows[0].base_delivery_fee })
       await freeRiderIfIdle(db, riderId)
+      // Event 10 (staff) and 11 (customer, a second message after "Your order was delivered.")
+      const rider = await riderInfo(db, riderId)
+      await notifyStaff(db, { order_id: orderId, type: 'order_status', message: `${rows[0].order_number} was delivered by ${rider.full_name}.` })
+      await notify(db, { user_id: rows[0].customer_id, order_id: orderId, type: 'order_status', message: `${rows[0].order_number}: Enjoy! Rate your order and rider.` })
       await assignWaitingOrders(db)
     }
     return rows[0]
@@ -314,6 +367,7 @@ router.get('/deliveries/:orderId', async (req, res) => {
     [orderId, riderId],
   )
   if (!rows[0]) throw notFound('not_found', 'Delivery not found')
+  await markOrderNotificationsRead(riderId, orderId)
 
   const shift = await findOpenShift({ query }, riderId)
   const [pettyCash, tiers, rate] = await Promise.all([

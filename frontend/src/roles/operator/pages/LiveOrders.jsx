@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
+  UserX,
   Bell,
   Bike,
   CheckCircle2,
@@ -268,7 +269,7 @@ export default function LiveOrders() {
                 <thead className="bg-sonic-bg text-caption tracking-wide text-sonic-muted uppercase">
                   <tr>
                     {['Order', 'Customer', 'Stores', 'Drop-off', 'Total', 'Payment', 'Status', 'Rider', ''].map((h) => (
-                      <th key={h} scope="col" className="px-4 py-2.5 font-semibold">
+                      <th key={h} scope="col" className="px-4 py-2.5 font-semibold first:border-l-4 first:border-l-transparent">
                         {h}
                       </th>
                     ))}
@@ -288,9 +289,14 @@ export default function LiveOrders() {
                     const urgent = order.order_status === 'pending' && minutes > URGENT_MINUTES
                     const assignment = e.currentAssignment
                     const canAssign = ASSIGNABLE.includes(order.order_status)
+                    // Still active but no rider yet: tinted row + a colored bar on the left so it stands out in the queue.
+                    // Urgent (pending too long) wins with red; other unassigned orders are amber.
+                    const unassigned = ACTIVE.includes(order.order_status) && !assignment
+                    const rowColor = urgent ? 'bg-red-50/70' : unassigned ? 'bg-amber-50' : ''
+                    const barColor = urgent ? 'border-l-red-600' : unassigned ? 'border-l-amber-500' : 'border-l-transparent'
                     return (
-                      <tr key={order.order_id} className={urgent ? 'bg-amber-500/5' : ''}>
-                        <td className="px-4 py-3 align-top">
+                      <tr key={order.order_id} className={rowColor}>
+                        <td className={`border-l-4 px-4 py-3 align-top ${barColor}`}>
                           <Link to={paths.order(order.order_id)} className="font-display font-semibold whitespace-nowrap text-sonic-blue hover:underline">
                             #{order.order_number}
                           </Link>
@@ -332,8 +338,11 @@ export default function LiveOrders() {
                               <p className="font-semibold">{assignment.rider_name}</p>
                               <p className="text-caption text-sonic-muted">{assignment.response_status === 'pending' ? 'Waiting for reply' : 'Accepted'}</p>
                             </>
-                          ) : ACTIVE.includes(order.order_status) ? (
-                            <span className="text-caption font-semibold text-amber-700">Unassigned</span>
+                          ) : unassigned ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-caption font-semibold whitespace-nowrap text-amber-800">
+                              <UserX className="size-3.5" aria-hidden="true" />
+                              Unassigned
+                            </span>
                           ) : (
                             <span className="text-caption text-sonic-muted">—</span>
                           )}

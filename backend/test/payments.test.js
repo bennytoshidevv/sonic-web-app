@@ -209,6 +209,13 @@ describe('webhook', () => {
     assert.equal(details.history.at(-1).changed_by, null)
     const [note] = await rowsOf("SELECT * FROM notifications WHERE order_id = $1 AND type = 'payment' AND user_id = $2", order.order_id, order.customer_id)
     assert.match(note.message, /received your online payment/)
+    // Staff (every operator and the admin) can confirm it now
+    const staffNotes = await rowsOf(
+      "SELECT n.message FROM notifications n JOIN users u ON u.user_id = n.user_id WHERE n.order_id = $1 AND n.type = 'payment' AND u.role IN ('operator', 'admin')",
+      order.order_id,
+    )
+    assert.ok(staffNotes.length >= 2)
+    for (const n of staffNotes) assert.equal(n.message, `${order.order_number} was paid by Maya. You can confirm it now.`)
     const [saved] = await rowsOf('SELECT * FROM payment_webhook_events WHERE provider_event_id = $1', event.data.id)
     assert.deepEqual(saved.raw_payload, event)
     assert.equal(saved.payment_id, payment.payment_id)

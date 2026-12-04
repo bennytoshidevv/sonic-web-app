@@ -3,9 +3,11 @@ import { query } from '../../db.js'
 import { requireAuth } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { toId } from '../../utils/validate.js'
+import { notificationLink, remindersFor } from './reminders.js'
 
 // My notifications: list, count unread, mark as read. Mounted at /api/notifications.
-// The rows are created by utils/notify.js when an order changes or a rider is assigned.
+// The rows are created by utils/notify.js in the same transaction as the change (see the event table in README.md).
+// Reminders (reminders.js) are calculated on every read and never saved.
 // Any logged-in role may use these routes, but only for their own notifications: the user id always comes
 // from the login token, and someone else's notification answers 404 (as if it did not exist).
 
@@ -16,13 +18,17 @@ router.use(requireAuth)
 const LIST_LIMIT = 50
 
 // GET /api/notifications?unread=true -> my newest notifications (at most 50), newest first
-//   each: { notification_id, order_id, order_number, type, message, is_read, created_at, read_at }
+//   each: { notification_id, order_id, order_number, type, message, is_read, created_at, read_at, link }
+//   link = the page to open (calculated from the type, my role and the order, see reminders.js)
 // LEFT JOIN because a notification may have no order (order_id is optional).
 router.get('/', async (req, res) => {
   const { unread } = req.query
   if (unread !== undefined && unread !== 'true' && unread !== 'false') throw badRequest('invalid', 'unread must be true or false')
   const { rows } = await query(
-    `SELECT n.notification_id, n.order_id, o.order_number, n.type, n.message, n.is_read, n.created_at, n.read_at
+    `SELECT n.notification_id, n.order_id, o.order_number, n.type, n.message, n.is_read, n.created_at, n.read_at,
+            EXISTS (SELECT 1 FROM deliveries d JOIN delivery_assignments a ON a.delivery_id = d.delivery_id
+                     WHERE d.order_id = n.order_id AND a.rider_id = n.user_id
+                       AND (a.ended_at IS NULL OR a.end_reason = 'completed')) AS rider_owns_order
        FROM notifications n
        LEFT JOIN customer_orders o ON o.order_id = n.order_id
       WHERE n.user_id = $1 AND ($2 = false OR n.is_read = false)
@@ -30,7 +36,26 @@ router.get('/', async (req, res) => {
       LIMIT $3`,
     [req.user.user_id, unread === 'true', LIST_LIMIT],
   )
-  res.json(rows)
+  res.json(rows.map(({ rider_owns_order, ...n }) => ({ ...n, link: notificationLink(req.user.role, { ...n, rider_owns_order }) })))
+})
+
+// GET /api/notifications/reminders -> [{ key, level: warning|urgent, message, count, link }] for my role
+router.get('/reminders', async (req, res) => {
+  res.json(await remindersFor(req.user))
+})
+
+// GET /api/notifications/summary -> { unread, latest_id, reminders }
+// Everything the bell needs in ONE request, so each page polls once. latest_id (my newest notification) lets the
+// page see that something new arrived and show it as a toast.
+router.get('/summary', async (req, res) => {
+  const [counts, reminders] = await Promise.all([
+    query(
+      'SELECT count(*) FILTER (WHERE NOT is_read)::int AS unread, max(notification_id) AS latest_id FROM notifications WHERE user_id = $1',
+      [req.user.user_id],
+    ),
+    remindersFor(req.user),
+  ])
+  res.json({ unread: counts.rows[0].unread, latest_id: counts.rows[0].latest_id ?? 0, reminders })
 })
 
 // GET /api/notifications/unread-count -> { count }

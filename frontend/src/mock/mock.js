@@ -451,6 +451,33 @@ export async function getMenu(restaurant_id) {
     }))
 }
 
+// Live search on Home: dishes whose name contains the text (any upper/lower case). Only items a customer could
+// order now from a listed restaurant: active and available items in active categories of active restaurants.
+// -> { items, restaurant_ids }
+//    items: the suggestions under the search box, at most 8, names that START with the text first:
+//           [{ item_id, name, price, restaurant_id, restaurant_name }]
+//    restaurant_ids: EVERY restaurant with a matching dish (not only the 8), so Home can list them all.
+// Text shorter than 2 letters -> { items: [], restaurant_ids: [] }.
+export async function searchMenuItems(text) {
+  const q = String(text ?? '').trim().toLowerCase().slice(0, 50)
+  if (q.length < 2) return { items: [], restaurant_ids: [] }
+  const matches = menu_items
+    .filter((i) => i.is_active && i.is_available && i.name.toLowerCase().includes(q))
+    .map((i) => {
+      const category = menu_categories.find((c) => c.menu_category_id === i.menu_category_id)
+      const restaurant = restaurants.find((r) => r.restaurant_id === category.restaurant_id)
+      return category.is_active && restaurant.is_active
+        ? { item_id: i.item_id, name: i.name, price: i.price, restaurant_id: restaurant.restaurant_id, restaurant_name: restaurant.name }
+        : null
+    })
+    .filter(Boolean)
+    .sort((a, b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1) || a.name.localeCompare(b.name))
+  return {
+    items: matches.slice(0, 8),
+    restaurant_ids: [...new Set(matches.map((m) => m.restaurant_id))].sort((a, b) => a - b),
+  }
+}
+
 export async function getRestaurantReviews(restaurant_id) {
   return restaurant_reviews.filter((r) => r.restaurant_id === restaurant_id)
 }

@@ -56,6 +56,9 @@ export const getRestaurant = async (restaurant_id) => orNull(await api.get(`/res
 export const getMenu = async (restaurant_id) => orEmpty(await api.get(`/restaurants/${restaurant_id}/menu`))
 export const getRestaurantReviews = async (restaurant_id) => orEmpty(await api.get(`/restaurants/${restaurant_id}/reviews`))
 export const getRateSettings = () => api.get('/rate-settings/current')
+// Live search on Home: { items (at most 8 dish suggestions), restaurant_ids (every store with a matching dish) }.
+// The text is sent URL-encoded, so "&" or "#" can't break the address.
+export const searchMenuItems = (text) => api.get(`/search/items?q=${encodeURIComponent(text)}`)
 
 export async function isFavoriteRestaurant(restaurant_id) {
   const result = await api.get(`/restaurants/${restaurant_id}/favorite`)

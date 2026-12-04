@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Clock, Search, Zap } from 'lucide-react'
+import { Clock, Zap } from 'lucide-react'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
-import Input from '@shared/components/Input'
+import SearchBox from '@customer/components/SearchBox'
 import RestaurantCard from '@customer/components/RestaurantCard'
-import { getCuisineTypes, getFavoriteRestaurants, getRestaurants } from '@api'
+import { getCuisineTypes, getFavoriteRestaurants, getRestaurants, searchMenuItems } from '@api'
 import { formatMoney } from '@shared/utils/format'
 
 const ALL = 'All'
+const SEARCH_WAIT_MS = 250 // wait until the customer stops typing for a moment before searching the menus
 
 export default function Home() {
   const { address } = useOutletContext() // selected delivery address from CustomerLayout
@@ -32,15 +33,38 @@ export default function Home() {
     })
   }, [])
 
-  // Filter by search text (name or cuisine) and the selected cuisine chip.
+  const query = search.trim().toLowerCase()
+
+  // Dishes matching the search, from the server: { text, items, restaurant_ids } (GET /api/search/items).
+  // Asked a moment after the last key press, not on every key. `stale` drops an answer that arrives after the
+  // customer already typed something else (answers can come back out of order). Only used while `text` = query.
+  const [dishes, setDishes] = useState({ text: '', items: [], restaurant_ids: [] })
+  useEffect(() => {
+    if (query.length < 2) return
+    let stale = false
+    const timer = setTimeout(async () => {
+      const result = await searchMenuItems(query)
+      if (!stale) setDishes({ text: query, items: result.items ?? [], restaurant_ids: result.restaurant_ids ?? [] })
+    }, SEARCH_WAIT_MS)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [query])
+  const sellsMatchingDish = (r) => dishes.text === query && dishes.restaurant_ids.includes(r.restaurant_id)
+
+  // Filter by the selected cuisine chip and the search text: the restaurant's name, a cuisine, or one of its dishes
+  // (e.g. "chicken" also lists every place that sells a chicken dish).
   // Order: the customer's favorites first, then open before closed (the rest keeps the API's order).
   const rank = (r) => (favoriteIds.has(r.restaurant_id) ? 0 : 2) + (r.open_status === 'open' ? 0 : 1)
-  const query = search.trim().toLowerCase()
   const visible = restaurants
     .filter((r) => cuisine === ALL || r.cuisines.includes(cuisine))
     .filter(
       (r) =>
-        !query || r.name.toLowerCase().includes(query) || r.cuisines.some((c) => c.toLowerCase().includes(query)),
+        !query ||
+        r.name.toLowerCase().includes(query) ||
+        r.cuisines.some((c) => c.toLowerCase().includes(query)) ||
+        sellsMatchingDish(r),
     )
     .sort((a, b) => rank(a) - rank(b))
   const openCount = visible.filter((r) => r.open_status === 'open').length
@@ -52,17 +76,17 @@ export default function Home() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
-      <Input
-        label="Search restaurants or food"
-        hideLabel
-        id="search"
-        icon={Search}
-        placeholder="Search restaurants or food"
-        autoComplete="off"
-        enterKeyHint="search"
+      {/* Typing also shows live suggestions (restaurants, cuisines, dishes) under the box */}
+      <SearchBox
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        onClear={() => setSearch('')}
+        onChange={setSearch}
+        restaurants={restaurants}
+        cuisines={cuisines}
+        dishes={dishes}
+        onPickCuisine={(name) => {
+          setCuisine(name)
+          setSearch('')
+        }}
       />
 
       {/* Hero banner: the page's only gradient */}

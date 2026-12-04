@@ -86,6 +86,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/restaurants/:id` | anyone | → one active restaurant (same fields); 404 `not_found` if missing or disabled (`getRestaurant`) |
 | GET | `/api/restaurants/:id/menu` | anyone | → active categories in display order, each with active `items` incl. sold out; 404 `not_found` if missing or disabled (`getMenu`) |
 | GET | `/api/restaurants/:id/reviews` | anyone | → review rows; 404 `not_found` if missing or disabled (`getRestaurantReviews`) |
+| GET | `/api/search/items?q=` | anyone | → `{ items, restaurant_ids }` for dishes whose name contains `q` (2+ letters, any case), only orderable ones (active, available, active category and restaurant): `items` = up to 8 suggestions `{ item_id, name, price, restaurant_id, restaurant_name }`, names starting with `q` first; `restaurant_ids` = every restaurant with a match (`searchMenuItems`) |
 | GET | `/api/rate-settings/current` | anyone | → latest rate with `effective_from <= now()` (`getRateSettings`) |
 | GET | `/api/menu-items?ids=1,2,3` | anyone | → items with `restaurant: { restaurant_id, name, description, open_status, is_active }` (`getCartItemDetails`); error `too_many_items` (> 100) |
 | GET | `/api/favorites` | customer | → my liked restaurants (active only, same fields as `/api/restaurants`), most recently liked first (`getFavoriteRestaurants`) |

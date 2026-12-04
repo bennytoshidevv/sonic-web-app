@@ -147,6 +147,37 @@ describe('cart item details', () => {
   })
 })
 
+describe('live search', () => {
+  test('finds dishes a customer can order, names starting with the text first', async () => {
+    const { status, body } = await call('GET', '/search/items?q=SILOG')
+    assert.equal(status, 200)
+    const names = body.items.map((i) => i.name)
+    assert.ok(names.includes('Tapsilog') && names.includes('Longsilog'))
+    assert.ok(!names.includes('Bangsilog')) // sold out
+    assert.deepEqual(Object.keys(body.items[0]).sort(), ['item_id', 'name', 'price', 'restaurant_id', 'restaurant_name'])
+    assert.equal(body.items[0].restaurant_name, 'Kusina ni Aling Rosa')
+    assert.deepEqual(body.restaurant_ids, [1])
+
+    const tea = (await call('GET', '/search/items?q=tea')).body
+    assert.ok(tea.items.some((i) => i.name === 'House Blend Iced Tea') && tea.items.length <= 8)
+    assert.ok(tea.restaurant_ids.includes(1) && tea.restaurant_ids.includes(3)) // iced tea + milk tea places
+  })
+
+  test('short text, wildcards and disabled restaurants', async () => {
+    const none = { items: [], restaurant_ids: [] }
+    assert.deepEqual((await call('GET', '/search/items?q=s')).body, none)
+    assert.deepEqual((await call('GET', '/search/items')).body, none)
+    assert.deepEqual((await call('GET', '/search/items?q=%25%25')).body, none) // "%%" is text, not "match all"
+
+    await pool.query('UPDATE restaurants SET is_active = false WHERE restaurant_id = 1')
+    try {
+      assert.deepEqual((await call('GET', '/search/items?q=silog')).body, none)
+    } finally {
+      await pool.query('UPDATE restaurants SET is_active = true WHERE restaurant_id = 1')
+    }
+  })
+})
+
 describe('favorites', () => {
   test('a customer likes and unlikes a restaurant', async () => {
     const token = await loginAs('customer@sonic.ph')

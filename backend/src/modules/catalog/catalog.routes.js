@@ -104,6 +104,32 @@ router.get('/restaurants/:id/reviews', async (req, res) => {
   res.json(rows)
 })
 
+// GET /api/search/items?q=silog -> the live search on Home (searchMenuItems): { items, restaurant_ids }
+//   items: dish suggestions [{ item_id, name, price, restaurant_id, restaurant_name }], at most 8, names starting
+//          with the text first
+//   restaurant_ids: every restaurant with a matching dish, so Home's list can show them all (not only the 8)
+// Only what a customer could order now: active + available items, active categories and restaurants.
+// position(...) instead of ILIKE, so a typed % or _ is just a letter, not a wildcard.
+const SEARCH_LIMIT = 8
+const MATCHING_DISHES = `
+       FROM menu_items i
+       JOIN menu_categories c ON c.menu_category_id = i.menu_category_id
+       JOIN restaurants r ON r.restaurant_id = c.restaurant_id
+      WHERE position($1 IN lower(i.name)) > 0
+        AND i.is_active AND i.is_available AND c.is_active AND r.is_active`
+router.get('/search/items', async (req, res) => {
+  const q = String(req.query.q ?? '').trim().toLowerCase().slice(0, 50)
+  if (q.length < 2) return res.json({ items: [], restaurant_ids: [] })
+  const items = await query(
+    `SELECT i.item_id, i.name, i.price, r.restaurant_id, r.name AS restaurant_name ${MATCHING_DISHES}
+      ORDER BY position($1 IN lower(i.name)) = 1 DESC, i.name, i.item_id
+      LIMIT $2`,
+    [q, SEARCH_LIMIT],
+  )
+  const restaurants = await query(`SELECT DISTINCT r.restaurant_id ${MATCHING_DISHES} ORDER BY r.restaurant_id`, [q])
+  res.json({ items: items.rows, restaurant_ids: restaurants.rows.map((r) => r.restaurant_id) })
+})
+
 // GET /api/rate-settings/current -> the rate in use now (getRateSettings)
 // = the latest row whose effective_from has arrived. A row dated in the future is only scheduled,
 // so it must not change today's fees or rider pay.

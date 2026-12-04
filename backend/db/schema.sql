@@ -10,6 +10,9 @@
 --   * New enum fulfillment_type.
 --   * restaurants: fulfillment_type, messenger_link.
 --   * order_restaurants: fulfillment_type (snapshot at checkout), sent_to_store_at, sent_to_store_by.
+-- Notifications (see docs/erd/notifications-changes.md):
+--   * notification_type gets 10 new values (new_order, review, shift, petty_cash, settlement, savings,
+--     application, account, rates, store). No new tables or columns. Reminders are calculated, never stored.
 --
 -- Run:  psql "$DATABASE_URL" -f backend/db/schema.sql
 -- This file drops and recreates everything, so only run it on a dev/test database.
@@ -35,7 +38,10 @@ CREATE TYPE shift_status       AS ENUM ('open', 'closed');
 CREATE TYPE payout_method      AS ENUM ('cash', 'gcash');
 CREATE TYPE savings_entry_type AS ENUM ('deposit', 'withdrawal');
 CREATE TYPE petty_cash_type    AS ENUM ('cash_issued', 'gcash_topup', 'purchase', 'cash_returned', 'adjustment');
-CREATE TYPE notification_type  AS ENUM ('order_status', 'rider_assignment', 'payment', 'general');
+-- Extended for the in-app notification system (see docs/erd/notifications-changes.md).
+CREATE TYPE notification_type  AS ENUM ('order_status', 'rider_assignment', 'payment', 'general',
+                                        'new_order', 'review', 'shift', 'petty_cash', 'settlement', 'savings',
+                                        'application', 'account', 'rates', 'store');
 -- NEW in v8. to_buy: the rider orders and pays at the store (petty cash).
 -- to_pickup: Sonic sends the order by Messenger, the store prepares it, the rider only picks it up.
 CREATE TYPE fulfillment_type   AS ENUM ('to_buy', 'to_pickup');
@@ -470,5 +476,5 @@ COMMENT ON TABLE rider_savings_entries IS 'Savings ledger. Balance = deposits - 
 COMMENT ON TABLE petty_cash_transactions IS 'Petty cash ledger per shift. On hand is calculated.';
 COMMENT ON TABLE restaurant_reviews IS 'Rating of one restaurant in a delivered order. One per order per restaurant.';
 COMMENT ON TABLE rider_reviews IS 'Rating of the rider of a delivered order.';
-COMMENT ON TABLE notifications IS 'In-app notifications only.';
+COMMENT ON TABLE notifications IS 'In-app notifications only (event notifications, saved in the same transaction as the change). Reminders ("3 orders pending for over 5 minutes") are calculated when read, never stored.';
 COMMENT ON TABLE audit_logs IS 'Audit trail: menu/price edits, user edits, and changes to fees, rates, tiers, and deductions.';

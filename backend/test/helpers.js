@@ -6,6 +6,12 @@ import { after, before } from 'node:test'
 import { createApp } from '../src/app.js'
 import { pool } from '../src/db.js'
 
+// The tests add and change rows, so they may only run on the test database. `npm test` (scripts/test.js) points
+// DATABASE_URL at TEST_DATABASE_URL; running `node --test` by hand would use the working database, so it stops here.
+if (!process.env.TEST_DATABASE_URL || process.env.DATABASE_URL !== process.env.TEST_DATABASE_URL) {
+  throw new Error('Run the tests with npm test (it uses TEST_DATABASE_URL), e.g. npm test -- test/orders.test.js')
+}
+
 let server
 let base
 

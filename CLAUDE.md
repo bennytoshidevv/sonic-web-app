@@ -10,8 +10,9 @@ Two apps in one repo (no npm workspaces). Read the guide for the folder you are 
 
 Shared references: `frontend/DESIGN.md` (design system), `backend/db/schema.sql` (database, ERD v8;
 `backend/db/start-data.js` = the blank start;
-changes in `docs/erd/ERD-v8-changes.md`),
-`backend/README.md` (setup, API table, PayMongo, Google Cloud deployment), `docs/demo-script.md`,
+changes in `docs/erd/ERD-v8-changes.md` and `docs/erd/notifications-changes.md`),
+`README.md` (team setup on Windows/pgAdmin, first-time setup walkthrough, troubleshooting),
+`backend/README.md` (setup, API table, PayMongo, Google Cloud deployment), `frontend/README.md` (demo accounts), `docs/demo-script.md`,
 `docs/erd/SonicDelivery_ERD_v6_MySQL.sql` (original export, reference only).
 
 ## Commands
@@ -27,6 +28,7 @@ Inside `backend/`:
 ```
 npm run db:reset                    # schema.sql + blank start (db/start-data.js): admin, 1 restaurant + menu, settings
 npm run db:reset:clean              # alias of db:reset
+npm run db:schema                   # schema.sql only (drops every table, leaves them empty)
 npm run db:reset:demo               # schema.sql + full demo seed from mock.js (local only, never Cloud SQL)
 npm run db:reset -- --force         # a reset stops if the DB has any order or >1 user; --force erases anyway
 npm test -- test/orders.test.js     # one test file (on the test database)

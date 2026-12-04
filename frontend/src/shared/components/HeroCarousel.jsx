@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
-const DELAY_MS = 5000 // time each slide stays before the next one slides in
+const DELAY_MS = 2000 // time each slide stays before the next one slides in
 const SWIPE_PX = 40 // how far a finger must move to count as a swipe
 
 // An automatic carousel for the welcome page hero.
 // slides: [{ icon: LucideIcon, title, text }]
-// - Moves to the next slide every 5 seconds and starts again after the last one.
+// - Moves to the next slide every 2 seconds and starts again after the last one.
 // - Stops while the mouse is over it or a button inside has keyboard focus, so nobody loses their place.
-// - Has a pause/play button, arrows, dots and swipe on phones.
+// - Has arrows, dots and swipe on phones.
 // - Does not move by itself when the device asks for reduced motion (accessibility setting).
 export default function HeroCarousel({ slides, label }) {
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const touchStartX = useRef(null)
@@ -24,10 +24,10 @@ export default function HeroCarousel({ slides, label }) {
 
   // One timer per slide: changing slide (by hand or automatically) restarts the countdown.
   useEffect(() => {
-    if (paused || hovered || focused || count < 2) return
+    if (reducedMotion || hovered || focused || count < 2) return
     const timer = setTimeout(() => setIndex((i) => (i + 1) % count), DELAY_MS)
     return () => clearTimeout(timer)
-  }, [index, paused, hovered, focused, count])
+  }, [index, reducedMotion, hovered, focused, count])
 
   function onTouchStart(e) {
     touchStartX.current = e.touches[0].clientX
@@ -60,7 +60,7 @@ export default function HeroCarousel({ slides, label }) {
         <div
           className="flex transition-transform duration-500 ease-out motion-reduce:transition-none"
           style={{ transform: `translateX(-${index * 100}%)` }}
-          aria-live={paused ? 'polite' : 'off'}
+          aria-live={reducedMotion ? 'polite' : 'off'}
         >
           {slides.map((slide, i) => {
             const Icon = slide.icon
@@ -86,7 +86,7 @@ export default function HeroCarousel({ slides, label }) {
         </div>
       </div>
 
-      {/* Controls: previous, dots (one per slide), next, pause/play */}
+      {/* Controls: previous, dots (one per slide), next */}
       <div className="mt-6 flex items-center justify-center gap-3">
         <button type="button" onClick={prev} className={roundButton} aria-label="Previous slide">
           <ChevronLeft className="size-5" aria-hidden="true" />
@@ -113,15 +113,6 @@ export default function HeroCarousel({ slides, label }) {
 
         <button type="button" onClick={next} className={roundButton} aria-label="Next slide">
           <ChevronRight className="size-5" aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setPaused((p) => !p)}
-          className={roundButton}
-          aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}
-        >
-          {paused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
         </button>
       </div>
     </section>

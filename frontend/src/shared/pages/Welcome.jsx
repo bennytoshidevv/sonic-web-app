@@ -1,9 +1,19 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bike, Briefcase, ShieldCheck, ShoppingBag, Zap } from 'lucide-react'
+import { ArrowRight, Bike, Briefcase, Clock, PackageCheck, ShieldCheck, ShoppingBag, Store, Wallet, Zap } from 'lucide-react'
 import logo from '@shared/assets/logo.jpg'
 import { HOME_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
+import HeroCarousel from '@shared/components/HeroCarousel'
 
 const ROLE_NAMES = { customer: 'customer', rider: 'rider', operator: 'operator', admin: 'admin' }
+
+// The slides of the hero carousel: what a customer gets from Sonic.
+const SLIDES = [
+  { icon: Zap, title: 'Lightning-fast local delivery', text: 'Food from your favorite Sipocot restaurants, brought to your barangay.' },
+  { icon: Store, title: 'Many stores, one order', text: 'Mix dishes from several restaurants in one cart. Each extra store adds only a small fee.' },
+  { icon: Wallet, title: 'Pay your way', text: 'Cash on delivery, GCash, Maya, QR Ph or card.' },
+  { icon: PackageCheck, title: 'Follow every step', text: 'See your order go from confirmed to on the way to delivered.' },
+  { icon: Clock, title: 'Open every day', text: 'We deliver from 7:30 AM to 8:30 PM in Sipocot, Camarines Sur.' },
+]
 
 // The page at "/": choose how to continue. Customers get the big button; riders and staff
 // have smaller entries. Each one opens that role's section (its login page if not logged in).
@@ -20,12 +30,11 @@ export default function Welcome() {
         <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-12 size-48 rounded-full bg-sonic-bolt/15 blur-2xl md:size-72" />
         <div aria-hidden="true" className="pointer-events-none absolute top-1/3 -left-6 size-28 rounded-full bg-white/10 blur-xl md:size-48" />
         <div className="relative mx-auto flex max-w-xl flex-col items-center">
-          <img src={logo} alt="Super Sonic Delivery" className="aspect-video w-44 rounded-xl bg-white object-cover shadow-card md:w-56" />
-          <h1 className="mt-5 font-display text-h1 font-extrabold tracking-tight">Lightning-fast local delivery</h1>
-          <p className="mt-1 flex items-center gap-1.5 text-body text-sonic-blue-50">
-            Food from your favorite Sipocot restaurants
-            <Zap className="size-4 shrink-0 fill-sonic-bolt text-sonic-bolt" aria-hidden="true" />
-          </p>
+          <h1 className="sr-only">Super Sonic Delivery</h1>
+          <img src={logo} alt="Super Sonic Delivery" className="aspect-video w-36 rounded-xl bg-white object-cover shadow-card md:w-48" />
+          <div className="mt-6 w-full">
+            <HeroCarousel slides={SLIDES} label="What Sonic offers" />
+          </div>
         </div>
       </header>
 

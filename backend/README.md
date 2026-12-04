@@ -8,19 +8,40 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
    ```
    createuser -P sonic          # password: sonic
    createdb -O sonic sonic
+   createdb -O sonic sonic_test # the tests' own database (as a user that may create databases, e.g. -U postgres)
    ```
 2. Set up the server:
    ```
    cd backend
-   cp .env.example .env         # then edit DATABASE_URL / JWT_SECRET if needed
+   cp .env.example .env         # then edit DATABASE_URL / TEST_DATABASE_URL / JWT_SECRET if needed
    npm install
-   npm run db:reset             # creates all tables, then loads the demo data
+   npm run db:reset             # creates all tables, then loads the blank start (db/start-data.js)
    npm run dev                  # http://localhost:4000/api/health
    ```
-3. Run the tests (needs the seeded database): `npm test`. Test files run one at a time because some
-   tests briefly change shared demo rows (e.g. hide a barangay) and put them back.
+3. Run the tests: `npm test`. It runs on `TEST_DATABASE_URL` (never on `DATABASE_URL`): `scripts/test.js` refuses when it
+   is missing or the same as `DATABASE_URL`, rebuilds the test database with the full demo data, then runs
+   `node --test`. Test files run one at a time because some tests briefly change shared demo rows (e.g. hide a
+   barangay) and put them back. One file: `npm test -- test/orders.test.js`; matching tests only:
+   `npm test -- --test-name-pattern="cancel" test/orders.test.js`.
 
-`db:reset` wipes the database. The demo orders and shifts are dated "today", so run it again before a demo.
+| Command | What it does |
+|---|---|
+| `npm run db:reset` | `schema.sql` + **the blank start**: the admin, Crispy Crust Pizzeria with its menu, and the settings (barangays + fees, cuisines, rate, gas tiers, deductions). Nothing else. For daily work and Cloud SQL. |
+| `npm run db:reset:clean` | Same as `db:reset` (old name). |
+| `npm run db:reset:demo` | `schema.sql` + **the full demo** from `frontend/src/mock/mock.js` (orders and shifts dated today). Local only, never Cloud SQL. |
+| `npm run db:schema` | Only the empty tables. |
+| `npm test` | The tests, on their own database (above). Local only, never Cloud SQL. |
+
+**Admin password.** `db:reset` reads `ADMIN_PASSWORD` (at least 8 characters). If it is empty, the admin gets `sonic1234` on a
+local database (`localhost`, `127.0.0.1`) with a warning; on any other host the seed refuses and saves nothing. Change it
+after the first login: **Change password** (key icon in the top bar).
+
+**Safety check.** Every reset runs through `scripts/reset.js`, which first counts what it would erase. With any order or
+more than one user it stops ("This database has 12 orders and 5 users. ... Run again with --force") and changes nothing.
+`npm run db:reset -- --force` erases anyway. The test database is always reset (`scripts/test.js` passes `--force`).
+
+What a fresh system has, and the steps from there to a first settled order, are in the root `README.md`
+("The database" and "First-time setup").
 
 ## Database
 
@@ -30,8 +51,10 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
   see `../docs/erd/ERD-v8-changes.md`).
   To view it in dbdiagram.io: **Import → PostgreSQL** and paste the file.
 - `db/migrations/v8-to-buy-to-pickup.sql` – upgrades a v7 database that already has data, without erasing it:
-  `npm run db:migrate:v8` (run once). `npm run db:reset` instead rebuilds everything and erases the data.
-- `scripts/seed.js` – loads the dummy data straight from the frontend's `frontend/src/mock/mock.js`,
+  `npm run db:migrate:v8` (run once). A reset instead rebuilds everything and erases the data.
+- `db/start-data.js` + `scripts/seed-start.js` – the blank start (real starting data, ids from SERIAL, one transaction).
+- `scripts/reset.js` – schema + seed with the safety check; `scripts/test.js` – `npm test` on the test database.
+- `scripts/seed.js` – the **demo and test** data only, loaded straight from the frontend's `frontend/src/mock/mock.js`,
   so there is only one copy of the demo data. All demo accounts use the password `sonic1234`
   (stored as bcrypt hashes). Mock reviews for orders 1–6 are skipped because those orders don't exist.
 
@@ -148,7 +171,8 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 ```
 backend/
   db/schema.sql
-  scripts/        run-sql.js, seed.js
+  db/start-data.js  the blank start (real starting data)
+  scripts/        reset.js, seed-start.js, seed.js (demo), test.js, run-sql.js
   src/
     index.js      starts the server
     app.js        builds the Express app and mounts each module's router
@@ -423,7 +447,7 @@ $ROOTPASS = node -e "console.log(require('crypto').randomBytes(24).toString('hex
 | D2.3 | `gcloud sql users create sonic --instance=sonic-db --password=$DBPASS` | Included |
 | D2.4 | `$CONN = gcloud sql instances describe sonic-db --format="value(connectionName)"` | Free |
 
-Load the tables and demo data from your computer, through the encrypted
+Load the tables and the **blank start** from your computer, through the encrypted
 [Cloud SQL Auth Proxy](https://docs.cloud.google.com/sql/docs/postgres/connect-auth-proxy)
 (download it and rename it to `cloud-sql-proxy.exe`). Port 5433, because your own PostgreSQL uses 5432.
 
@@ -431,13 +455,20 @@ Load the tables and demo data from your computer, through the encrypted
 |---|---|---|
 | D2.5 | `gcloud auth application-default login` | Free |
 | D2.6 | In a **second** window: `.\cloud-sql-proxy.exe --port 5433 <the value of $CONN>` (leave it open) | Free |
-| D2.7 | `cd backend; $env:DATABASE_URL = "postgresql://sonic:$($DBPASS)@127.0.0.1:5433/sonic"; npm run db:reset; Remove-Item Env:DATABASE_URL; cd ..` | Included |
+| D2.7 | `cd backend; $env:DATABASE_URL = "postgresql://sonic:$($DBPASS)@127.0.0.1:5433/sonic"; $env:ADMIN_PASSWORD = Read-Host "Admin password (8+ characters)"; npm run db:reset; Remove-Item Env:DATABASE_URL, Env:ADMIN_PASSWORD; cd ..` | Included |
 
-⚠️ D2.7 **erases** the database that `DATABASE_URL` points to. Check the `5433` before pressing Enter, and never run it
-again once the site holds real data. If it says `must be owner of schema public`, stop: the `sonic` user's rights need fixing first.
+⚠️ D2.7 **erases** the database that `DATABASE_URL` points to. Check the `5433` before pressing Enter. Once the site holds
+real data the safety check stops a second run; never add `--force` there.
 
-⚠️ **The demo accounts, including the admin, all use `sonic1234`, and the password is in this repository.** Before sharing
-the link, do D6.
+⚠️ **Always set `ADMIN_PASSWORD` in D2.7.** Through the proxy the address is `127.0.0.1`, which looks local to the seed
+script, so without it the admin of the live site would get `sonic1234`. After the first login, change the admin password
+again in the app (**Change password**, key icon in the top bar), so it isn't the one typed in a terminal.
+
+⛔ **Never run `npm run db:reset:demo` or `npm test` against Cloud SQL.** The demo puts accounts with the public password
+`sonic1234` on the live site, and the tests erase the database they run on. Both are for your own computer only. If it says `must be owner of schema public`, stop: the `sonic` user's rights need fixing first.
+
+The blank start has only the admin. Create the operators and riders in the app and let customers sign up, as in
+"First-time setup" in the root `README.md`. Before sharing the link, do D6.
 
 ### D3. Secrets: Secret Manager
 
@@ -485,16 +516,9 @@ function Add-Secret($name, $value) {
 
 ### D6. Before sharing the link
 
-1. Change the password of **every** demo account you keep: operator and admin first. In the repo folder, per account:
-
-   ```powershell
-   $login = Invoke-RestMethod "$API/api/auth/login" -Method Post -ContentType "application/json" -Body '{"email":"admin@sonic.ph","password":"sonic1234"}'
-   $body = @{ current_password = "sonic1234"; new_password = (Read-Host "New password") } | ConvertTo-Json
-   Invoke-RestMethod "$API/api/auth/change-password" -Method Post -ContentType "application/json" -Headers @{ Authorization = "Bearer $($login.token)" } -Body $body
-   ```
-
-   Accounts: `customer`, `liza`, `rider`, `carlo`, `operator`, `admin` (all `@sonic.ph`). `suspended` and `ramon` can't log in yet,
-   but they also have `sonic1234`: change Ramon's after approving him. Ask testers to use the new passwords.
+1. Log in at `/admin/login` as `admin@sonic.ph` with the `ADMIN_PASSWORD` from D2.7 and change it at once: **Change password**
+   (key icon in the top bar). Then create the real accounts (First-time setup in the root `README.md`); each person
+   changes their own password the same way (customers: Profile → Change password).
 2. Check: log in as each role, refresh on an inner page, place and cancel a COD order.
 3. Photos have no button in the pages yet, so test with the API: `curl.exe -H "Authorization: Bearer <operator token>" -F "photo=@C:\path\photo.jpg" "$API/api/uploads/restaurants"`, then open the returned URL.
 

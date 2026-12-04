@@ -23,7 +23,8 @@ npm run build
 ## Demo accounts
 
 All demo accounts use the password `sonic1234` (stored in the database as bcrypt hashes).
-The demo data comes from `src/mock/mock.js`: the backend's `npm run db:reset` loads it into PostgreSQL. The pages themselves
+The demo data comes from `src/mock/mock.js`: the backend's `npm run db:reset:demo` loads it into PostgreSQL
+(`npm run db:reset` is the blank start, with only `admin@sonic.ph`). The pages themselves
 use the real API (`src/api/`).
 
 | Email | Role | Goes to |
@@ -38,5 +39,5 @@ use the real API (`src/api/`).
 | ramon@sonic.ph | rider application (inactive) | shows "Account not active yet" |
 
 New accounts, applications, orders and other changes are saved in the database, so they are still there after a refresh.
-Only `npm run db:reset` (in `backend/`) erases them. Staff changes (suspensions, menu and price edits, restaurant edits)
+Only a reset (`npm run db:reset` or `db:reset:demo` in `backend/`) erases them. Staff changes (suspensions, menu and price edits, restaurant edits)
 are also written to the `audit_logs` table. The cart is kept in the browser tab until checkout.

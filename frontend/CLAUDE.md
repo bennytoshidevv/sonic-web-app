@@ -51,8 +51,9 @@ src/
     admin/         routes.jsx, layout/, components/ (BarChart, RankedBars), pages/: Reports, Settings, RiderSavings;
                    reuses operator pages by import
   shared/
-    auth/          AuthContext, RequireRole (role guard), AuthLayout, LoginPage, SignupPage
-    components/    Button, Input, Select, Chip, Alert, BottomSheet, EmptyState, StatusBadge, Toast, Placeholder,
+    auth/          AuthContext, RequireRole (role guard), AuthLayout, LoginPage, SignupPage,
+                   ChangePasswordButton (key icon in the staff and rider top bars)
+    components/    Button, Input, Select, Chip, Alert, BottomSheet, EmptyState, StatusBadge, Toast, Placeholder, PasswordForm,
                    ServerStatus (banner when the API can't be reached)
     layouts/       StaffLayout (desktop sidebar for operator and admin)
     pages/         Welcome (the "/" page)
@@ -61,7 +62,7 @@ src/
     utils/         format.js (money/time), calc.js (totals, rider pay), labels.js, validate.js
     assets/        logo.jpg
   api/             index.js (the data functions every page imports), client.js (fetch, JWT session, errors)
-  mock/mock.js     demo data shaped like the ERD tables + the API spec; seeded into the database by the backend
+  mock/mock.js     demo/test data shaped like the ERD tables + the API spec; seeded by db:reset:demo and npm test
 ```
 - Import with the path aliases: `@app`, `@shared`, `@customer`, `@rider`, `@operator`, `@admin`, `@api`, `@mock`
   (set in `vite.config.js` and `jsconfig.json`), e.g. `import Button from '@shared/components/Button'`.
@@ -88,9 +89,10 @@ src/
 - `api/client.js` stores `{ token, user }` in `sessionStorage`, sends `Authorization: Bearer <token>`, and fires
   window events when the server is down or the session has ended (`ServerStatus`, `AuthContext` listen for them).
 - `src/mock/mock.js` is still important: it is the spec the backend follows (one function = one endpoint) and the
-  demo data that `backend/scripts/seed.js` loads into PostgreSQL. Keep ERD table and column names
+  demo and test data that `backend/scripts/seed.js` loads into PostgreSQL (`db:reset:demo`, `npm test`). It is not the
+  real starting data of a fresh system: that is `backend/db/start-data.js` (`db:reset`). Keep ERD table and column names
   (e.g. `users: [{ user_id, full_name, email, contact_number, role, account_status }]`).
-  Editing its data changes the seeded database after `npm run db:reset` in `backend/`.
+  Editing its data changes the demo database after `npm run db:reset:demo` in `backend/`.
 - New data need: mock function → backend route + test → matching function in `api/index.js` → page.
 - Customer, rider and transaction data is dummy. Restaurant and menu data may be real.
 - The cart stays in the browser (`CartContext`) until checkout.

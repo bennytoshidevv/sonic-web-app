@@ -9,6 +9,7 @@ Two apps in one repo (no npm workspaces). Read the guide for the folder you are 
 - `backend/CLAUDE.md` – Express + PostgreSQL API: `frontend/src/mock/mock.js` is the spec, coding and security rules, team decisions.
 
 Shared references: `frontend/DESIGN.md` (design system), `backend/db/schema.sql` (database, ERD v8;
+`backend/db/start-data.js` = the blank start;
 changes in `docs/erd/ERD-v8-changes.md`),
 `backend/README.md` (setup, API table, PayMongo, Google Cloud deployment), `docs/demo-script.md`,
 `docs/erd/SonicDelivery_ERD_v6_MySQL.sql` (original export, reference only).
@@ -20,27 +21,31 @@ npm run install:all     # installs frontend/ and backend/
 npm run dev:frontend    # Vite, http://localhost:5173
 npm run dev:backend     # Express, http://localhost:4000 (needs PostgreSQL + backend/.env, copy backend/.env.example)
 npm run build           # frontend production build
-npm test                # backend tests
+npm test                # backend tests, on TEST_DATABASE_URL (rebuilt with the demo data each run)
 ```
 Inside `backend/`:
 ```
-npm run db:reset                                            # schema.sql + full demo seed (erases the database in DATABASE_URL)
-npm run db:reset:clean                                      # schema.sql + clean start: admin, 1 restaurant + menu, settings only
-node --env-file-if-exists=.env --test test/orders.test.js   # one test file
-node --env-file-if-exists=.env --test --test-name-pattern="cancel" test/orders.test.js   # matching tests only
+npm run db:reset                    # schema.sql + blank start (db/start-data.js): admin, 1 restaurant + menu, settings
+npm run db:reset:clean              # alias of db:reset
+npm run db:reset:demo               # schema.sql + full demo seed from mock.js (local only, never Cloud SQL)
+npm run db:reset -- --force         # a reset stops if the DB has any order or >1 user; --force erases anyway
+npm test -- test/orders.test.js     # one test file (on the test database)
+npm test -- --test-name-pattern="cancel" test/orders.test.js   # matching tests only
 ```
 Inside `frontend/`: `npm run lint` (oxlint). There are no frontend tests.
 
-Tests use `node:test`, start the real app on a free port (`test/helpers.js`) and hit a real, seeded database,
-so run `npm run db:reset` first (the `:clean` seed lacks the demo accounts the tests log in as); files run one at a
-time (`--test-concurrency=1`). Seeded demo orders/shifts are dated "today", so reset again on a new day. All demo
-accounts use the password `sonic1234`. Node 20.6+ is required (`--env-file-if-exists`). The API's CORS allows only
+Tests use `node:test`, start the real app on a free port (`test/helpers.js`) and hit a real database: `npm test` runs
+`scripts/test.js`, which refuses unless `TEST_DATABASE_URL` is set and differs from `DATABASE_URL`, rebuilds that
+database with schema + the full demo seed (the tests log in as demo accounts), then runs the files one at a time
+(`--test-concurrency=1`). The working database is never touched. All demo accounts use the password `sonic1234`;
+the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB only). Node 20.6+ is required (`--env-file-if-exists`). The API's CORS allows only
 `CORS_ORIGIN` (default `http://localhost:5173`), so if Vite falls back to 5174 the frontend can't reach it.
 
 ## How the pieces fit
-- `frontend/src/mock/mock.js` has three jobs: it is the **API spec** (one exported function = one endpoint:
-  response shape, error codes, rules), the **demo data**, and the **seed source** – `backend/scripts/seed.js`
-  loads it (with `TZ=Asia/Manila`) and inserts its tables. Changing mock data changes the seeded database.
+- `frontend/src/mock/mock.js` is the **API spec** (one exported function = one endpoint: response shape, error codes,
+  rules) and **only the demo and test data**: `backend/scripts/seed.js` loads it (with `TZ=Asia/Manila`) for
+  `db:reset:demo` and the test database. It is NOT the real starting data: that is `backend/db/start-data.js`
+  (`scripts/seed-start.js`, `db:reset`), copied once from mock.js; change it there.
 - Pages no longer call the mock. They import from `@api` (`frontend/src/api/index.js`), which keeps the mock's
   function names and return shapes but drops the acting user's id (the API takes it from the JWT).
   `api/client.js` adds the Bearer token from `sessionStorage` and returns `{ error, message }` instead of throwing.

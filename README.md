@@ -11,13 +11,13 @@ Stack: PERN – PostgreSQL, Express, React (Vite + Tailwind CSS v4), Node.
 | `backend/` | The Express + PostgreSQL API. See `backend/README.md` for setup and the API list. |
 | `docs/erd/` | The original ERD export (v6, MySQL), kept for reference. The current schema is `backend/db/schema.sql`. |
 
-## First-time setup (each groupmate, once)
+## Install (each groupmate, once)
 
 You need **Node.js 20.6 or newer** (`node -v`), **Git**, and **PostgreSQL 16 with pgAdmin 4**
 (the PostgreSQL installer includes pgAdmin; remember the `postgres` password you choose).
 
-The app and pgAdmin both talk to PostgreSQL on your own computer. You make an empty `sonic` database,
-and the project fills it with the same tables and demo data for everyone.
+The app and pgAdmin both talk to PostgreSQL on your own computer. You make two empty databases: `sonic` for your
+work and `sonic_test` for the automatic tests. The project fills them with the same tables and data for everyone.
 
 **1. Get the code**
 ```powershell
@@ -26,37 +26,87 @@ cd sonic-web-app
 npm run install:all                           # installs frontend/ and backend/ packages
 ```
 
-**2. Create the database user and database.** In pgAdmin: open **Servers → PostgreSQL 16** (log in with your
+**2. Create the database user and the two databases.** In pgAdmin: open **Servers → PostgreSQL 16** (log in with your
 `postgres` password), right-click it → **Query Tool**, paste this and press **F5**:
 ```sql
 CREATE ROLE sonic LOGIN PASSWORD 'sonic';
 CREATE DATABASE sonic OWNER sonic;
+CREATE DATABASE sonic_test OWNER sonic;
 ```
+Already set up before the test database existed? Add it once with only the last line, or in PowerShell:
+`& "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres -O sonic sonic_test` (asks for the `postgres` password).
 
 **3. Make your own settings file** (never commit it; it is ignored by git):
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
-It already points to the database from step 2: `DATABASE_URL=postgres://sonic:sonic@localhost:5432/sonic`.
-Change it only if you used another password or port. Online payments need your own PayMongo test keys
+It already points to the databases from step 2: `DATABASE_URL=postgres://sonic:sonic@localhost:5432/sonic` and
+`TEST_DATABASE_URL=postgres://sonic:sonic@localhost:5432/sonic_test`. Change them only if you used another password or port.
+`ADMIN_PASSWORD` can stay empty on your computer (the admin then gets `sonic1234`). Online payments need your own PayMongo test keys
 (see `backend/README.md`); cash on delivery works without them.
 
-**4. Create the tables and load the demo data**
+**4. Create the tables and load the starting data**
 ```powershell
 cd backend
-npm run db:reset                              # ends with: Seeded. Every demo account uses the password "sonic1234".
+npm run db:reset                              # ends with: Blank start ready. Log in at /admin/login as admin@sonic.ph ...
 cd ..
 ```
+For a presentation, load the full demo instead: `npm run db:reset:demo` (see the table below).
 
-**Full demo or clean start?** Both erase the database first; pick one:
+## The database: blank start or demo
 
 | Command (in `backend/`) | What you get |
 |---|---|
-| `npm run db:reset` | The full demo: 8 accounts, 6 restaurants with menus, orders, rider shifts. Needed for `npm test`. |
-| `npm run db:reset:clean` | A clean start: only `admin@sonic.ph`, Crispy Crust Pizzeria with its menu, and the settings (barangays and fees, cuisines, rates, gas tiers, deductions). You add everyone and everything else in the app. |
+| `npm run db:reset` | **The blank start**, what a real fresh system has (see below). For your daily work and for Cloud SQL. |
+| `npm run db:reset:clean` | The same as `db:reset` (old name, kept so it still works). |
+| `npm run db:reset:demo` | **The full demo**: 8 accounts, 6 restaurants with menus, orders and rider shifts dated today, from `frontend/src/mock/mock.js`. For the panel presentation (`docs/demo-script.md`). Never on Cloud SQL. |
+| `npm test` (project folder) | Runs the backend tests on their **own** database (`TEST_DATABASE_URL`), never on yours. |
 
-On a clean start, the admin creates riders (Users page) and approves operator applications from `/operator/apply`,
-customers sign up at `/customer/register`, and staff add restaurants and menus.
+Every reset **erases** the database in `DATABASE_URL` first.
+
+**What the blank start contains** (the data is in `backend/db/start-data.js`; edit that file to change what a fresh
+system has):
+- one account: the admin `admin@sonic.ph`, with the password from `ADMIN_PASSWORD` (empty on your computer =
+  `sonic1234`, with a warning to change it)
+- one restaurant: Crispy Crust Pizzeria ("to pickup", closed, no Messenger link yet), with its cuisines, opening hours
+  (every day 10:00 AM – 8:30 PM) and menu (Pizza: Pepperoni ₱299.00, Hawaiian ₱279.00; Pasta: Carbonara ₱149.00)
+- the settings: 5 barangays with their delivery fees (North Centro and South Centro ₱40.00, Impig ₱80.00, Tara ₱150.00,
+  Mangga ₱250.00), 6 cuisine types, the rate (₱10.00 per extra store, rider share 70%), 5 gas allowance tiers and
+  3 deduction types (operator fee, box rent, rider savings: ₱10.00 each)
+- nothing else: no other accounts, orders, shifts, reviews or notifications
+
+**Safety check.** Now that real data is entered by hand, a reset first counts what it would erase. If the database has
+any order or more than one user, it stops:
+```
+This database has 12 orders and 5 users.
+A reset erases all of it. Run again with --force to erase everything, e.g.: npm run db:reset -- --force
+```
+Add `-- --force` only when you really mean to erase it (`npm run db:reset -- --force`, `npm run db:reset:demo -- --force`).
+A fresh blank start (1 user, no orders) resets without asking. The test database is always reset.
+
+## First-time setup (a blank start)
+
+After `npm run db:reset` only the admin exists. To get from there to a first delivered order
+(start both servers first, see "Run it" below):
+
+1. **Admin logs in** at http://localhost:5173/admin/login as `admin@sonic.ph` and changes the password at once:
+   **Change password** (key icon in the top bar).
+2. **Operator:** the operator applies at `/operator/apply`; the admin approves the application on
+   **Riders & customers → Applications**. (Only the admin approves operators.)
+3. **Rider:** the admin (or an operator) adds one on **Riders & customers → Add rider**, or the rider applies at
+   `/rider/apply` and staff approve it.
+4. **Customer:** signs up at `/customer/register` and adds a delivery address (Profile).
+5. **Store:** the operator opens **Restaurants → Edit** for Crispy Crust Pizzeria, adds the store's real Messenger link
+   (`https://m.me/...`), and sets it **Open**. Add more restaurants and menus here and on **Menus**.
+6. **Rider:** logs in and taps **Start shift** (this also makes them available).
+7. **Customer:** orders from Crispy Crust (cash on delivery) and places the order.
+8. **Operator, Live orders:** **Confirm order** → **Send to store** (**Copy message**, **Open Messenger**, send it,
+   then mark it as sent) → **Mark preparing** → **Mark ready for pickup** → **Assign rider**.
+9. **Rider, Deliveries:** **Accept**, then **Picked up** → **On the way** → **Delivered** (collects the cash), and at the
+   end of the day **End shift**.
+10. **Operator, Settlements:** picks the rider's shift and clicks **Record settlement** with the cash handed over. The page shows the amount:
+    COD collected minus the rider's net pay. Example: ₱299.00 + 2 × ₱149.00 + ₱80.00 Impig fee = ₱677.00 collected;
+    net pay ₱29.00 (₱59.00 gross − ₱30.00 deductions), so the rider hands over ₱648.00.
 
 ## Run it (every time)
 
@@ -69,34 +119,37 @@ Open **two PowerShell windows** in the `sonic-web-app` folder:
 
 Open http://localhost:5173 and log in. Stop a server with `Ctrl + C` in its window.
 
-| Role | Login page | Demo account |
+| Role | Login page | Demo account (after `db:reset:demo`) |
 |---|---|---|
 | Customer | http://localhost:5173/customer/login | `customer@sonic.ph` |
 | Rider | http://localhost:5173/rider/login | `rider@sonic.ph` |
 | Operator | http://localhost:5173/operator/login | `operator@sonic.ph` |
 | Admin | http://localhost:5173/admin/login | `admin@sonic.ph` |
 
-All demo accounts use the password `sonic1234` (more accounts in `frontend/README.md`). Each browser tab keeps its
+All demo accounts use the password `sonic1234` (more accounts in `frontend/README.md`). On a blank start only
+`admin@sonic.ph` exists (see First-time setup). Each browser tab keeps its
 own login, so you can open all four roles side by side.
 
-**After `git pull` or on a new day**, run `npm run db:reset` in `backend/` again: demo orders and shifts are dated
-"today", and teammates may have changed the schema or demo data. It **erases** everything you created in the app.
+**Before a demo, or after a `git pull` that changed the schema**, reset again in `backend/`: `npm run db:reset:demo`
+(demo orders and shifts are dated "today") or `npm run db:reset`. It **erases** everything you created in the app; the
+safety check asks for `--force` when there is real data.
 
 ## See the database in pgAdmin
 
 Open **PostgreSQL 16 → Databases → sonic → Schemas → public → Tables**, then right-click a table →
 **View/Edit Data → All Rows**. pgAdmin doesn't refresh by itself: right-click → **Refresh** after changes.
-Edits made directly in pgAdmin skip the app's rules (audit log, status history); `npm run db:reset` undoes them.
+Edits made directly in pgAdmin skip the app's rules (audit log, status history); a reset undoes them.
 
-The database is built from files in this repo: `backend/db/schema.sql` (tables) and `frontend/src/mock/mock.js`
-(demo data, loaded by `backend/scripts/seed.js`). To change the demo data for everyone, edit `mock.js` and push.
+The database is built from files in this repo: `backend/db/schema.sql` (tables), `backend/db/start-data.js` (the blank
+start, loaded by `backend/scripts/seed-start.js`) and `frontend/src/mock/mock.js` (demo and test data only, loaded by
+`backend/scripts/seed.js`). Edit `start-data.js` to change a fresh system, `mock.js` to change the demo, then push.
 
 ## Other commands
 
 | What | Command | Where |
 |---|---|---|
-| Backend tests (run `db:reset` first) | `npm test` | project folder |
-| One test file | `node --env-file-if-exists=.env --test test/orders.test.js` | `backend/` |
+| Backend tests (on `sonic_test`, your database is not touched) | `npm test` | project folder |
+| One test file | `npm test -- test/orders.test.js` | `backend/` |
 | Check frontend code | `npm run lint` | `frontend/` |
 | Build the frontend | `npm run build` | project folder |
 
@@ -108,5 +161,7 @@ The database is built from files in this repo: `backend/db/schema.sql` (tables) 
 | `password authentication failed for user "sonic"` | The password in `backend\.env` must match step 2 |
 | `database "sonic" does not exist` | Do step 2 |
 | `ECONNREFUSED ... 5432` | PostgreSQL isn't running: start the `postgresql-x64-16` service (`services.msc`), or fix the port in `DATABASE_URL` |
-| Tables exist but are empty | `npm run db:reset` failed at the seed step: `git pull`, run it again and read the error |
+| Tables exist but are empty | The reset failed at the seed step: `git pull`, run it again and read the error |
+| `This database has ... orders and ... users` | The safety check: add `-- --force` only if you really want to erase it |
+| `TEST_DATABASE_URL is not set` or `database "sonic_test" does not exist` | Create `sonic_test` (step 2) and add `TEST_DATABASE_URL` to `backend\.env` (step 3) |
 | Backend says `EADDRINUSE`, or the frontend opens on 5174 instead of 5173 | An old server is still running: close that window and start again (the API only accepts the frontend on 5173) |

@@ -18,8 +18,10 @@ already have a shift open in the demo data, so they cannot show "Start shift". R
 ## Before the panel arrives
 
 1. Stop any running `npm run dev` windows.
-2. In `backend/`: `npm run db:reset`. **This erases everything and loads fresh demo data dated today. Do it on the
-   same day as the demo, and again before every rehearsal** (Ramon can only be approved and start a shift once).
+2. In `backend/`: `npm run db:reset:demo -- --force`. **This erases everything and loads fresh demo data dated today. Do
+   it on the same day as the demo, and again before every rehearsal** (Ramon can only be approved and start a shift
+   once). `--force` is needed because the database already has orders (the safety check). Not `npm run db:reset`: that
+   is the blank start, with only the admin.
 3. Start the backend first: in `backend/`, `npm run dev`. Then in `frontend/`, `npm run dev`.
 4. Open four **new, empty tabs** at `http://localhost:5173` + each login page above. Each tab keeps its own login.
    Don't use "Duplicate tab": it copies the login of the first tab.
@@ -174,8 +176,8 @@ You should see Ana's Messenger hand-off (`send_to_store`), her price change (95 
 | Avoid | Why |
 |---|---|
 | GCash, Maya, QR Ph, card at checkout | Without PayMongo keys in `backend/.env` the order can't be paid, and an unpaid online order can't be confirmed. Use COD. (The demo GCash order ending in 1004 also answers "Waiting for online payment".) |
-| Ending Ramon's shift before the order is delivered, or twice | One shift per day; he can't start again until `db:reset`. |
-| `npm run db:reset` or `npm test` during the demo | Reset erases the order; the tests add and change data. |
+| Ending Ramon's shift before the order is delivered, or twice | One shift per day; he can't start again until `db:reset:demo`. |
+| `npm run db:reset` or `db:reset:demo` during the demo | A reset erases the order. (`npm test` is safe now: it uses its own `sonic_test` database.) |
 | "Duplicate tab", or logging in as another role in the same tab | The tab switches to that account. |
 | Photos and logos | There is no upload button in the pages (the API supports it). "Logo upload comes with the backend" is still on the restaurant form. |
 | Muting the bell sound in the operator or rider tab | Then the "new order" / "new delivery" beep can't be heard. Click the page once first so the browser allows sound. |

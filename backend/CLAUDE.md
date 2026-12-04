@@ -2,9 +2,12 @@
 
 Express 5 + PostgreSQL API for the React frontend in `../frontend`. Student capstone: keep code simple,
 explain the "why" in comments, and ask before inventing requirements.
-Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + seed), `npm test`.
+Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + blank start from `db/start-data.js`),
+`npm run db:reset:demo` (schema + demo data from mock.js), `npm test` (own database: `TEST_DATABASE_URL`).
+Resets stop when the database has any order or more than one user; `-- --force` erases anyway.
 
 ## The spec is `frontend/src/mock/mock.js`
+- mock.js is the spec and the demo/test data only. Real starting data (Cloud SQL) is `db/start-data.js`.
 - Each exported mock function = one endpoint. Copy its **response shape** (field names, nesting:
   `{ user }`, `{ ok: true }`, orders with `items`, `stores`, `payment`, `history`), its **error codes**
   (`not_allowed`, `reason_required`, `not_assigned`, `not_ready`, `no_open_shift`, `email_taken`, ...)
@@ -76,11 +79,11 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
 
 ## Workflow
 - One module at a time: routes → `test/<module>.test.js` (happy path, wrong role, someone else's data,
-  each error code) → `npm run db:reset && npm test` → update the API table in `README.md` → add the matching
+  each error code) → `npm test` → update the API table in `README.md` → add the matching
   function in `frontend/src/api/index.js` if a page needs it → wait for OK.
-- Run one test file: `node --env-file-if-exists=.env --test test/<module>.test.js`.
+- Run one test file: `npm test -- test/<module>.test.js` (plain `node --test` is refused: it would use the working DB).
 - One commit per module, on `main` (the old `backend` branch is merged). Don't push unless asked.
-- Ask before changing `db/schema.sql`; if approved, keep `scripts/seed.js` working and say what to update
+- Ask before changing `db/schema.sql`; if approved, keep `scripts/seed.js` and `scripts/seed-start.js` working and say what to update
   in the dbdiagram.io ERD. Never commit `.env` or keys.
 
 ## Decisions (made by the team – don't re-ask)

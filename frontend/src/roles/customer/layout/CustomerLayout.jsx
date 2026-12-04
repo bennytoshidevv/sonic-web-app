@@ -3,6 +3,7 @@ import { NavLink, Outlet, useMatch } from 'react-router-dom'
 import { ChevronDown, House, MapPin, ReceiptText, ShoppingBag, User } from 'lucide-react'
 import logo from '@shared/assets/logo.jpg'
 import { useAuth } from '@shared/auth/AuthContext'
+import NotificationBell from '@shared/notifications/NotificationBell'
 import { useCart } from '@customer/context/CartContext'
 import { addCustomerAddress, getCustomerAddresses } from '@api'
 import { cartItemCount } from '@shared/utils/calc'
@@ -105,7 +106,8 @@ export default function CustomerLayout() {
             ))}
           </nav>
 
-          {/* Delivery address picker (decides the delivery fee) */}
+          {/* Delivery address picker (decides the delivery fee) and the notifications bell */}
+          <div className="flex min-w-0 items-center gap-1">
           {address ? (
             <label className="relative flex min-h-11 min-w-0 items-center gap-1.5 rounded-full bg-white pr-8 pl-3 shadow-card focus-within:ring-2 focus-within:ring-sonic-blue/40">
               <MapPin className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
@@ -129,6 +131,8 @@ export default function CustomerLayout() {
               No saved address
             </span>
           )}
+          <NotificationBell />
+          </div>
         </div>
       </header>
 

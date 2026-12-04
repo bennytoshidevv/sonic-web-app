@@ -55,3 +55,14 @@ export function formatDuration(minutes) {
 export function localDateKey(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+
+// Timestamp (ISO) → "just now", "5 min ago", "2 h ago", "Yesterday", "Nov 22" (for notifications)
+export function formatTimeAgo(timestamp, now = new Date()) {
+  const minutes = Math.floor((now - new Date(timestamp)) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  if (hours < 48) return 'Yesterday'
+  return new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}

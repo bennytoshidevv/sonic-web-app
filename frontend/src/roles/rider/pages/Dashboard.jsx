@@ -18,6 +18,7 @@ import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import StatusBadge from '@shared/components/StatusBadge'
 import { useAuth } from '@shared/auth/AuthContext'
+import ReminderBanner from '@shared/notifications/ReminderBanner'
 import { endShift, getRiderDashboard, setRiderAvailability, startShift } from '@api'
 import { errorText } from '@shared/utils/errors'
 import {
@@ -114,8 +115,9 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
-      {/* ---- Left column: shift + current delivery ---- */}
+      {/* ---- Left column: reminders, shift + current delivery ---- */}
       <div className="flex flex-col gap-4">
+        <ReminderBanner />
         {/* Shift card: the page's only gradient (DESIGN.md: rider dashboard card) */}
         <section
           aria-label="Shift"

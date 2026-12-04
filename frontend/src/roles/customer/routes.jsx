@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
+import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
 import { CartProvider } from '@customer/context/CartContext'
 import CustomerLayout from '@customer/layout/CustomerLayout'
@@ -39,6 +40,7 @@ export default function CustomerRoutes() {
         <Route path="orders/:orderId" element={<OrderTracking />} />
         <Route path="orders/:orderId/rate" element={<RateOrder />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/customer" replace />} />

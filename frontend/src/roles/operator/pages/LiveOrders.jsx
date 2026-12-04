@@ -24,6 +24,7 @@ import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import AssignRiderSheet from '@operator/components/AssignRiderSheet'
 import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
+import ReminderBanner from '@shared/notifications/ReminderBanner'
 
 const ACTIVE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way']
 const ASSIGNABLE = ['confirmed', 'preparing', 'ready_for_pickup']
@@ -151,6 +152,7 @@ export default function LiveOrders() {
 
   return (
     <div className="flex flex-col gap-5">
+      <ReminderBanner />
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

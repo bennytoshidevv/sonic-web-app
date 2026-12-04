@@ -227,3 +227,13 @@ export const saveDeductionType = ({ deduction_type_id, ...data }) => save('/admi
 export const addRateSetting = (data) => api.post('/admin/rate-settings', data)
 export const getSavingsOverview = () => api.get('/admin/savings')
 export const recordSavingsWithdrawal = (rider_id, amount, note) => api.post(`/admin/savings/${rider_id}/withdrawals`, { amount, note })
+
+// ---------- Notifications (every role, always my own) ----------
+
+// { unread, latest_id, reminders: [{ key, level, message, count, link }] } in one request: the bell polls this.
+// Not loaded with api.get: a failed poll must not show the "Can't reach the server" screen, it just tries again later.
+export const getNotificationSummary = () => request('GET', '/notifications/summary')
+// My newest notifications (at most 50): [{ notification_id, order_id, order_number, type, message, is_read, created_at, link }]
+export const getNotifications = (unreadOnly = false) => request('GET', `/notifications${unreadOnly ? '?unread=true' : ''}`)
+export const markNotificationRead = (notification_id) => api.put(`/notifications/${notification_id}/read`)
+export const markAllNotificationsRead = () => api.put('/notifications/read-all')

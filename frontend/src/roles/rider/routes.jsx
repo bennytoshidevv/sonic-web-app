@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
+import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
 import RiderLayout from '@rider/layout/RiderLayout'
 import Dashboard from '@rider/pages/Dashboard'
@@ -30,6 +31,7 @@ export default function RiderRoutes() {
         <Route path="deliveries/:orderId" element={<DeliveryDetails />} />
         <Route path="history" element={<History />} />
         <Route path="wallet" element={<Wallet />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/rider" replace />} />

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
+import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
 import OperatorLayout from '@operator/layout/OperatorLayout'
 import LiveOrders from '@operator/pages/LiveOrders'
@@ -32,6 +33,7 @@ export default function OperatorRoutes() {
         <Route path="menus" element={<Menus />} />
         <Route path="users" element={<Users />} />
         <Route path="settlements" element={<Settlements />} />
+        <Route path="notifications" element={<NotificationsPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/operator" replace />} />

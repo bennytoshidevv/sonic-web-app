@@ -5,6 +5,7 @@ import logo from '@shared/assets/logo.jpg'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
+import NotificationBell from '@shared/notifications/NotificationBell'
 
 // Desktop-first layout shared by the Operator and Admin sections (DESIGN.md: left sidebar in
 // sonic-ink with white icons and a sonic-blue active item; content in white cards on sonic-bg).
@@ -56,7 +57,9 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
       <div className="min-w-0 flex-1 lg:pl-64">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 bg-white/90 px-4 shadow-card backdrop-blur-xl print:hidden md:px-8">
           <p className="font-display text-base font-semibold">Hi, {user.full_name.split(' ')[0]}</p>
-          <button
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <button
             type="button"
             onClick={() => setConfirmLogout(true)}
             className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-display text-small font-semibold text-sonic-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-sonic-blue"
@@ -64,6 +67,7 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
             <LogOut className="size-5" aria-hidden="true" />
             Log out
           </button>
+          </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 md:p-8">
           <Outlet />

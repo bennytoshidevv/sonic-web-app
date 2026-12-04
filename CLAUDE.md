@@ -8,7 +8,8 @@ Two apps in one repo (no npm workspaces). Read the guide for the folder you are 
 - `frontend/CLAUDE.md` – React app: design rules, folder structure, business rules shown in the UI.
 - `backend/CLAUDE.md` – Express + PostgreSQL API: `frontend/src/mock/mock.js` is the spec, coding and security rules, team decisions.
 
-Shared references: `frontend/DESIGN.md` (design system), `backend/db/schema.sql` (database, ERD v7),
+Shared references: `frontend/DESIGN.md` (design system), `backend/db/schema.sql` (database, ERD v8;
+changes in `docs/erd/ERD-v8-changes.md`),
 `backend/README.md` (setup, API table, PayMongo, Google Cloud deployment), `docs/demo-script.md`,
 `docs/erd/SonicDelivery_ERD_v6_MySQL.sql` (original export, reference only).
 
@@ -31,8 +32,10 @@ node --env-file-if-exists=.env --test --test-name-pattern="cancel" test/orders.t
 Inside `frontend/`: `npm run lint` (oxlint). There are no frontend tests.
 
 Tests use `node:test`, start the real app on a free port (`test/helpers.js`) and hit a real, seeded database,
-so run `npm run db:reset` first; files run one at a time (`--test-concurrency=1`). Seeded demo orders/shifts are
-dated "today", so reset again on a new day. All demo accounts use the password `sonic1234`.
+so run `npm run db:reset` first (the `:clean` seed lacks the demo accounts the tests log in as); files run one at a
+time (`--test-concurrency=1`). Seeded demo orders/shifts are dated "today", so reset again on a new day. All demo
+accounts use the password `sonic1234`. Node 20.6+ is required (`--env-file-if-exists`). The API's CORS allows only
+`CORS_ORIGIN` (default `http://localhost:5173`), so if Vite falls back to 5174 the frontend can't reach it.
 
 ## How the pieces fit
 - `frontend/src/mock/mock.js` has three jobs: it is the **API spec** (one exported function = one endpoint:
@@ -47,7 +50,15 @@ dated "today", so reset again on a new day. All demo accounts use the password `
 - Backend: `src/app.js` mounts one router per `src/modules/<name>/`; auth via `middleware/auth.js`
   (`requireAuth`, `requireRole`), errors via `middleware/errors.js`, audit/notification helpers in `src/utils/`.
 - Payments: PayMongo checkout redirect + signed webhook (`modules/payments`); online orders can be confirmed
-  only after payment. Photos go to Google Cloud Storage (`modules/uploads`, `GCS_BUCKET`).
+  only after payment. Photos (`modules/uploads`): `UPLOAD_DRIVER=local` (default) saves to `backend/uploads/` and serves
+  them at `/uploads/...`; `UPLOAD_DRIVER=gcs` uses Google Cloud Storage (`GCS_BUCKET`) when deployed. The page uploads
+  the photo first, then saves the returned URL on the restaurant or menu item.
+- "To buy" / "to pickup" stores (decision: `docs/Decision To buy and To pickup stores.md`): each restaurant has a
+  `fulfillment_type`, copied into `order_restaurants` at checkout. An order is `to_pickup` if any store is (calculated,
+  `orderFulfillmentType()` in calc.js / `orderTypeSql()` in the API). To-buy orders are auto-assigned when the operator
+  confirms them (`backend/src/modules/dispatch/autoAssign.js`) and the rider moves them from confirmed straight to
+  picked_up; to-pickup orders need every to-pickup store marked "sent" (Messenger, done by hand, no Meta API) before
+  preparing. A v7 database with data is upgraded with `npm run db:migrate:v8` in `backend/`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

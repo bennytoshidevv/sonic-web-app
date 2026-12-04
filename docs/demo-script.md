@@ -1,7 +1,8 @@
 # Demo script – one order, all four roles
 
 About 12–15 minutes. Every account's password is `sonic1234`.
-The story: Maria orders from 2 stores, Ana dispatches it, Ramon delivers it, and Jose sees it in the reports.
+The story: Maria orders from 2 "to buy" stores, Ana confirms it and the system picks a rider, Ramon buys and delivers it,
+and Jose sees it in the reports. Then a second, "to pickup" order shows how Ana sends an order to a store by Messenger.
 
 | Who | Email | Login page |
 |---|---|---|
@@ -25,6 +26,9 @@ already have a shift open in the demo data, so they cannot show "Start shift". R
 5. Log in as customer, operator and admin. Ramon cannot log in yet.
 6. In the admin tab, write down **Total sales** and the number of **delivered orders** on Reports. You compare them in step 9.
 7. Have the audit log query (end of this file) ready in a terminal.
+8. Operator tab → Restaurants → **Golden Roast Express** → Edit: the Messenger link is a placeholder
+   (`https://m.me/sonic.demo.store`). Put in a real page you control (e.g. your own m.me link), or don't click
+   **Open Messenger** in step 10.
 
 Pages do not update by themselves. **Refresh the page (F5) when you switch to another role's tab.**
 
@@ -57,21 +61,32 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
   - The browser sends only item ids and quantities. **The API reads the prices and fees itself**, so a customer can't change a price.
   - Checkout is **one transaction**: if any part fails, nothing is saved (rollback).
 
-### 4. Operator confirms, and the snapshot (operator)
-- Live orders → open the new order → **Confirm order**.
+### 4. Operator confirms; the system picks a rider; the snapshot (operator)
+- Live orders: the new order has a **To buy** badge (both stores are "to buy" stores).
+- Open the order → **Confirm order**. The Rider box now says **Auto-assigned to Carlo Santos**.
+- Point out:
+  - **To buy** = the rider orders and pays at the store with petty cash. The store never gets the order in advance,
+    so the order goes to a rider as soon as Ana has checked it (fake orders).
+  - The system picks the rider: active, on shift, available, no unanswered dispatch, **fewest deliveries this shift**;
+    on a tie, the one **free the longest**. Carlo and Ramon both have 0 deliveries today, and Carlo's shift started
+    earlier, so Carlo wins. Two operators confirming at the same moment never get the same rider
+    (`FOR UPDATE SKIP LOCKED`).
+  - Ana can't mark a to-buy order "preparing": the rider moves it forward.
 - Menus → Kusina ni Aling Rosa → Tapsilog → **Edit** → clear the price, type `105` → **Save item**.
 - Go back to the order: it still shows **₱95.00** and **₱434.00**.
 - Point out: **snapshot** – the order keeps its own copy of the item name, price and fees. New carts pay ₱105.00.
   The price edit is in the audit log with the old and new price.
 
-### 5. Operator assigns Ramon (operator)
-- On the order: **Assign rider** → choose **Ramon Cruz** → **Send to rider**.
-- Then **Mark preparing** → **Mark ready for pickup**.
-- Point out: reassigning ends the old assignment but keeps it, so the history shows who had the order. The order row is
-  locked while assigning (`SELECT ... FOR UPDATE`), so two operators can't assign at the same moment.
+### 5. Operator gives it to Ramon instead (operator)
+- On the order: **Reassign rider** → choose **Ramon Cruz** → **Send to rider**.
+- Point out: the operator can always override the automatic choice. Reassigning ends the old assignment but keeps it,
+  so the history shows who had the order. The order row is locked while assigning (`SELECT ... FOR UPDATE`).
+- **Customer tab** (refresh): the order says "Your rider is buying your order."
 
 ### 6. Rider delivers (rider)
-- Refresh → Deliveries → **Accept** → open the delivery → **Picked up** → **On the way** → **Arrived · Mark as delivered**.
+- Refresh → Deliveries → **Accept** → open the delivery. Each store says **BUY HERE**: order and pay with petty cash.
+- **Bought and picked up** → **On the way** → **Arrived · Mark as delivered**.
+  (In real use Ramon records what he paid under petty cash. He has no petty cash issued in the demo, so skip it.)
 - Choose **₱434.00 (exact)** → **Cash received · Complete**.
 - Show the Dashboard, then History (tap the delivery for its breakdown).
 
@@ -112,14 +127,31 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
 - **Rider savings:** Ramon has a ₱10.00 deposit.
 - **Settings:** show the gas tiers. Point out: changes affect only new orders and shifts.
 
-### 10. Audit log (terminal)
+### 10. A "to pickup" order (customer, then operator)
+- **Customer tab:** open **Golden Roast Express** → add **Half Lechon Manok** → Checkout (COD) → **Place order**.
+- **Operator tab:** Live orders → the new order has a **To pickup** badge → open it → **Confirm order**.
+  No rider is picked: to-pickup orders keep the manual flow.
+- **Mark preparing** is disabled: "Send the order to Golden Roast Express first".
+- The **Send to store** box shows the message: only this store's items, the notes, "Rider: to follow". No customer phone
+  or address. **Copy message** → **Open Messenger** (only if you replaced the placeholder link) → paste → send.
+- **Mark as sent** → the box shows "Sent 2:15 PM by Ana Villanueva". Now **Mark preparing** → **Mark ready for pickup**
+  → **Assign rider** (Carlo is available).
+- Point out:
+  - **To pickup** = Sonic sends the order to the store, the store prepares it, the rider only picks it up.
+    A mixed order (one store of each kind) is handled as to pickup; the rider still buys at the to-buy store.
+  - **Why not the Messenger API?** Meta's Send API only lets a Page reply within 24 hours after the store messaged
+    the Page first, needs a Page access token and Meta app review, and many stores use personal accounts. So the
+    system writes the message, opens the chat, and records who sent it and when.
+  - Each order copies the store's type at checkout (snapshot), like prices: changing a store later doesn't change old orders.
+
+### 11. Audit log (terminal)
 There is no audit log page, so show the table (database password: `sonic`, the local default):
 
 ```
 & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U sonic -d sonic -c "SELECT a.created_at::timestamp(0) AS time, u.full_name AS who, a.action, a.old_value->>'price' AS old_price, a.new_value->>'price' AS new_price, a.new_value->>'account_status' AS new_status FROM audit_logs a LEFT JOIN users u ON u.user_id = a.user_id ORDER BY a.audit_id DESC LIMIT 5;"
 ```
 
-You should see Ana's price change (95 → 105) and Ramon's approval.
+You should see Ana's Messenger hand-off (`send_to_store`), her price change (95 → 105) and Ramon's approval.
 
 ## Do not click / be careful
 
@@ -137,7 +169,8 @@ You should see Ana's price change (95 → 105) and Ramon's approval.
 If "Can't reach the server" appears: check the backend window, start it again, then click **Try again**.
 
 **Morning demo:** some demo orders have fixed times up to 11:20 AM. Before then, they appear to be in the future
-(and the "minutes ago" labels look wrong). Present after 11:30 AM, or ignore those orders.
+(and the "minutes ago" labels look wrong). Present after 11:30 AM, or ignore those orders. Carlo's shift also
+starts at 7:50 AM, so before then step 4 auto-assigns Ramon instead of Carlo (Ramon looks "free the longest").
 
 ## Likely questions
 
@@ -146,4 +179,7 @@ If "Can't reach the server" appears: check the backend window, start it again, t
 - **Can a customer see another customer's order?** No. The user comes from the login token, so someone else's order answers "not found".
 - **Are passwords safe?** They are stored as bcrypt hashes and never sent to the browser.
 - **Are things really deleted?** Users, restaurants and menu items are never deleted, only deactivated, so old orders stay complete.
-- **How was it tested?** 142 automated backend tests, all passing, plus this whole flow run in a browser.
+- **What if no rider is free for a to-buy order?** It shows "Waiting for rider" and goes to the next rider who becomes
+  free (starts a shift, sets "available", finishes a delivery). If a rider rejects, it goes to the next free rider,
+  never back to anyone who rejected it.
+- **How was it tested?** 154 automated backend tests, all passing, plus this whole flow run in a browser.

@@ -24,10 +24,13 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
 
 ## Database
 
-- `db/schema.sql` – the ERD v7 in PostgreSQL (same design as `../docs/erd/SonicDelivery_ERD_v6_MySQL.sql`, plus
+- `db/schema.sql` – the ERD v8 in PostgreSQL (same design as `../docs/erd/SonicDelivery_ERD_v6_MySQL.sql`, plus
   `favorite_restaurants`, CHECK constraints and partial unique indexes for rules like
-  "one open shift per rider" and "one primary store per order").
+  "one open shift per rider" and "one primary store per order"; v8 adds "to buy" / "to pickup" stores,
+  see `../docs/erd/ERD-v8-changes.md`).
   To view it in dbdiagram.io: **Import → PostgreSQL** and paste the file.
+- `db/migrations/v8-to-buy-to-pickup.sql` – upgrades a v7 database that already has data, without erasing it:
+  `npm run db:migrate:v8` (run once). `npm run db:reset` instead rebuilds everything and erases the data.
 - `scripts/seed.js` – loads the dummy data straight from the frontend's `frontend/src/mock/mock.js`,
   so there is only one copy of the demo data. All demo accounts use the password `sonic1234`
   (stored as bcrypt hashes). Mock reviews for orders 1–6 are skipped because those orders don't exist.
@@ -75,29 +78,31 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | POST | `/api/orders/:id/reviews` | customer | `{ restaurantRatings: [{ restaurant_id, rating, comment }], riderRating }` → `{ ok }`; errors 409 `not_delivered`, 409 `already_rated`, 400 `invalid` (`submitOrderReviews`) |
 | GET | `/api/riders/:id/reviews` | logged in | → reviews of the rider's completed deliveries (`getRiderReviews`) |
 | **Operator orders + riders** (module 4) | | | Operator and admin only |
-| GET | `/api/staff/orders` | operator, admin | → every order, newest first: `{ order, stores (+ address, contact_number), history (+ changed_by_name), payment, rider, customer, delivery, assignments, currentAssignment }` (`getLiveOrders`) |
+| GET | `/api/staff/orders` | operator, admin | → every order, newest first: `{ order (+ fulfillment_type, waiting_for_rider), stores (+ address, contact_number, messenger_link, sent_by_name), history (+ changed_by_name), payment, rider, customer, delivery, assignments, currentAssignment }` (`getLiveOrders`) |
 | GET | `/api/staff/orders/:id` | operator, admin | → one order, same shape; 404 `not_found` (`getOrderForStaff`) |
-| POST | `/api/staff/orders/:id/advance` | operator, admin | → `{ order }`: pending → confirmed → preparing → ready_for_pickup; else 409 `not_allowed`, or 409 `payment_required` when confirming an unpaid online order. Notifies the customer (`advanceOrderByStaff`) |
+| POST | `/api/staff/orders/:id/advance` | operator, admin | → `{ order }`: pending → confirmed → preparing → ready_for_pickup; else 409 `not_allowed`, or 409 `payment_required` when confirming an unpaid online order. **To buy:** staff only confirm (later steps 409 `not_allowed`); confirming auto-assigns a free rider in the same transaction. **To pickup:** preparing only after every to-pickup store is marked sent, else 409 `not_sent_to_store` ("Send the order to <store> first"). Notifies the customer (`advanceOrderByStaff`) |
 | POST | `/api/staff/orders/:id/reject` | operator, admin | `{ reason }` → `{ order }`; until ready_for_pickup (409 `not_allowed`), 400 `reason_required`. Ends the assignment (rider freed), pending refund if paid online, notifies customer + rider (`rejectOrderByStaff`) |
-| POST | `/api/staff/orders/:id/assign` | operator, admin | `{ rider_id }` → `{ ok }`; 409 `not_assignable` (not confirmed yet / picked up), 409 `rider_unavailable`. Reassigning ends the old assignment. Notifies the rider (`assignRider`) |
+| POST | `/api/staff/orders/:id/assign` | operator, admin | `{ rider_id }` → `{ ok }`; 409 `not_assignable` (not confirmed yet / picked up), 409 `rider_unavailable`. Reassigning ends the old assignment. Notifies the rider. Works for to-buy and to-pickup orders (`assignRider`) |
+| GET | `/api/staff/orders/:id/store-messages` | operator, admin | → `[{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }]`, one per to-pickup store; `message` is the text to paste in Messenger (that store's items, notes, rider or "to follow"; no customer phone or address); 404 `not_found` (`getStoreMessages`) |
+| POST | `/api/staff/orders/:id/stores/:restaurantId/sent` | operator, admin | → `{ ok }`; records who and when, history remark "Sent to <store> via Messenger", audit row `send_to_store`. Sending twice keeps the first time. 409 `not_allowed` (not confirmed / picked up / cancelled, or a to-buy store), 404 `not_found` (`markSentToStore`) |
 | GET | `/api/staff/riders` | operator, admin | → `[{ user, profile, openShift, deliveriesThisShift, pettyCash, jobs, reviews }]` (`getRidersOverview`) |
 | **Rider** (module 5) | | | Riders only, always the logged-in rider; another rider's delivery → 404 |
 | GET | `/api/rider/dashboard` | rider | → `{ profile, shift, hasShiftToday, deliveries, deductions, pettyCash, activeDelivery }` (`getRiderDashboard`) |
-| POST | `/api/rider/shift/start` | rider | → `{ shift }`; charges per-shift deductions (+ savings deposit), rider available; 409 `already_open`, `already_today` (`startShift`) |
+| POST | `/api/rider/shift/start` | rider | → `{ shift }`; charges per-shift deductions (+ savings deposit), rider available and may get the oldest to-buy order waiting for a rider; 409 `already_open`, `already_today` (`startShift`) |
 | POST | `/api/rider/shift/end` | rider | → `{ shift }`; rider offline; 409 `no_open_shift`, `delivery_in_progress` (`endShift`) |
-| PUT | `/api/rider/availability` | rider | `{ availability_status }` → `{ ok }`; 400 `invalid_status`, 409 `no_open_shift` (`setRiderAvailability`) |
+| PUT | `/api/rider/availability` | rider | `{ availability_status }` → `{ ok }`; `available` may give the rider the oldest waiting to-buy order; 400 `invalid_status`, 409 `no_open_shift` (`setRiderAvailability`) |
 | GET | `/api/rider/deliveries` | rider | → `{ pending, active, shiftIsOpen, availability, tiers, rate }` (`getRiderDeliveries`) |
 | POST | `/api/rider/assignments/:id/accept` | rider | → `{ ok }`; rider busy; 404 `not_found`, 409 `no_open_shift` (`acceptAssignment`) |
-| POST | `/api/rider/assignments/:id/reject` | rider | → `{ ok }`; assignment ends as rejected; 404 `not_found` (`rejectAssignment`) |
-| POST | `/api/rider/deliveries/:orderId/advance` | rider | → `{ order }`: ready_for_pickup → picked_up → on_the_way → delivered. Delivered = COD paid + pay snapshot + per-delivery deductions + assignment completed + rider free. 404 `not_assigned`, 409 `not_ready`, `no_open_shift` (`advanceDelivery`) |
+| POST | `/api/rider/assignments/:id/reject` | rider | → `{ ok }`; assignment ends as rejected; a to-buy order goes to the next free rider (never back to anyone who rejected it) or waits; 404 `not_found` (`rejectAssignment`) |
+| POST | `/api/rider/deliveries/:orderId/advance` | rider | → `{ order }`: ready_for_pickup → picked_up → on_the_way → delivered; a to-buy order may go from confirmed / preparing straight to picked_up ("Bought and picked up"). Delivered = COD paid + pay snapshot + per-delivery deductions + assignment completed + rider free (and may get a waiting to-buy order). 404 `not_assigned`, 409 `not_ready`, `no_open_shift` (`advanceDelivery`) |
 | GET | `/api/rider/deliveries/:orderId` | rider | → order + `{ assignment, earning, shiftPettyCash, orderPurchases, shiftIsOpen, tiers, rate }` (`getRiderDeliveryDetails`) |
 | POST | `/api/rider/deliveries/:orderId/purchases` | rider | `{ amount }` → `{ ok }`; 404 `not_assigned`, 409 `no_open_shift`, 400 `invalid_amount`, 409 `not_enough` (`recordPettyPurchase`) |
 | GET | `/api/rider/history` | rider | → `[{ shift, runs, deductions, settlement, pettyCash }]`, newest first (`getRiderHistory`) |
 | GET | `/api/rider/wallet` | rider | → `{ shift, pettyCash, savings, savingsPerShift }` (`getRiderWallet`) |
 | **Operator management** (module 6) | | | Operator and admin only; every change is written to `audit_logs` |
 | GET | `/api/staff/restaurants` | operator, admin | → every restaurant (disabled too) with `cuisines`, `cuisine_ids`, `hours` (`getRestaurantsForStaff`) |
-| POST | `/api/staff/restaurants` | operator, admin | `{ name, description, address, contact_number, cuisine_ids, hours: [{ day_of_week, open_time, close_time }], logo_url? }` → `{ restaurant }` (starts closed); 400 `invalid` (`saveRestaurant`) |
-| PUT | `/api/staff/restaurants/:id` | operator, admin | same body → `{ restaurant }` (`saveRestaurant`) |
+| POST | `/api/staff/restaurants` | operator, admin | `{ name, description, address, contact_number, cuisine_ids, hours: [{ day_of_week, open_time, close_time }], logo_url?, fulfillment_type?: to_buy\|to_pickup (default to_buy), messenger_link? (https://…) }` → `{ restaurant }` (starts closed); 400 `invalid` (`saveRestaurant`) |
+| PUT | `/api/staff/restaurants/:id` | operator, admin | same body → `{ restaurant }`; a left-out `logo_url`, `fulfillment_type` or `messenger_link` keeps the current value. Old orders keep their own type (`saveRestaurant`) |
 | PUT | `/api/staff/restaurants/:id/open-status` | operator, admin | `{ open_status }` → `{ ok }` (`setRestaurantOpenStatus`) |
 | PUT | `/api/staff/restaurants/:id/active` | operator, admin | `{ is_active }` → `{ ok }`; disabling also closes it (`setRestaurantActive`) |
 | GET | `/api/staff/menus/:restaurantId` | operator, admin | → all categories in display order with active items (`getMenuForStaff`) |
@@ -175,6 +180,28 @@ backend/
   "wrong password".
 - Saves that touch several tables run in one transaction (all or nothing).
 - Users, restaurants and menu items are never hard-deleted (soft delete via status / `is_active`).
+
+## "To buy" and "to pickup" stores
+
+Each restaurant has a fixed type, set on the operator Restaurants page, and every order copies it at checkout.
+If any store in an order is to pickup, the whole order is handled as to pickup (calculated, not stored).
+
+- **To buy:** the rider orders and pays at the store with petty cash. After the operator confirms the order (the check
+  for fake orders stays), the API gives it to a rider automatically (`src/modules/dispatch/autoAssign.js`): among
+  active riders on an open shift who are available and have no unanswered dispatch, the one with the fewest deliveries
+  this shift; on a tie, the one free the longest. `FOR UPDATE SKIP LOCKED` makes sure two operators confirming at the
+  same moment never get the same rider. If nobody is free, the order shows "Waiting for rider" and goes to the next
+  rider who becomes free (shift start, set to available, a delivery done, an order cancelled). A rider who rejects it
+  never gets it back. The operator can still assign or reassign by hand.
+- **To pickup:** the operator sends the order to the store by Messenger, marks it as sent, then follows the normal
+  steps (preparing → ready for pickup → assign a rider). Mixed orders are handled the same way; the rider still buys
+  at the to-buy store.
+
+**Why Messenger is not connected through Meta's API:** Meta's Send API only lets a Facebook Page reply within 24 hours
+after the store has messaged the Page first, it needs a Page access token and Meta app review, and many Sipocot stores
+use personal accounts, not Pages. So the system does the parts it can: it writes the message for each store (only that
+store's items, no customer phone or address), opens the store's Messenger chat (`messenger_link`), and records who sent
+it and when.
 
 ## Online payments (PayMongo)
 

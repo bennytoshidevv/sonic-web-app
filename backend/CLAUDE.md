@@ -45,6 +45,16 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
   `picked_up → on_the_way → delivered` (the assigned rider, who accepted and has an open shift).
   Customer cancels only while `pending`. Staff may reject/cancel up to `ready_for_pickup`, with a reason;
   cancelling ends the active assignment and frees the rider.
+- Store types: `restaurants.fulfillment_type` is `to_buy` (rider orders and pays at the store) or `to_pickup` (operator
+  sends the order by Messenger). Checkout copies it into `order_restaurants`; an order is `to_pickup` if any store is
+  (`orderTypeSql()`, never stored).
+  - To buy: staff only confirm (later steps → 409 `not_allowed`). Confirming auto-assigns a rider in the same transaction
+    (`dispatch/autoAssign.js`: available, on shift, no pending dispatch, fewest deliveries this shift, then free the
+    longest; `FOR UPDATE SKIP LOCKED`). No free rider → "waiting for rider"; `assignWaitingOrders` runs when a rider
+    becomes free (shift start, set available, delivered, staff cancel). A rider reject passes the order on, never back to a
+    rider who rejected it. The rider may go confirmed/preparing/ready → `picked_up`.
+  - To pickup (and mixed): manual flow. `confirmed → preparing` needs every to-pickup store marked sent
+    (409 `not_sent_to_store`); `store-messages` writes the Messenger text (that store's items, no customer phone/address).
 - `deliveries`: one per order, own status and timestamps. `delivery_assignments` = rider history; current
   rider = `ended_at IS NULL`. Assign only riders who are active, on an open shift and available.
   Reject ends the row with `end_reason = 'rejected'`; staff can reassign.
@@ -84,3 +94,6 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
   `review_count` on restaurants. Catalog reads are public; favorites need a customer login. Menu and reviews of a missing
   or disabled restaurant answer 404.
 - The cart stays in the frontend (`CartContext`); checkout sends item ids and quantities. Ask before using `cart_items`.
+- To buy / to pickup (Dec 4, 2026): decisions in `../docs/Decision To buy and To pickup stores.md`. Messenger is sent by
+  hand (no Meta Send API: 24-hour reply window, Page token + app review, stores use personal accounts). Auto-assigned rows
+  use the confirming operator as `assigned_by`; the history remark "Rider auto-assigned: <name>" has `changed_by` null.

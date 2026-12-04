@@ -13,7 +13,8 @@ This folder (`frontend/`) is the React app. The Express + PostgreSQL API lives i
 
 ## Reference files (read these before building a screen)
 - `DESIGN.md` – the design system. Follow it for every color, font, radius, shadow and component.
-- `../backend/db/schema.sql` – the database design (ERD v7, PostgreSQL; adds `favorite_restaurants`). Mock data and form fields
+- `../backend/db/schema.sql` – the database design (ERD v8, PostgreSQL; adds `favorite_restaurants` and "to buy" /
+  "to pickup" stores, see `../docs/erd/ERD-v8-changes.md`). Mock data and form fields
   must match these tables and column names. The original v6 MySQL export is kept in `../docs/erd/` for reference.
 - `stitch-exports/` – Google Stitch designs (`<code>-<name>.html` + `.png` screenshot), e.g. `S01-login.html`.
 
@@ -43,7 +44,8 @@ src/
     customer/      routes.jsx, layout/, pages/, components/, hooks/, context/ (CartContext)
                    pages: Home, RestaurantMenu, Cart, Checkout, OrderTracking, Orders, RateOrder, Profile
     rider/         routes.jsx, layout/, pages/: Dashboard, Deliveries, DeliveryDetails, History, Wallet
-    operator/      routes.jsx, layout/, components/ (AssignRiderSheet, PhotoPicker: logo/menu photo upload), hooks/ (useStaffPaths: links for /operator or /admin),
+    operator/      routes.jsx, layout/, components/ (AssignRiderSheet, PhotoPicker: logo/menu photo upload, FulfillmentBadge,
+                   SendToStore: Messenger message per to-pickup store), hooks/ (useStaffPaths: links for /operator or /admin),
                    pages/: LiveOrders, OrderDetails, Restaurants, Menus, Users (riders, customers, applications), Settlements
     admin/         routes.jsx, layout/, components/ (BarChart, RankedBars), pages/: Reports, Settings, RiderSavings;
                    reuses operator pages by import
@@ -105,6 +107,14 @@ src/
   Example: fee ₱250.00 → allowance ₱50.00 → share ₱140.00 → gross ₱190.00 (+₱10.00 per extra store).
 - Rider deductions: ₱10.00 per delivery (operator fee), ₱10.00 per shift (box rent), ₱10.00 per shift (savings).
 - Calculated values (totals, earnings, balances, average ratings) are computed in `src/shared/utils/calc.js`, never stored in mock data.
+- Store types: each restaurant is "To buy" (the rider orders and pays at the store with petty cash) or "To pickup"
+  (the operator sends the order by Messenger and the rider only picks it up). The order's `fulfillment_type` comes from
+  the API (to pickup if any store is). Use `riderNextAction(order)` and `orderStatusMessage(order)` from `labels.js`:
+  - To buy: a rider is auto-assigned when the operator confirms ("Auto-assigned to <rider>", or "Waiting for rider");
+    the operator doesn't mark it preparing; the rider's button is "Bought and picked up"; customers see
+    "Your rider is buying your order."; the store card says BUY HERE.
+  - To pickup: the operator copies the message, opens Messenger and marks each to-pickup store as sent before
+    "Mark preparing"; the store card says PICK UP.
 - Rate settings: the current rate is the latest `rate_settings` row whose `effective_from` has arrived; a future row is "upcoming".
   Settings changes (barangay fees, gas tiers, deductions, rates) only affect new orders/shifts and are written to `audit_logs`.
 

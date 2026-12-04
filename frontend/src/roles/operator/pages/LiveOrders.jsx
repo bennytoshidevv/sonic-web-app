@@ -22,6 +22,7 @@ import { averageRating, minutesBetween, orderExtraStoreFees, orderItemsSubtotal,
 import { formatMoney, formatPhoneNumber, formatTimestampTime, localDateKey } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import AssignRiderSheet from '@operator/components/AssignRiderSheet'
+import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 
 const ACTIVE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way']
@@ -294,6 +295,9 @@ export default function LiveOrders() {
                           <p className="text-caption text-sonic-muted">
                             {formatTimestampTime(order.placed_at)} · {minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`}
                           </p>
+                          <div className="mt-1">
+                            <FulfillmentBadge order={order} />
+                          </div>
                           {urgent && (
                             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold text-red-600">
                               <AlertCircle className="size-3" aria-hidden="true" />

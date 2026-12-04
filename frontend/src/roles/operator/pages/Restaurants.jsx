@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, MapPin, Pencil, Phone, Plus, Power, Search, Store, UtensilsCrossed } from 'lucide-react'
+import { AlertTriangle, MapPin, MessageCircle, Pencil, Phone, Plus, Power, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import Input from '@shared/components/Input'
+import Select from '@shared/components/Select'
 import Toast from '@shared/components/Toast'
 import { getCuisineTypes, getRestaurantsForStaff, saveRestaurant, setRestaurantActive, setRestaurantOpenStatus } from '@api'
 import { errorText } from '@shared/utils/errors'
@@ -14,7 +15,8 @@ import PhotoPicker from '@operator/components/PhotoPicker'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-// Add/edit form: details, cuisines and weekly hours (one time range per day)
+// Add/edit form: details, order handling (to buy / to pickup + Messenger link), cuisines and weekly hours
+// (one time range per day)
 function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
   const [form, setForm] = useState({
     name: restaurant?.name || '',
@@ -23,6 +25,8 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
     contact_number: restaurant?.contact_number || '',
     cuisine_ids: restaurant?.cuisine_ids || [],
     logo_url: restaurant?.logo_url || '',
+    fulfillment_type: restaurant?.fulfillment_type || 'to_buy',
+    messenger_link: restaurant?.messenger_link || '',
   })
   const [uploading, setUploading] = useState(false)
   const [hours, setHours] = useState(
@@ -57,6 +61,9 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
     if (!form.name.trim()) found.name = 'Restaurant name is required.'
     if (!form.address.trim()) found.address = 'Pickup address is required.'
     if (form.contact_number && !/^09\d{9}$/.test(form.contact_number)) found.contact_number = 'Use an 11-digit mobile number, e.g. 09171234567.'
+    if (form.messenger_link.trim() && !/^https:\/\/\S+$/.test(form.messenger_link.trim())) {
+      found.messenger_link = 'Paste the full link, starting with https:// (e.g. https://m.me/storepage).'
+    }
     if (hours.some((h) => !h.closed && h.close <= h.open)) found.hours = 'Closing time must be later than opening time.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -107,6 +114,24 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
           value={form.contact_number}
           onChange={handleChange}
           error={errors.contact_number}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Select label="Order handling" id="fulfillment_type" icon={ShoppingBag} value={form.fulfillment_type} onChange={handleChange}>
+          <option value="to_buy">To buy – rider buys at the store</option>
+          <option value="to_pickup">To pickup – we send the order by Messenger</option>
+        </Select>
+        <Input
+          label="Messenger link"
+          id="messenger_link"
+          icon={MessageCircle}
+          inputMode="url"
+          placeholder="https://m.me/storepage"
+          value={form.messenger_link}
+          onChange={handleChange}
+          error={errors.messenger_link}
+          hint={form.fulfillment_type === 'to_pickup' ? 'Opens the store chat when you send them an order.' : 'Optional for to-buy stores.'}
         />
       </div>
 

@@ -41,3 +41,23 @@ export const RIDER_NEXT_ACTION = {
   picked_up: { label: 'On the way', done: 'Marked as on the way' },
   on_the_way: { label: 'Delivered', done: 'Delivered! Earning added to your shift' },
 }
+
+// How Sonic handles a store or an order (restaurants.fulfillment_type, order.fulfillment_type)
+export const FULFILLMENT_LABELS = { to_buy: 'To buy', to_pickup: 'To pickup' }
+
+// Statuses before pickup in which a to-buy order is being bought by the rider (no store prepares it for Sonic)
+const BUYING_STATUSES = ['confirmed', 'preparing', 'ready_for_pickup']
+const BOUGHT_ACTION = { label: 'Bought and picked up', done: 'Marked as bought and picked up' }
+
+// The rider's main action for an order. A to-buy order goes straight from confirmed to picked up:
+// the rider orders and pays at the store, so nobody marks it "ready" first. Returns null when there is none.
+export function riderNextAction(order) {
+  if (order.fulfillment_type === 'to_buy' && BUYING_STATUSES.includes(order.order_status)) return BOUGHT_ACTION
+  return RIDER_NEXT_ACTION[order.order_status] ?? null
+}
+
+// The status sentence for an order. After a to-buy order is confirmed, the rider is buying it at the store.
+export function orderStatusMessage(order) {
+  if (order.fulfillment_type === 'to_buy' && BUYING_STATUSES.includes(order.order_status)) return 'Your rider is buying your order.'
+  return ORDER_STATUS_MESSAGES[order.order_status]
+}

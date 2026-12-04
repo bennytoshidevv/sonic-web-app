@@ -158,12 +158,19 @@ export const STAFF_NEXT_STATUS = { pending: 'confirmed', confirmed: 'preparing',
 
 export const getLiveOrders = () => api.get('/staff/orders')
 export const getOrderForStaff = async (order_id) => orNull(await api.get(`/staff/orders/${order_id}`))
+// Returns { order } or { error: 'not_allowed' | 'payment_required' | 'not_sent_to_store' }.
+// A to-buy order stops at confirmed (a rider is auto-assigned); a to-pickup order needs its stores sent before preparing.
 export const advanceOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/advance`)
 // Returns { order } or { error: 'not_allowed' | 'reason_required' }.
 export const rejectOrderByStaff = (order_id, reason) => api.post(`/staff/orders/${order_id}/reject`, { reason })
 // Returns { ok } or { error: 'not_assignable' | 'rider_unavailable' }.
 export const assignRider = (order_id, rider_id) => api.post(`/staff/orders/${order_id}/assign`, { rider_id })
 export const getRidersOverview = () => api.get('/staff/riders')
+
+// Send to store (to-pickup orders). Messages: [{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }].
+export const getStoreMessages = (order_id) => api.get(`/staff/orders/${order_id}/store-messages`)
+// Returns { ok } (also when it was already sent: the first time is kept) or { error: 'not_allowed' | 'not_found' }.
+export const markSentToStore = (order_id, restaurant_id) => api.post(`/staff/orders/${order_id}/stores/${restaurant_id}/sent`)
 
 // For the "save" functions: an id in the data means edit (PUT), no id means add (POST).
 const save = (path, id, body) => (id ? api.put(`${path}/${id}`, body) : api.post(path, body))

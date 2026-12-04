@@ -26,7 +26,7 @@ import { cancelOrder, getOrderDetails, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
-import { ORDER_STATUS_MESSAGES, PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
+import { PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 
 // "09181234567" → "0918 123 4567"
 function formatPhone(number) {
@@ -214,7 +214,7 @@ export default function OrderTracking() {
               Order progress
             </h2>
             <p className="mt-1 mb-4 text-small text-sonic-muted">
-              {ORDER_STATUS_MESSAGES[status]}
+              {orderStatusMessage(order) /* to buy, after confirming: "Your rider is buying your order." */}
               {!isCancelled && lastChange && ` (${formatTimestampTime(lastChange.changed_at)})`}
             </p>
             <OrderStepper status={status} history={history} />

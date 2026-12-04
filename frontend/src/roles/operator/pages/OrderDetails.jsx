@@ -6,6 +6,7 @@ import {
   Banknote,
   Bike,
   CheckCircle2,
+  Clock,
   Copy,
   Flag,
   History,
@@ -18,6 +19,7 @@ import {
   UserPlus,
   Wallet,
   XCircle,
+  Zap,
 } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -30,6 +32,8 @@ import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } f
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import AssignRiderSheet from '@operator/components/AssignRiderSheet'
+import FulfillmentBadge from '@operator/components/FulfillmentBadge'
+import SendToStore from '@operator/components/SendToStore'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 
 // Button text for the operator's next step
@@ -88,7 +92,15 @@ export default function OrderDetails() {
 
   const { order, stores, payment, customer, history, assignments, currentAssignment } = entry
   const status = order.order_status
-  const next = STAFF_NEXT_STATUS[status]
+  const toBuy = order.fulfillment_type === 'to_buy'
+  // A to-buy order: staff only confirm it; the rider buys the food and moves it on from there.
+  const next = toBuy && status !== 'pending' ? null : STAFF_NEXT_STATUS[status]
+  // A to-pickup order can be marked preparing only after every to-pickup store was sent the order.
+  const unsentStores = stores.filter((s) => s.fulfillment_type === 'to_pickup' && !s.sent_to_store_at)
+  const mustSendFirst = next === 'preparing' && unsentStores.length > 0
+  // Shown as "Auto-assigned to ..." when the system picked the current rider (history remark from the API)
+  const autoAssigned =
+    currentAssignment && history.some((h) => h.remarks === `Rider auto-assigned: ${currentAssignment.rider_name}`)
   const subtotal = orderItemsSubtotal(stores.flatMap((s) => s.items))
   const extraFees = orderExtraStoreFees(stores)
   const total = orderTotal(subtotal, order.base_delivery_fee, extraFees)
@@ -109,7 +121,8 @@ export default function OrderDetails() {
     setBusy(true)
     const result = await advanceOrderByStaff(order.order_id)
     setBusy(false)
-    showToast(result.error ? errorText(result, result.error === 'payment_required' ? 'Waiting for online payment.' : 'This order cannot be updated right now.') : `Order marked as ${ORDER_STATUS_LABELS[next].toLowerCase()}`)
+    const confirmedText = toBuy && next === 'confirmed' ? 'Order confirmed. A free rider is assigned automatically.' : `Order marked as ${ORDER_STATUS_LABELS[next].toLowerCase()}`
+    showToast(result.error ? errorText(result, result.message || 'This order cannot be updated right now.') : confirmedText)
     reload()
   }
 
@@ -179,6 +192,7 @@ export default function OrderDetails() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-h2 font-bold">#{order.order_number}</h1>
             <StatusBadge status={status} />
+            <FulfillmentBadge order={order} />
             {stores.length > 1 && (
               <span className="rounded-full bg-sonic-violet/10 px-2.5 py-0.5 text-caption font-semibold text-sonic-violet">Multi-store ({stores.length})</span>
             )}
@@ -196,10 +210,16 @@ export default function OrderDetails() {
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           {next && (
-            <Button onClick={handleNext} disabled={busy}>
+            <Button onClick={handleNext} disabled={busy || mustSendFirst} title={mustSendFirst ? 'Send the order to every store first' : undefined}>
               <CheckCircle2 className="size-5" aria-hidden="true" />
               {NEXT_LABELS[next]}
             </Button>
+          )}
+          {mustSendFirst && (
+            <p className="w-full text-small text-sonic-muted">Send the order to {unsentStores.map((s) => s.name).join(' and ')} first.</p>
+          )}
+          {toBuy && ASSIGNABLE.includes(status) && (
+            <p className="w-full text-small text-sonic-muted">To buy: the rider buys the food at the store and moves the order forward.</p>
           )}
           {REJECTABLE.includes(status) && (
             <Button
@@ -224,6 +244,9 @@ export default function OrderDetails() {
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[1fr_380px] xl:items-start">
         {/* ---- Left: stores, money, history ---- */}
         <div className="flex flex-col gap-5">
+          {order.fulfillment_type === 'to_pickup' && ASSIGNABLE.includes(status) && (
+            <SendToStore orderId={order.order_id} refreshKey={refreshKey} onSent={reload} showToast={showToast} />
+          )}
           {stores.map((store) => (
             <section key={store.restaurant_id} className={card}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -405,16 +428,33 @@ export default function OrderDetails() {
             </h2>
             {currentAssignment ? (
               <div className="mt-3 rounded-lg bg-sonic-bg p-3">
-                <p className="font-semibold">{currentAssignment.rider_name}</p>
+                {autoAssigned && (
+                  <p className="mb-1 flex items-center gap-1 text-caption font-semibold text-sonic-blue">
+                    <Zap className="size-3.5" aria-hidden="true" />
+                    Auto-assigned
+                  </p>
+                )}
+                <p className="font-semibold">{autoAssigned ? `Auto-assigned to ${currentAssignment.rider_name}` : currentAssignment.rider_name}</p>
                 <p className="text-caption text-sonic-muted">
                   Assigned {formatTimestampTime(currentAssignment.assigned_at)} ·{' '}
                   {currentAssignment.response_status === 'pending' ? 'Waiting for the rider to accept' : 'Accepted'}
                 </p>
               </div>
+            ) : order.waiting_for_rider ? (
+              <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-small font-medium text-amber-700">
+                <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                Waiting for rider: no rider is free right now. The next rider who becomes free gets it, or assign one now.
+              </p>
             ) : (
               <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-500/10 p-3 text-small font-medium text-amber-700">
                 <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-                {status === 'pending' ? 'Confirm the order, then assign a rider.' : ['delivered', 'cancelled'].includes(status) ? 'No rider on this order now.' : 'No rider assigned yet.'}
+                {status === 'pending'
+                  ? toBuy
+                    ? 'Confirm the order: a free rider is assigned automatically.'
+                    : 'Confirm the order, then assign a rider.'
+                  : ['delivered', 'cancelled'].includes(status)
+                    ? 'No rider on this order now.'
+                    : 'No rider assigned yet.'}
               </p>
             )}
             {ASSIGNABLE.includes(status) && (

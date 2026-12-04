@@ -34,7 +34,7 @@ import {
   orderTotal,
 } from '@shared/utils/calc'
 import { formatMoney, formatTimestampTime } from '@shared/utils/format'
-import { RIDER_NEXT_ACTION } from '@shared/utils/labels'
+import { riderNextAction } from '@shared/utils/labels'
 
 const PROGRESS = ['picked_up', 'on_the_way', 'delivered']
 const PROGRESS_LABELS = { picked_up: 'Picked up', on_the_way: 'On the way', delivered: 'Delivered' }
@@ -173,7 +173,7 @@ function NewDispatchCard({ entry, earning, now, onAccept, onReject, disabled }) 
 // Accepted delivery: customer, progress, next stop and the one main action
 function ActiveDeliveryCard({ entry, onAdvance, busy }) {
   const status = entry.order.order_status
-  const action = RIDER_NEXT_ACTION[status]
+  const action = riderNextAction(entry.order) // to buy: "Bought and picked up" right after confirmation
   const reached = PROGRESS.indexOf(status)
   const nextStop = ['picked_up', 'on_the_way'].includes(status) ? 'Drop-off' : 'Pickup'
 
@@ -343,7 +343,7 @@ export default function Deliveries() {
     setBusy(false)
     setRejecting(null)
     if (result.error) setError(errorText(result, 'This delivery can no longer be rejected.'))
-    else showToast('Rejected. The operator will assign another rider.')
+    else showToast('Rejected. Sonic will give it to another rider.')
     reload()
   }
 
@@ -358,7 +358,7 @@ export default function Deliveries() {
       reload()
       return
     }
-    showToast(RIDER_NEXT_ACTION[entry.order.order_status].done)
+    showToast(riderNextAction(entry.order).done)
     reload()
   }
 

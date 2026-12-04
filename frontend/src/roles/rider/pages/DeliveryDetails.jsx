@@ -43,7 +43,7 @@ import {
   sumAmounts,
 } from '@shared/utils/calc'
 import { formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
-import { PAYMENT_METHOD_LABELS, RIDER_NEXT_ACTION } from '@shared/utils/labels'
+import { PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 
 // "Liza Bautista" → "LB"
 function initials(name) {
@@ -113,7 +113,8 @@ export default function DeliveryDetails() {
   const isPending = assignment.response_status === 'pending'
   const isDelivered = status === 'delivered'
   const inProgress = assignment.response_status === 'accepted' && !isDelivered
-  const action = inProgress ? RIDER_NEXT_ACTION[status] : null
+  // To-buy orders: "Bought and picked up" right after confirmation (the rider buys the food at the store)
+  const action = inProgress ? riderNextAction(order) : null
 
   // Money (calc.js)
   const extraFees = orderExtraStoreFees(stores)
@@ -144,7 +145,7 @@ export default function DeliveryDetails() {
       setJustDelivered(true)
       window.scrollTo({ top: 0 })
     } else {
-      showToast(RIDER_NEXT_ACTION[status].done)
+      showToast(action.done)
     }
     setRefreshKey(refreshKey + 1)
   }
@@ -370,8 +371,20 @@ export default function DeliveryDetails() {
                       {index + 1}
                     </span>
                     <div className="min-w-0">
-                      <p className="font-display text-small font-semibold">{store.name}</p>
+                      <p className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-small font-semibold">{store.name}</span>
+                        {store.fulfillment_type === 'to_buy' ? (
+                          <span className="rounded-full bg-sonic-bolt px-2 py-0.5 font-display text-caption font-bold text-sonic-ink">BUY HERE</span>
+                        ) : (
+                          <span className="rounded-full bg-sonic-violet/10 px-2 py-0.5 font-display text-caption font-bold text-sonic-violet">PICK UP</span>
+                        )}
+                      </p>
                       <p className="text-small text-sonic-muted">{store.address}</p>
+                      <p className="mt-1 text-caption text-sonic-ink">
+                        {store.fulfillment_type === 'to_buy'
+                          ? 'Order and pay here with petty cash. Record the purchase under petty cash.'
+                          : `Already ordered by Sonic. Show order #${order.order_number} to the store.`}
+                      </p>
                       {pickedUpRow && (
                         <p className="text-caption font-medium text-green-700">✓ Picked up at {formatTimestampTime(pickedUpRow.changed_at)}</p>
                       )}

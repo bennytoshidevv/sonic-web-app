@@ -29,7 +29,7 @@ import {
   sumAmounts,
 } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
-import { ORDER_STATUS_MESSAGES } from '@shared/utils/labels'
+import { orderStatusMessage } from '@shared/utils/labels'
 
 const AVAILABILITY = [
   { value: 'available', label: 'Available' },
@@ -267,7 +267,7 @@ export default function Dashboard() {
                   </li>
                 </ul>
 
-                <p className="text-small text-sonic-muted">{ORDER_STATUS_MESSAGES[activeDelivery.order.order_status]}</p>
+                <p className="text-small text-sonic-muted">{orderStatusMessage(activeDelivery.order)}</p>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <div className="flex items-center gap-2">

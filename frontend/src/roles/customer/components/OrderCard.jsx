@@ -3,7 +3,7 @@ import { ArrowRight, Bike, Clock, Info, Phone, RotateCcw, Star, Store, Zap } fro
 import StatusBadge from '@shared/components/StatusBadge'
 import { averageRating, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
-import { ORDER_STATUS_MESSAGES } from '@shared/utils/labels'
+import { orderStatusMessage } from '@shared/utils/labels'
 
 const primaryLink =
   'inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue'
@@ -74,7 +74,7 @@ export default function OrderCard({ entry, onReorder }) {
               </p>
               <p className="flex items-center gap-1 text-caption text-sonic-blue-dark">
                 <span className="size-1.5 rounded-full bg-green-600" aria-hidden="true" />
-                {ORDER_STATUS_MESSAGES[status]}
+                {orderStatusMessage(order)}
               </p>
             </div>
           </div>
@@ -89,7 +89,7 @@ export default function OrderCard({ entry, onReorder }) {
       ) : isActive ? (
         <p className="flex items-center gap-2 px-1 text-small text-sonic-muted">
           <Info className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
-          {ORDER_STATUS_MESSAGES[status]}
+          {orderStatusMessage(order)}
         </p>
       ) : null}
 

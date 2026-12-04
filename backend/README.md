@@ -30,6 +30,8 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
 | `npm run db:reset:clean` | Same as `db:reset` (old name). |
 | `npm run db:reset:demo` | `schema.sql` + **the full demo** from `frontend/src/mock/mock.js` (orders and shifts dated today). Local only, never Cloud SQL. |
 | `npm run db:schema` | Only the empty tables. |
+| `npm run db:backup` | Saves a copy of the database to `backups/<name>-<date>_<time>.dump` (`pg_dump -Fc`). Changes nothing. |
+| `npm run db:restore` | Puts back the newest backup (or `npm run db:restore -- backups/<file>.dump`). **Replaces** everything; first saves the current data as `backups/before-restore-<time>.dump`. All or nothing (`--single-transaction`). |
 | `npm test` | The tests, on their own database (above). Local only, never Cloud SQL. |
 
 **Admin password.** `db:reset` reads `ADMIN_PASSWORD` (at least 8 characters). If it is empty, the admin gets `sonic1234` on a

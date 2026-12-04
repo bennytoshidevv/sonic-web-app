@@ -28,3 +28,4 @@ dist-ssr
 .env.*
 !.env.example
 backend/uploads/
+backend/backups/

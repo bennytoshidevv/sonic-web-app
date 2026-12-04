@@ -13,6 +13,8 @@
     "db:reset": "node --env-file-if-exists=.env scripts/reset.js start",
     "db:reset:demo": "node --env-file-if-exists=.env scripts/reset.js demo",
     "db:reset:clean": "npm run db:reset --",
+    "db:backup": "node --env-file-if-exists=.env scripts/backup.js backup",
+    "db:restore": "node --env-file-if-exists=.env scripts/backup.js restore",
     "db:migrate:v8": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/v8-to-buy-to-pickup.sql",
     "db:migrate:notifications": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/notification-types.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"

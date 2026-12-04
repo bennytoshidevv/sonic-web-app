@@ -29,6 +29,7 @@ Inside `backend/`:
 npm run db:reset                    # schema.sql + blank start (db/start-data.js): admin, 1 restaurant + menu, settings
 npm run db:reset:clean              # alias of db:reset
 npm run db:schema                   # schema.sql only (drops every table, leaves them empty)
+npm run db:backup                   # pg_dump to backups/ (git-ignored); db:restore [-- file] puts the newest/that one back
 npm run db:reset:demo               # schema.sql + full demo seed from mock.js (local only, never Cloud SQL)
 npm run db:reset -- --force         # a reset stops if the DB has any order or >1 user; --force erases anyway
 npm test -- test/orders.test.js     # one test file (on the test database)

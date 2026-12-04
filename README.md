@@ -62,7 +62,15 @@ For a presentation, load the full demo instead: `npm run db:reset:demo` (see the
 | `npm run db:reset:demo` | **The full demo**: 8 accounts, 6 restaurants with menus, orders and rider shifts dated today, from `frontend/src/mock/mock.js`. For the panel presentation (`docs/demo-script.md`). Never on Cloud SQL. |
 | `npm test` (project folder) | Runs the backend tests on their **own** database (`TEST_DATABASE_URL`), never on yours. |
 
-Every reset **erases** the database in `DATABASE_URL` first.
+Every reset **erases** the database in `DATABASE_URL` first. Starting the app (`npm run dev:backend`) never erases
+anything: your data stays until you reset.
+
+**Keep a copy of your data** (in `backend/`):
+- `npm run db:backup` saves everything to `backend\backups\sonic-<date>_<time>.dump`. Do it before a reset, a `git pull`
+  that changes the schema, or a demo.
+- `npm run db:restore` puts the newest copy back (or `npm run db:restore -- backups\<file>.dump` for an older one). It
+  **replaces** what is in the database now, but saves that first as `backups\before-restore-<time>.dump`.
+- Backups hold accounts and password hashes: `backend/backups/` is ignored by git; don't share the files.
 
 **What the blank start contains** (the data is in `backend/db/start-data.js`; edit that file to change what a fresh
 system has):

@@ -7,12 +7,12 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/index.js",
     "start": "node src/index.js",
-    "db:schema": "node --env-file-if-exists=.env scripts/run-sql.js db/schema.sql",
+    "db:schema": "node --env-file-if-exists=.env scripts/reset.js schema",
     "db:seed": "node --env-file-if-exists=.env scripts/seed.js",
     "db:seed:start": "node --env-file-if-exists=.env scripts/seed-start.js",
-    "db:reset": "npm run db:schema && npm run db:seed:start",
-    "db:reset:demo": "npm run db:schema && npm run db:seed",
-    "db:reset:clean": "npm run db:reset",
+    "db:reset": "node --env-file-if-exists=.env scripts/reset.js start",
+    "db:reset:demo": "node --env-file-if-exists=.env scripts/reset.js demo",
+    "db:reset:clean": "npm run db:reset --",
     "db:migrate:v8": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/v8-to-buy-to-pickup.sql",
     "db:migrate:notifications": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/notification-types.sql",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/*.test.js"

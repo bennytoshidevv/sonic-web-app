@@ -16,10 +16,14 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]']
 
 if (!process.env.DATABASE_URL) throw new Error('Missing DATABASE_URL (see backend/.env.example)')
 
-// The host in DATABASE_URL. A Cloud SQL socket (?host=/cloudsql/...) counts as "not local".
+// The host in DATABASE_URL. A Cloud SQL socket (?host=/cloudsql/...), or an address this can't read, counts as "not local".
 function databaseHost(url) {
-  const parsed = new URL(url)
-  return parsed.searchParams.get('host') || parsed.hostname
+  try {
+    const parsed = new URL(url)
+    return parsed.searchParams.get('host') || parsed.hostname
+  } catch {
+    return 'an unreadable address'
+  }
 }
 
 function adminPassword() {

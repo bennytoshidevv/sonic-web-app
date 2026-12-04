@@ -59,6 +59,10 @@ accounts use the password `sonic1234`. Node 20.6+ is required (`--env-file-if-ex
   confirms them (`backend/src/modules/dispatch/autoAssign.js`) and the rider moves them from confirmed straight to
   picked_up; to-pickup orders need every to-pickup store marked "sent" (Messenger, done by hand, no Meta API) before
   preparing. A v7 database with data is upgraded with `npm run db:migrate:v8` in `backend/`.
+- Notifications (in-app only): events are saved with `notify()` / `notifyStaff()` (`backend/src/utils/notify.js`) inside
+  the transaction of the change; reminders are calculated on read (`modules/notifications/reminders.js`), never stored.
+  The frontend polls `GET /api/notifications/summary` every 15 s (`frontend/src/shared/notifications/`). Event table and
+  reminder list: `backend/README.md`. New notification types on a database with data: `npm run db:migrate:notifications`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

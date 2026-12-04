@@ -31,6 +31,9 @@ already have a shift open in the demo data, so they cannot show "Start shift". R
    **Open Messenger** in step 10.
 
 Pages do not update by themselves. **Refresh the page (F5) when you switch to another role's tab.**
+The **bell** is the exception: every tab checks for new notifications every 15 seconds, so the count, a toast and
+(for the operator and rider) a short beep appear without refreshing. Click once anywhere in each tab before the demo,
+so the browser allows the sound.
 
 ## The demo
 
@@ -61,6 +64,13 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
   - The browser sends only item ids and quantities. **The API reads the prices and fees itself**, so a customer can't change a price.
   - Checkout is **one transaction**: if any part fails, nothing is saved (rollback).
 
+### 3b. A notification arrives (operator)
+- Put the customer and operator windows **side by side**. Within 15 seconds of **Place order**, the operator's bell shows
+  **1**, a toast says "New order SSD-… from Maria – ₱434.00, COD, 2 stores" and a short beep plays.
+- Click the bell: the new order is highlighted. Click it to open the order (the notification is marked as read).
+- Point out: in-app only, no push or SMS. The notification is saved **in the same transaction** as the order, so a failed
+  checkout never notifies anyone. The bell asks the server every 15 seconds (paused while the tab is hidden).
+
 ### 4. Operator confirms; the system picks a rider; the snapshot (operator)
 - Live orders: the new order has a **To buy** badge (both stores are "to buy" stores).
 - Open the order → **Confirm order**. The Rider box now says **Auto-assigned to Carlo Santos**.
@@ -81,6 +91,7 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
 - On the order: **Reassign rider** → choose **Ramon Cruz** → **Send to rider**.
 - Point out: the operator can always override the automatic choice. Reassigning ends the old assignment but keeps it,
   so the history shows who had the order. The order row is locked while assigning (`SELECT ... FOR UPDATE`).
+- **Rider tab:** within 15 seconds the bell shows the new delivery, with a beep and (on a phone) a vibration.
 - **Customer tab** (refresh): the order says "Your rider is buying your order."
 
 ### 6. Rider delivers (rider)
@@ -89,6 +100,8 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
   (In real use Ramon records what he paid under petty cash. He has no petty cash issued in the demo, so skip it.)
 - Choose **₱434.00 (exact)** → **Cash received · Complete**.
 - Show the Dashboard, then History (tap the delivery for its breakdown).
+- **Customer tab:** the bell has "Your rider is Ramon Cruz (…)" (sent when he accepted), "Your order was delivered." and
+  "Enjoy! Rate your order and rider." The operator's bell has "Ramon Cruz accepted …" and "… was delivered by Ramon Cruz."
 
 **Rider pay computation**
 
@@ -109,7 +122,8 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
 - Point out: only delivered orders, once per store and once for the rider. Average ratings are calculated in SQL.
 
 ### 8. End of shift and settlement (rider, then operator)
-- **Rider:** Dashboard → **End shift** → confirm.
+- **Rider:** Dashboard → **End shift** → confirm. The operator gets "Ramon Cruz ended a shift – ready to settle." and the
+  Live Orders page shows a reminder banner: "1 closed shift not settled yet – View".
 - **Operator:** Settlements → **Ramon Cruz** → **Exact amount** → **Record settlement** → shows **Settled**.
 
 | | |
@@ -119,6 +133,8 @@ Pages do not update by themselves. **Refresh the page (F5) when you switch to an
 | **Cash handed to Sonic** | **₱264.00** |
 
 - Point out: if net pay were higher than the COD cash, Sonic would pay the rider the difference. A shift can be settled only once.
+- The "not settled" reminder is gone by itself: reminders are **calculated** each time (never saved), so there is nothing
+  to delete and no timer on the server. Ramon's bell says "Your shift on … was settled: you remitted ₱264.00."
 - Open the order again → **Status history**: every step, with who and when (Maria, then Ana, then Ramon).
 
 ### 9. Admin sees it (admin)
@@ -162,7 +178,7 @@ You should see Ana's Messenger hand-off (`send_to_store`), her price change (95 
 | `npm run db:reset` or `npm test` during the demo | Reset erases the order; the tests add and change data. |
 | "Duplicate tab", or logging in as another role in the same tab | The tab switches to that account. |
 | Photos and logos | There is no upload button in the pages (the API supports it). "Logo upload comes with the backend" is still on the restaurant form. |
-| A notifications page or bell | The backend saves notifications and has an API for them, but there is no page. |
+| Muting the bell sound in the operator or rider tab | Then the "new order" / "new delivery" beep can't be heard. Click the page once first so the browser allows sound. |
 | Settings → Save new rates, gas tiers | Works, but changes the numbers in this script. |
 | Suspending Maria or Ramon | Locks that account out immediately. |
 
@@ -182,4 +198,4 @@ starts at 7:50 AM, so before then step 4 auto-assigns Ramon instead of Carlo (Ra
 - **What if no rider is free for a to-buy order?** It shows "Waiting for rider" and goes to the next rider who becomes
   free (starts a shift, sets "available", finishes a delivery). If a rider rejects, it goes to the next free rider,
   never back to anyone who rejected it.
-- **How was it tested?** 154 automated backend tests, all passing, plus this whole flow run in a browser.
+- **How was it tested?** 183 automated backend tests, all passing, plus this whole flow run in a browser.

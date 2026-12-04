@@ -35,8 +35,9 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
 - `audit_logs` (same transaction) for user status changes, restaurant/menu edits (esp. price), barangay fees,
   gas tiers, deduction types, rate settings and savings withdrawals – same actions as the mock's `audit(...)`.
 - Every order status change inserts into `order_status_history` (who, when, remarks).
-- Notifications: where the mock creates one, and at least on order status changes (customer) and rider
-  assignment (rider).
+- Notifications: `notify(db, …)` for one user, `notifyStaff(db, …)` for every active operator + admin (minus the actor,
+  `adminOnly` for operator applications), always with the transaction client. Every event in README.md's table must keep
+  its notification; a new user-facing change gets one too. Reminders are queries in `notifications/reminders.js`, never rows.
 - Validate input with `src/utils/validate.js` (add helpers there); bad input → 400 with a clear message.
 - Short functions; comments say **why** in plain English.
 
@@ -83,13 +84,14 @@ Commands: `npm run dev` (http://localhost:4000), `npm run db:reset` (schema + se
   in the dbdiagram.io ERD. Never commit `.env` or keys.
 
 ## Decisions (made by the team – don't re-ask)
-- Notifications: the backend saves them (order status → customer, rider assigned → rider). No notifications page for now.
+- Notifications (Dec 5, 2026): in-app only (no push/email/SMS). Events saved in the same transaction; reminders calculated
+  (no cron: Cloud Run may sleep). The customer learns the rider's name on accept, not on assignment. Low reviews = 2★ or less.
 - Rejecting an online-paid order creates a `refunds` row with status `pending`. Actual PayMongo refunds only if time allows.
 - Rejected rider/operator applications stay `inactive`; no new account status.
 - An online order (gcash, maya, qr_ph, card) can be confirmed only after it is paid (409 `payment_required`). It can still be rejected.
 - Operator "Delivered today" filter = today only.
 - Done: modules 1–8, connecting the frontend, PayMongo (module 10: checkout session + signed webhook), the
-  notifications API, and the Google Cloud deployment guide (`README.md`). A notifications page only if time is left.
+  notifications (events, reminders, bell and page), and the Google Cloud deployment guide (`README.md`).
 - Module 1: keep the mock's response shape, plus extra fields `average_rating` (SQL, 1 decimal, null if no reviews) and
   `review_count` on restaurants. Catalog reads are public; favorites need a customer login. Menu and reviews of a missing
   or disabled restaurant answer 404.

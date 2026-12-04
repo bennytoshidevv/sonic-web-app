@@ -25,7 +25,8 @@ This folder (`frontend/`) is the React app. The Express + PostgreSQL API lives i
 - Yellow (`sonic-bolt`) is only a background or icon color, never text on white. At most one gradient per screen.
 - Use the logo image `src/shared/assets/logo.jpg`. Never redraw the logo in text or SVG.
 - Money: `₱1,250.00` (peso sign, two decimals). Time: 12-hour (`7:30 AM`). Use the helpers in `src/shared/utils/format.js`.
-- No dark mode, no maps, no chat, no vouchers, no push notifications in this version.
+- No dark mode, no maps, no chat, no vouchers, no push notifications in this version. Notifications are in-app only:
+  the bell in each top bar, the Notifications page, and reminder banners (Live Orders, rider Dashboard).
 
 ## Converting Stitch exports
 - Stitch HTML is a **reference**, not code to paste. Rebuild it as React components.
@@ -55,6 +56,8 @@ src/
                    ServerStatus (banner when the API can't be reached)
     layouts/       StaffLayout (desktop sidebar for operator and admin)
     pages/         Welcome (the "/" page)
+    notifications/ NotificationsContext (polls /summary every 15 s, toast, sound, tab title), NotificationBell,
+                   NotificationsPage (every role's /notifications), NotificationList, ReminderBanner, sound.js
     utils/         format.js (money/time), calc.js (totals, rider pay), labels.js, validate.js
     assets/        logo.jpg
   api/             index.js (the data functions every page imports), client.js (fetch, JWT session, errors)

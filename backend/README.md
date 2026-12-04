@@ -133,10 +133,12 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/admin/savings` | admin | → `[{ user, profile, entries (+ shift_date, processed_by_name), lastShift }]` (`getSavingsOverview`) |
 | POST | `/api/admin/savings/:riderId/withdrawals` | admin | `{ amount, note }` → `{ entry }` (the audit keeps the balance before and after); 400 `invalid_amount`, `note_required`; 409 `not_enough` (`recordSavingsWithdrawal`) |
 | **Notifications** | | | Every role; own notifications only, someone else's → 404 `not_found` |
-| GET | `/api/notifications?unread=true` | logged in | → my newest 50: `[{ notification_id, order_id, order_number, type, message, is_read, created_at, read_at }]`; `unread` is optional; 400 `invalid` |
+| GET | `/api/notifications?unread=true` | logged in | → my newest 50: `[{ notification_id, order_id, order_number, type, message, is_read, created_at, read_at, link }]`; `link` is the page to open for my role (calculated); `unread` is optional; 400 `invalid` |
 | GET | `/api/notifications/unread-count` | logged in | → `{ count }` |
 | PUT | `/api/notifications/:id/read` | logged in | → `{ ok }`; repeating it keeps the first `read_at` |
 | PUT | `/api/notifications/read-all` | logged in | → `{ ok, updated }` |
+| GET | `/api/notifications/reminders` | logged in | → `[{ key, level: warning\|urgent, message, count, link }]` for my role, calculated (see below) |
+| GET | `/api/notifications/summary` | logged in | → `{ unread, latest_id, reminders }` in one request: the bell polls this every 15 s |
 | **Online payments** (module 10) | | | Off (503 `payments_unavailable`) while the PayMongo keys are empty; COD is not affected |
 | POST | `/api/payments/orders/:id/checkout` | customer | → `{ checkout_url }` (PayMongo page for my unpaid gcash/maya/qr_ph/card order; an open session is reused). 404 `not_found`; 409 `not_online`, `already_paid`, `not_payable`; 502 `payment_provider_error` |
 | POST | `/api/payments/webhook` | PayMongo (signed) | PayMongo event → `{ ok }`; 401 `invalid_signature`. Raw event stored once; `checkout_session.payment.paid` marks the payment paid |
@@ -164,7 +166,8 @@ backend/
       management/ restaurants.routes.js, menus.routes.js, users.routes.js (operator management)
       settlements/ settlements.routes.js (end-of-shift settlement, petty cash)
       admin/      admin.routes.js (reports, settings, rider savings), reports.service.js (report totals in SQL)
-      notifications/ notifications.routes.js (my notifications: list, unread count, mark as read)
+      notifications/ notifications.routes.js (my notifications: list, unread count, mark as read, summary),
+                     reminders.js (calculated reminders and notification links)
       payments/   payments.routes.js, payments.service.js, paymongo.js (the only file that knows PayMongo's format)
       uploads/    uploads.routes.js, storage.js (local or Google Cloud Storage)
   test/           helpers.js (starts the API for tests), <module>.test.js
@@ -202,6 +205,60 @@ after the store has messaged the Page first, it needs a Page access token and Me
 use personal accounts, not Pages. So the system does the parts it can: it writes the message for each store (only that
 store's items, no customer phone or address), opens the store's Messenger chat (`messenger_link`), and records who sent
 it and when.
+
+## Notifications (in-app only)
+
+No push notifications, email or SMS. Two kinds of alerts:
+
+**Event notifications** ("something happened") are rows in `notifications`, saved by `utils/notify.js` **in the same
+transaction** as the change, so a change that fails or rolls back never leaves a notification behind. "Staff" means every
+active operator and the admin (`notifyStaff`), except the staff member who did the action (they already know).
+Opening an order (customer, staff or rider details page) marks my notifications about it as read.
+
+| # | Event | Who is told | Example |
+|---|---|---|---|
+| 1 | Checkout | Staff | New order SSD-20261205-1001 from Maria – ₱385.00, COD, 2 stores |
+| 2 | Online payment received | Customer + staff | SSD-… was paid by GCash. You can confirm it now. (after a cancel: "… a refund is needed") |
+| 3 | Customer cancels | Staff | SSD-… was cancelled by the customer. |
+| 4 | Staff move the order on | Customer | SSD-…: The store confirmed your order. |
+| 5 | Staff reject | Customer, the rider, and a refund line if one was created | SSD-…: Your payment of ₱385.00 will be refunded. |
+| 6 | Rider gets a dispatch / accepts it | Rider (dispatch); customer **on accept** | SSD-…: Your rider is Juan (Motorcycle, ABC 123). |
+| 7 | Rider reassigned away | The old rider | SSD-… was moved to another rider. |
+| 8 | Rider accepts | Staff | Juan accepted SSD-… |
+| 9 | Rider rejects | Staff | Juan rejected SSD-… – auto-assigned to Pedro. / – waiting for a free rider. / – assign another rider. |
+| 10 | Picked up / on the way / delivered | Customer; staff on delivered | SSD-… was delivered by Juan. |
+| 11 | Delivered | Customer (second message) | SSD-…: Enjoy! Rate your order and rider. |
+| 12 | Review of 2★ or less | Staff | New 2★ review for Jollibee on SSD-… |
+| 13 | Shift start / end | Staff | Juan Dela Cruz started a shift. / … ended a shift – ready to settle. |
+| 14 | Petty cash entry | Rider | Sonic issued ₱500.00 petty cash. / GCash top-up of ₱200.00 received (ref …). |
+| 15 | Shift settled | Rider | Your shift on Dec 5 was settled: you remitted ₱120.00. / Sonic paid you ₱80.00 by GCash. |
+| 16 | Savings withdrawal | Rider | ₱300.00 was withdrawn from your savings. Balance ₱150.00. |
+| 17 | Rider application | Staff | New rider application: Juan Dela Cruz. |
+| 18 | Operator application | Admin only | New operator application: Ana Reyes. |
+| 19 | Account approved / active again | That user | Welcome! Your account was approved. |
+| 20 | New rate settings | Every active rider | New rates from Dec 10: rider share 70%, extra store ₱10.00. |
+| 21 | To-buy order, no free rider (at confirm) | Staff | SSD-… is waiting for a free rider. |
+| 22 | To-pickup order confirmed | Staff | Send SSD-… to Golden Roast Express on Messenger. |
+
+The customer hears about the rider on **accept**, not on assignment, so a dispatch that is rejected (or auto-assigned to
+someone else) never tells the customer a wrong name. A rider account created by staff gets no notification (the staff
+member already knows, and the rider can't log in to read it yet).
+
+**Reminders** ("something is still waiting too long") are **calculated, never saved**: `modules/notifications/reminders.js`
+runs a few queries every time the bell asks (`/summary`). They disappear by themselves once the problem is fixed, and need
+no scheduler or cron job: Cloud Run may put the server to sleep, so a timer inside the server would not run reliably. This
+follows our rule "store facts, calculate everything else". The limits are constants at the top of `reminders.js`.
+
+| Who | Reminder |
+|---|---|
+| Staff | COD orders pending over 5 min (urgent after 10) · paid online orders still pending · confirmed orders with no rider over 5 min · dispatches not answered for 3 min · to-pickup orders not sent to the store · closed shifts not settled · applications nobody acted on (operator applications: admin only) · refunds to pay back |
+| Rider | a dispatch to answer · an accepted delivery not moved for 20 min · shift open but set to offline · still on shift after 8:30 PM: "Remember to end your shift and return the petty cash" |
+| Customer | an online order not paid yet ("Pay now") · the newest delivered order of the last 3 days not rated yet |
+
+The frontend polls `GET /api/notifications/summary` every 15 seconds while the tab is visible (one request per poll), and
+shows a toast, a short sound and a vibration (riders: new delivery, staff: new order) when `latest_id` grows.
+
+A database that already has data gets the new notification types with `npm run db:migrate:notifications`.
 
 ## Online payments (PayMongo)
 

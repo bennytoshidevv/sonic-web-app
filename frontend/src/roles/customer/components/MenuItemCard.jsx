@@ -1,53 +1,56 @@
 import { Ban, Plus, UtensilsCrossed } from 'lucide-react'
 import { formatMoney } from '@shared/utils/format'
 
-// Menu item row from DESIGN.md: name, short description and price on the left,
-// photo thumbnail with a round "+" button on the right.
+// Menu item card (food-app style): photo on top, then name, short description, and the price with a round "+" button.
+// The restaurant page shows these in a grid that fits as many cards as the screen allows (2 on phones, more on
+// wider screens), so the page only scrolls up and down. Every card in a row has the
+// same height, and the price row always sits at the bottom, so the prices line up.
 // Sold-out items are grayed with a red badge. `canOrder` is false when the restaurant is closed.
-export default function MenuItemRow({ item, quantity, canOrder, onAdd }) {
+export default function MenuItemCard({ item, quantity, canOrder, onAdd }) {
   const soldOut = !item.is_available
   const disabled = soldOut || !canOrder
 
   return (
-    <div className={`flex items-center gap-4 rounded-xl bg-white p-4 shadow-card ${soldOut ? 'opacity-65' : ''}`}>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <h4 className="font-display text-base font-semibold text-sonic-ink">{item.name}</h4>
-          {soldOut && (
-            <span className="rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold text-red-600">Sold out</span>
-          )}
-        </div>
-        {item.description && <p className="line-clamp-2 text-small text-sonic-muted">{item.description}</p>}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className={`font-display text-h3 font-bold ${soldOut ? 'text-sonic-muted' : 'text-sonic-blue'}`}>
-            {formatMoney(item.price)}
+    <article className={`flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-card ${soldOut ? 'opacity-65' : ''}`}>
+      {/* Photo (or a placeholder until staff add one), with the sold-out / in-cart badges on top of it */}
+      <div className={`relative aspect-4/3 bg-sonic-blue-50 ${soldOut ? 'grayscale' : ''}`}>
+        {item.photo_url ? (
+          <img src={item.photo_url} alt={item.name} loading="lazy" className="size-full object-cover" />
+        ) : (
+          <div className="flex size-full items-center justify-center">
+            <UtensilsCrossed className="size-8 text-sonic-blue/30" aria-hidden="true" />
+          </div>
+        )}
+        {soldOut && (
+          <span className="absolute top-2 left-2 rounded-full bg-red-600 px-2 py-0.5 text-caption font-semibold text-white">Sold out</span>
+        )}
+        {quantity > 0 && (
+          <span className="absolute top-2 right-2 rounded-full bg-sonic-blue px-2 py-0.5 text-caption font-semibold text-white shadow-card">
+            {quantity} in cart
           </span>
-          {quantity > 0 && (
-            <span className="rounded-full bg-sonic-blue-50 px-2 py-0.5 text-caption font-semibold text-sonic-blue">
-              {quantity} in cart
-            </span>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="flex shrink-0 flex-col items-end">
-        <div className={`flex size-18 items-center justify-center overflow-hidden rounded-lg bg-sonic-blue-50 ${soldOut ? 'grayscale' : ''}`}>
-          {item.photo_url ? (
-            <img src={item.photo_url} alt={item.name} className="size-full object-cover" />
-          ) : (
-            <UtensilsCrossed className="size-7 text-sonic-blue/40" aria-hidden="true" />
-          )}
+      <div className="flex flex-1 flex-col gap-1 p-3 md:p-4">
+        <h4 className="line-clamp-2 font-display text-small font-semibold text-sonic-ink md:text-base">{item.name}</h4>
+        {item.description && <p className="line-clamp-2 text-caption text-sonic-muted md:text-small">{item.description}</p>}
+
+        {/* mt-auto pushes the price row to the bottom of the card */}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+          <span className={`font-display text-base font-bold md:text-h3 ${soldOut ? 'text-sonic-muted' : 'text-sonic-blue'}`}>
+            {formatMoney(item.price)}
+          </span>
+          <button
+            type="button"
+            onClick={onAdd}
+            disabled={disabled}
+            aria-label={soldOut ? `${item.name} is sold out` : `Add ${item.name}`}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue active:scale-90 disabled:cursor-not-allowed disabled:bg-sonic-border disabled:text-sonic-muted disabled:shadow-none"
+          >
+            {soldOut ? <Ban className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onAdd}
-          disabled={disabled}
-          aria-label={soldOut ? `${item.name} is sold out` : `Add ${item.name}`}
-          className="-mt-4 mr-1 flex size-10 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue active:scale-90 disabled:cursor-not-allowed disabled:bg-sonic-border disabled:text-sonic-muted disabled:shadow-none"
-        >
-          {soldOut ? <Ban className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
-        </button>
       </div>
-    </div>
+    </article>
   )
 }

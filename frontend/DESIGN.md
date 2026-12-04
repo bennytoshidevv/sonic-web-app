@@ -49,7 +49,7 @@ Scale: H1 28px / H2 22px / H3 18px / body 15px / small 13px / caption 12px. Pric
 - Input: white, 1px sonic-border, 12px radius, label above, sonic-blue focus ring.
 - Card: white, 12px radius, soft shadow.
 - Restaurant card: photo on top (16:9), name in Poppins 600, cuisine tags as small chips, Open (green) / Closed (red) badge on the photo.
-- Menu item row: photo thumbnail right, name + short description + price (Poppins 700, sonic-blue), round "+" add button; "Sold out" items grayed with a red badge.
+- Menu item card: photo on top (4:3), name + short description, then price (Poppins 700, sonic-blue) with a round "+" add button at the bottom; shown in a grid that fits as many cards as the width allows (at least 2 on phones; the page never scrolls sideways). "Sold out" items grayed with a red badge on the photo.
 - Status badges (pill): Pending = amber, Confirmed = sonic-blue, Preparing = amber, Ready for Pickup = sky, Picked Up = violet, On the Way = violet, Delivered = green, Cancelled = red.
 - Order tracking: vertical stepper with a sky-blue line and filled sonic-blue dots for completed steps.
 - Money: always "₱" with two decimals (₱1,250.00).

@@ -7,7 +7,7 @@ import Button from '@shared/components/Button'
 import CartBar from '@customer/components/CartBar'
 import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
-import MenuItemRow from '@customer/components/MenuItemRow'
+import MenuItemCard from '@customer/components/MenuItemCard'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
@@ -187,7 +187,7 @@ export default function RestaurantMenu() {
       </div>
 
       {/* Desktop: info card on the left (sticky), menu on the right. Phone/tablet: stacked. */}
-      <div className="lg:grid lg:grid-cols-[360px_1fr] lg:items-start lg:gap-8">
+      <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* Restaurant info card, overlapping the bottom of the cover */}
         <aside className="relative z-10 -mt-6 md:mx-4 lg:sticky lg:top-24">
           <div className="rounded-xl bg-white p-4 shadow-card md:p-6">
@@ -289,7 +289,7 @@ export default function RestaurantMenu() {
         </aside>
 
         {/* Menu */}
-        <section className="mt-4 lg:mt-6" aria-label="Menu">
+        <section className="mt-4 min-w-0 lg:mt-6" aria-label="Menu">
           {!isOpen && (
             <div className="mb-3">
               <Alert variant="error" title="Closed right now.">
@@ -334,9 +334,9 @@ export default function RestaurantMenu() {
                     {category.items.length === 0 ? (
                       <p className="text-small text-sonic-muted">No items in this category yet.</p>
                     ) : (
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] md:gap-4">
                         {category.items.map((item) => (
-                          <MenuItemRow
+                          <MenuItemCard
                             key={item.item_id}
                             item={item}
                             quantity={quantityOf(item.item_id)}

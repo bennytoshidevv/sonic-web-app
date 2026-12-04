@@ -19,10 +19,15 @@ import { fileURLToPath } from 'node:url'
 const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const backupDir = path.join(backend, 'backups')
 
+// "auto" is what the Claude Code hook runs on every prompt (.claude/settings.local.json): a backup named
+// auto-<time>.dump, keeping only the newest AUTO_KEEP of them so the folder doesn't fill up.
+// Backups made by hand (npm run db:backup) are never deleted.
+const AUTO_KEEP = 30
+
 const mode = process.argv[2]
 const fileArg = process.argv[3]
-if (mode !== 'backup' && mode !== 'restore') {
-  console.error('Usage: node scripts/backup.js backup | restore [file]')
+if (mode !== 'backup' && mode !== 'restore' && mode !== 'auto') {
+  console.error('Usage: node scripts/backup.js backup | auto | restore [file]')
   process.exit(1)
 }
 if (!process.env.DATABASE_URL) {
@@ -84,8 +89,17 @@ function newestBackup() {
   return path.join(backupDir, files.sort((a, b) => statSync(path.join(backupDir, b)).mtimeMs - statSync(path.join(backupDir, a)).mtimeMs)[0])
 }
 
+// Deletes the oldest auto-*.dump files, keeping the newest AUTO_KEEP (names sort by time).
+function pruneAuto() {
+  const autos = readdirSync(backupDir).filter((f) => f.startsWith('auto-') && f.endsWith('.dump')).sort()
+  for (const f of autos.slice(0, -AUTO_KEEP)) rmSync(path.join(backupDir, f))
+}
+
 if (mode === 'backup') {
   backup(dbName)
+} else if (mode === 'auto') {
+  backup('auto')
+  pruneAuto()
 } else {
   const file = fileArg ? path.resolve(backend, fileArg) : newestBackup()
   if (!existsSync(file)) {

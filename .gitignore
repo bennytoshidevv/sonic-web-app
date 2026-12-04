@@ -29,3 +29,4 @@ dist-ssr
 !.env.example
 backend/uploads/
 backend/backups/
+.claude/settings.local.json

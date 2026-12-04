@@ -5,6 +5,7 @@ import logo from '@shared/assets/logo.jpg'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
+import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
 
 const NAV_ITEMS = [
@@ -63,6 +64,7 @@ export default function RiderLayout() {
 
           <div className="flex shrink-0 items-center gap-1">
           <NotificationBell />
+          <ChangePasswordButton />
           <button
             type="button"
             onClick={() => setConfirmLogout(true)}

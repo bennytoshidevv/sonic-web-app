@@ -5,6 +5,7 @@ import logo from '@shared/assets/logo.jpg'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
+import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
 
 // Desktop-first layout shared by the Operator and Admin sections (DESIGN.md: left sidebar in
@@ -59,6 +60,7 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
           <p className="font-display text-base font-semibold">Hi, {user.full_name.split(' ')[0]}</p>
           <div className="flex items-center gap-1">
             <NotificationBell />
+            <ChangePasswordButton />
             <button
             type="button"
             onClick={() => setConfirmLogout(true)}

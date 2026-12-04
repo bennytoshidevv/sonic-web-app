@@ -31,7 +31,7 @@ function adminPassword() {
     process.exit(1)
   }
   console.warn(`  Warning: ADMIN_PASSWORD is not set, so the admin password is "${LOCAL_PASSWORD}" (local database only).`)
-  console.warn('  Change it after the first login: Profile → Change password.')
+  console.warn('  Change it after the first login: "Change password" (key icon in the top bar).')
   return LOCAL_PASSWORD
 }
 

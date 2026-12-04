@@ -8,6 +8,7 @@ import { orderTotal } from '../../utils/calc.js'
 
 // One JSON object per order, shaped like the mock's getOrderDetails():
 //   { order, stores, history, payment, rider }
+//   order   = customer_orders row + fulfillment_type ('to_buy' | 'to_pickup', calculated)
 //   stores  = order_restaurants (primary first) + restaurant name + that store's order_items
 //   history = order_status_history, oldest first
 //   payment = the latest payments row
@@ -16,12 +17,33 @@ import { orderTotal } from '../../utils/calc.js'
 // Everything is built inside one SQL query with jsonb sub-queries, so a list of 20 orders is
 // still one trip to the database.
 
-// The order's stores. Staff and riders also see each store's address and phone number (where the rider buys the food).
+// How Sonic handles an order, calculated (never stored), same rule as orderFulfillmentType() in calc.js:
+// any to-pickup store makes the whole order 'to_pickup' (Sonic messages the store); otherwise 'to_buy'
+// (the rider orders and pays at the store). `alias` is the customer_orders alias in the query.
+export function orderTypeSql(alias = 'o') {
+  return `(CASE WHEN EXISTS (SELECT 1 FROM order_restaurants ft
+                             WHERE ft.order_id = ${alias}.order_id AND ft.fulfillment_type = 'to_pickup')
+              THEN 'to_pickup' ELSE 'to_buy' END)`
+}
+
+// "Waiting for rider" (staff only, calculated): a to-buy order that is confirmed but not picked up yet and has no
+// current rider assignment, because no rider was free when the system tried to auto-assign it.
+const WAITING_FOR_RIDER = `(o.order_status IN ('confirmed', 'preparing', 'ready_for_pickup')
+    AND ${orderTypeSql('o')} = 'to_buy'
+    AND NOT EXISTS (SELECT 1 FROM deliveries wd JOIN delivery_assignments wa ON wa.delivery_id = wd.delivery_id
+                     WHERE wd.order_id = o.order_id AND wa.ended_at IS NULL))`
+
+// The order's stores, each with its fulfillment_type snapshot and sent_to_store_at / sent_to_store_by (to_jsonb(orr)).
+// Staff and riders also see each store's address, phone number and Messenger link (where the rider buys the food),
+// and who sent the order to the store.
 function storesSql(withContacts) {
   return `COALESCE((
       SELECT jsonb_agg(to_jsonb(orr) || jsonb_build_object(
                'name', r.name,
-               ${withContacts ? "'address', r.address, 'contact_number', r.contact_number," : ''}
+               ${withContacts
+                 ? `'address', r.address, 'contact_number', r.contact_number, 'messenger_link', r.messenger_link,
+                   'sent_by_name', (SELECT su.full_name FROM users su WHERE su.user_id = orr.sent_to_store_by),`
+                 : ''}
                'items', COALESCE((
                  SELECT jsonb_agg(to_jsonb(oi) ORDER BY oi.order_item_id)
                    FROM order_items oi
@@ -44,10 +66,11 @@ function historySql(withNames) {
        WHERE h.order_id = o.order_id), '[]')`
 }
 
-function orderDetailsSql({ storeContacts = false, historyNames = false } = {}) {
+function orderDetailsSql({ storeContacts = false, historyNames = false, waitingFlag = false } = {}) {
   return `
   jsonb_build_object(
-    'order', to_jsonb(o),
+    'order', to_jsonb(o) || jsonb_build_object('fulfillment_type', ${orderTypeSql('o')}
+                                               ${waitingFlag ? `, 'waiting_for_rider', ${WAITING_FOR_RIDER}` : ''}),
     'stores', ${storesSql(storeContacts)},
     'history', ${historySql(historyNames)},
     'payment', (
@@ -77,9 +100,9 @@ export const RIDER_ORDER_DETAILS = `${orderDetailsSql({ storeContacts: true })} 
 
 // What staff see (the mock's staffOrderView): the customer view plus store addresses, history with names,
 // the customer (with their number of orders), the delivery, every rider assignment (with the rider's name)
-// and the current assignment (the one not ended yet, or null).
+// and the current assignment (the one not ended yet, or null). order.waiting_for_rider is staff-only.
 const ASSIGNMENT_WITH_NAME = "to_jsonb(a) || jsonb_build_object('rider_name', au.full_name)"
-const STAFF_ORDER_DETAILS = `${orderDetailsSql({ storeContacts: true, historyNames: true })} || jsonb_build_object(
+const STAFF_ORDER_DETAILS = `${orderDetailsSql({ storeContacts: true, historyNames: true, waitingFlag: true })} || jsonb_build_object(
     'customer', (
       SELECT jsonb_build_object('user_id', cu.user_id, 'full_name', cu.full_name, 'email', cu.email,
                                 'contact_number', cu.contact_number,
@@ -162,7 +185,8 @@ export function readLines(lines) {
 
 // Places an order in ONE transaction (all rows are saved, or none):
 //   customer_orders (with a copy of the address and the barangay fee), order_restaurants (first store =
-//   primary, every other store pays the current extra-store fee), order_items (frozen name and price),
+//   primary, every other store pays the current extra-store fee; each copies the store's fulfillment_type),
+//   order_items (frozen name and price),
 //   the first order_status_history row, and a pending payment.
 // The store of the first cart line is the primary store (the cart lists stores in the order they were added).
 // Returns the new customer_orders row, or throws 409 'unavailable' when an item can no longer be ordered.
@@ -184,7 +208,7 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     //    item sold out halfway through this checkout.
     const { rows: items } = await db.query(
       `SELECT i.item_id, i.name, i.price, i.is_active, i.is_available, r.restaurant_id,
-              r.is_active AS restaurant_active, r.open_status
+              r.is_active AS restaurant_active, r.open_status, r.fulfillment_type
          FROM menu_items i
          JOIN menu_categories c ON c.menu_category_id = i.menu_category_id
          JOIN restaurants r ON r.restaurant_id = c.restaurant_id
@@ -227,10 +251,14 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
         address.city_municipality, address.landmark],
     )
 
+    // Each store's fulfillment_type is copied (snapshot), so changing the store's type later never
+    // changes how this order is handled.
     for (const [index, restaurantId] of storeIds.entries()) {
+      const fulfillmentType = items.find((i) => i.restaurant_id === restaurantId).fulfillment_type
       await db.query(
-        'INSERT INTO order_restaurants (order_id, restaurant_id, is_primary, extra_store_fee) VALUES ($1, $2, $3, $4)',
-        [orderId, restaurantId, index === 0, index === 0 ? 0 : extraStoreFee],
+        `INSERT INTO order_restaurants (order_id, restaurant_id, is_primary, extra_store_fee, fulfillment_type)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [orderId, restaurantId, index === 0, index === 0 ? 0 : extraStoreFee, fulfillmentType],
       )
     }
     for (const line of lines) {

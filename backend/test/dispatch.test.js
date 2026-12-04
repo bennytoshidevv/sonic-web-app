@@ -67,9 +67,14 @@ describe('live orders and order details', () => {
 })
 
 describe('moving an order forward', () => {
-  test('pending → confirmed → preparing → ready_for_pickup, then the rider takes over', async () => {
+  // Item 9 is from Golden Roast Express, a to-pickup store: preparing needs the order sent to the store first.
+  test('pending → confirmed → (sent to store) → preparing → ready_for_pickup, then the rider takes over', async () => {
     const order = await newOrder()
     for (const next of ['confirmed', 'preparing', 'ready_for_pickup']) {
+      if (next === 'preparing') {
+        assert.equal((await advance(order.order_id)).body.error, 'not_sent_to_store')
+        await call('POST', `/staff/orders/${order.order_id}/stores/2/sent`, null, operator)
+      }
       const res = await advance(order.order_id)
       assert.equal(res.status, 200)
       assert.equal(res.body.order.order_status, next)
@@ -79,7 +84,8 @@ describe('moving an order forward', () => {
     assert.equal(stuck.body.error, 'not_allowed')
 
     const details = await staffOrder(order.order_id)
-    assert.deepEqual(details.history.map((h) => h.status), ['pending', 'confirmed', 'preparing', 'ready_for_pickup'])
+    assert.deepEqual(details.history.filter((h) => !h.remarks).map((h) => h.status), ['pending', 'confirmed', 'preparing', 'ready_for_pickup'])
+    assert.ok(details.history.some((h) => h.remarks === 'Sent to Golden Roast Express via Messenger'))
     assert.ok(details.history.slice(1).every((h) => h.changed_by_name === 'Ana Villanueva'))
     const sent = await notifications(customerId, order.order_id)
     assert.equal(sent.length, 3)

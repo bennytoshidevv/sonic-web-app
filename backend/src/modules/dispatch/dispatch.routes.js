@@ -1,12 +1,14 @@
 import { Router } from 'express'
-import { withTransaction } from '../../db.js'
+import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
+import { audit } from '../../utils/audit.js'
 import { notify, notifyOrderStatus } from '../../utils/notify.js'
 import { optionalText, toId } from '../../utils/validate.js'
-import { getStaffOrder, getStaffOrders } from '../orders/orders.service.js'
+import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
-import { freeRiderIfIdle, getRidersOverview } from '../rider/rider.service.js'
+import { getRidersOverview } from '../rider/rider.service.js'
+import { ASSIGNABLE, assignWaitingOrders, autoAssignOrder, createAssignment, endActiveAssignments } from './autoAssign.js'
 
 // Operator orders and riders (module 4): live orders, order details, moving an order forward,
 // rejecting it, the riders overview and assigning a rider. Mounted at /api/staff.
@@ -17,11 +19,10 @@ const router = Router()
 router.use(requireAuth, requireRole('operator')) // the admin passes too
 
 // Operator steps before the rider takes over (the mock's STAFF_NEXT_STATUS).
+// For a to-buy order staff only confirm it: preparing and ready belong to the rider, who buys the food.
 const STAFF_NEXT_STATUS = { pending: 'confirmed', confirmed: 'preparing', preparing: 'ready_for_pickup' }
 // Staff may reject an order until the rider picks it up.
 const REJECTABLE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup']
-// A rider can be assigned once the store confirmed the order, until it is picked up.
-const ASSIGNABLE = ['confirmed', 'preparing', 'ready_for_pickup']
 
 // Loads an order and locks it until the transaction ends, so two operators clicking at the same
 // time are handled one after the other (the second one sees the first one's change).
@@ -40,17 +41,20 @@ async function addHistory(db, orderId, status, changedBy, remarks = null) {
   ])
 }
 
-// Ends the delivery's current assignment(s) and frees each rider again, unless they still carry
-// another order they accepted. Returns the riders whose assignment ended.
-async function endActiveAssignments(db, deliveryId, endReason) {
+async function orderType(db, orderId) {
+  const { rows } = await db.query(`SELECT ${orderTypeSql('o')} AS type FROM customer_orders o WHERE o.order_id = $1`, [orderId])
+  return rows[0].type
+}
+
+// To-pickup stores of the order that were not sent the order by Messenger yet (primary store first).
+async function unsentStores(db, orderId) {
   const { rows } = await db.query(
-    `UPDATE delivery_assignments SET ended_at = now(), end_reason = $2
-      WHERE delivery_id = $1 AND ended_at IS NULL
-      RETURNING rider_id`,
-    [deliveryId, endReason],
+    `SELECT r.name FROM order_restaurants orr JOIN restaurants r ON r.restaurant_id = orr.restaurant_id
+      WHERE orr.order_id = $1 AND orr.fulfillment_type = 'to_pickup' AND orr.sent_to_store_at IS NULL
+      ORDER BY orr.is_primary DESC, orr.restaurant_id`,
+    [orderId],
   )
-  for (const { rider_id } of rows) await freeRiderIfIdle(db, rider_id)
-  return rows.map((r) => r.rider_id)
+  return rows.map((r) => r.name)
 }
 
 // GET /api/staff/orders -> every order, newest first (getLiveOrders)
@@ -75,16 +79,28 @@ async function checkOnlinePaid(db, orderId) {
 // POST /api/staff/orders/:id/advance -> { order } (advanceOrderByStaff)
 // pending → confirmed → preparing → ready_for_pickup. Later steps belong to the rider.
 // An online order can't be confirmed until it is paid, so food never goes out unpaid. COD is paid on delivery.
+// To buy:    staff only confirm (409 not_allowed after that). Confirming auto-assigns a free rider in the same
+//            transaction (autoAssign.js); if nobody is free the order waits for the next free rider.
+// To pickup: preparing only after every to-pickup store was sent the order (409 not_sent_to_store).
 router.post('/orders/:id/advance', async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
   const order = await withTransaction(async (db) => {
     const current = await lockOrder(db, orderId)
     const next = STAFF_NEXT_STATUS[current.order_status]
     if (!next) throw conflict('not_allowed', `An order that is ${current.order_status} can't be moved by staff`)
+    const type = await orderType(db, orderId)
+    if (type === 'to_buy' && next !== 'confirmed') {
+      throw conflict('not_allowed', 'The rider buys a to-buy order at the store, so only the rider moves it forward')
+    }
     if (current.order_status === 'pending') await checkOnlinePaid(db, orderId)
+    if (next === 'preparing') {
+      const unsent = await unsentStores(db, orderId)
+      if (unsent.length) throw conflict('not_sent_to_store', `Send the order to ${unsent.join(' and ')} first`)
+    }
     const { rows } = await db.query('UPDATE customer_orders SET order_status = $2 WHERE order_id = $1 RETURNING *', [orderId, next])
     await addHistory(db, orderId, next, req.user.user_id)
     await notifyOrderStatus(db, rows[0], next)
+    if (next === 'confirmed' && type === 'to_buy') await autoAssignOrder(db, orderId, { assignedBy: req.user.user_id })
     return rows[0]
   })
   res.json({ order })
@@ -117,6 +133,8 @@ router.post('/orders/:id/reject', async (req, res) => {
       for (const riderId of riders) {
         await notify(db, { user_id: riderId, order_id: orderId, type: 'order_status', message: `${current.order_number} was cancelled by Sonic.` })
       }
+      // A freed rider can take a to-buy order that is waiting for a rider.
+      if (riders.length) await assignWaitingOrders(db)
     }
     await db.query(
       `INSERT INTO refunds (payment_id, amount, reason)
@@ -130,8 +148,9 @@ router.post('/orders/:id/reject', async (req, res) => {
 })
 
 // POST /api/staff/orders/:id/assign  { rider_id } -> { ok } (assignRider)
-// Assigns or reassigns a rider. The order must be confirmed and not picked up yet; the rider must be
-// an active rider on an open shift and available. The rider then accepts or rejects in the rider app.
+// Assigns or reassigns a rider by hand, for to-buy and to-pickup orders alike. The order must be confirmed
+// and not picked up yet; the rider must be an active rider on an open shift and available. The rider then
+// accepts or rejects in the rider app.
 router.post('/orders/:id/assign', async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
   const riderId = toId(req.body?.rider_id, 'rider')
@@ -150,25 +169,107 @@ router.post('/orders/:id/assign', async (req, res) => {
     )
     if (riders[0]?.availability_status !== 'available') throw conflict('rider_unavailable', 'This rider is not available')
 
-    // One delivery per order: create it on the first assignment, reuse it when reassigning.
-    const { rows: deliveryRows } = await db.query(
-      `INSERT INTO deliveries (order_id, delivery_status) VALUES ($1, 'assigned')
-       ON CONFLICT (order_id) DO UPDATE SET delivery_status = 'assigned'
-       RETURNING delivery_id`,
-      [orderId],
-    )
-    const deliveryId = deliveryRows[0].delivery_id
-    await endActiveAssignments(db, deliveryId, 'reassigned')
-    await db.query('INSERT INTO delivery_assignments (delivery_id, rider_id, assigned_by) VALUES ($1, $2, $3)', [
-      deliveryId,
+    await createAssignment(db, {
+      order,
       riderId,
-      req.user.user_id,
-    ])
-    await notify(db, {
-      user_id: riderId,
-      order_id: orderId,
-      type: 'rider_assignment',
+      assignedBy: req.user.user_id,
       message: `New delivery: ${order.order_number} to ${order.dropoff_barangay}. Please accept or reject it.`,
+    })
+  })
+  res.json({ ok: true })
+})
+
+// ---------- Send to store (to-pickup orders) ----------
+// Messenger is not connected through Meta's API: its Send API only lets a Page reply within 24 hours after
+// the store messaged the Page first, needs a Page access token and app review, and many stores use personal
+// accounts. So the system writes the message, the operator pastes it into the store's Messenger chat, and
+// records that it was sent.
+
+// The text for one store: only that store's items. No customer phone or address (the store doesn't need them).
+function storeMessage(order, store) {
+  return [
+    `Hi ${store.name}! New order from Super Sonic Delivery`,
+    `Order: ${order.order_number}`,
+    ...store.items.map((i) => `- ${i.quantity} x ${i.item_name}`),
+    ...(order.order_notes ? [`Notes: ${order.order_notes}`] : []),
+    `Rider: ${order.rider_name || 'to follow'}`,
+    "Please reply when it's ready for pickup. Thank you!",
+  ].join('\n')
+}
+
+// GET /api/staff/orders/:id/store-messages (getStoreMessages)
+//   -> [{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }], one per to-pickup store
+router.get('/orders/:id/store-messages', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const { rows: orders } = await query(
+    `SELECT o.order_number, o.order_notes,
+            (SELECT u.full_name FROM deliveries d
+               JOIN delivery_assignments a ON a.delivery_id = d.delivery_id
+               JOIN users u ON u.user_id = a.rider_id
+              WHERE d.order_id = o.order_id AND a.ended_at IS NULL) AS rider_name
+       FROM customer_orders o WHERE o.order_id = $1`,
+    [orderId],
+  )
+  if (!orders[0]) throw notFound('not_found', 'Order not found')
+  const { rows: stores } = await query(
+    `SELECT orr.restaurant_id, r.name, r.messenger_link, orr.sent_to_store_at, su.full_name AS sent_by_name,
+            COALESCE((SELECT json_agg(json_build_object('quantity', oi.quantity, 'item_name', oi.item_name) ORDER BY oi.order_item_id)
+                        FROM order_items oi
+                        JOIN menu_items mi ON mi.item_id = oi.item_id
+                        JOIN menu_categories mc ON mc.menu_category_id = mi.menu_category_id
+                       WHERE oi.order_id = orr.order_id AND mc.restaurant_id = orr.restaurant_id), '[]') AS items
+       FROM order_restaurants orr
+       JOIN restaurants r ON r.restaurant_id = orr.restaurant_id
+       LEFT JOIN users su ON su.user_id = orr.sent_to_store_by
+      WHERE orr.order_id = $1 AND orr.fulfillment_type = 'to_pickup'
+      ORDER BY orr.is_primary DESC, orr.restaurant_id`,
+    [orderId],
+  )
+  res.json(
+    stores.map((st) => ({
+      restaurant_id: st.restaurant_id,
+      name: st.name,
+      messenger_link: st.messenger_link,
+      message: storeMessage(orders[0], st),
+      sent_to_store_at: st.sent_to_store_at,
+      sent_by_name: st.sent_by_name,
+    })),
+  )
+})
+
+// POST /api/staff/orders/:id/stores/:restaurantId/sent -> { ok } (markSentToStore)
+// Records that the operator sent the order to this to-pickup store by Messenger (who and when), with a history
+// remark and an audit row. Only for a confirmed order that is not picked up or cancelled (409 not_allowed), and
+// only for a to-pickup store of the order (404 not_found / 409 not_allowed). Sending twice keeps the first time.
+router.post('/orders/:id/stores/:restaurantId/sent', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const restaurantId = toId(req.params.restaurantId, 'restaurant id')
+  await withTransaction(async (db) => {
+    const order = await lockOrder(db, orderId)
+    const { rows } = await db.query(
+      `SELECT orr.*, r.name FROM order_restaurants orr JOIN restaurants r ON r.restaurant_id = orr.restaurant_id
+        WHERE orr.order_id = $1 AND orr.restaurant_id = $2
+          FOR UPDATE OF orr`,
+      [orderId, restaurantId],
+    )
+    const store = rows[0]
+    if (!store) throw notFound('not_found', 'This store is not part of the order')
+    if (store.fulfillment_type !== 'to_pickup') throw conflict('not_allowed', `${store.name} is a to-buy store: the rider orders there`)
+    if (!ASSIGNABLE.includes(order.order_status)) throw conflict('not_allowed', 'Send the order to the store after confirming it, before pickup')
+    if (store.sent_to_store_at) return // already sent: keep the first time
+
+    const { rows: updated } = await db.query(
+      `UPDATE order_restaurants SET sent_to_store_at = now(), sent_to_store_by = $3
+        WHERE order_id = $1 AND restaurant_id = $2 RETURNING sent_to_store_at`,
+      [orderId, restaurantId, req.user.user_id],
+    )
+    await addHistory(db, orderId, order.order_status, req.user.user_id, `Sent to ${store.name} via Messenger`)
+    await audit(db, {
+      user_id: req.user.user_id,
+      action: 'send_to_store',
+      target_entity: 'customer_orders',
+      target_id: orderId,
+      new_value: { restaurant_id: restaurantId, sent_to_store_at: updated[0].sent_to_store_at },
     })
   })
   res.json({ ok: true })

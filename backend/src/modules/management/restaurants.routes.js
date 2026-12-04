@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
-import { checkBoolean, optionalText, toId } from '../../utils/validate.js'
+import { checkBoolean, optionalHttpsLink, optionalText, toId } from '../../utils/validate.js'
 import { RESTAURANT_WITH_DETAILS } from '../catalog/catalog.routes.js'
 
 // Operator management, part 1 (module 6): restaurants. Mounted at /api/staff/restaurants.
@@ -15,10 +15,14 @@ const router = Router()
 router.use(requireAuth, requireRole('operator'))
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/
+// How Sonic handles the store's orders: the rider buys there, or the operator sends the order by Messenger.
+const FULFILLMENT_TYPES = ['to_buy', 'to_pickup']
 
 // The restaurant form: { name, description, address, contact_number, cuisine_ids: [], hours: [...], logo_url? }.
 // hours = [{ day_of_week: 0-6 (0 = Sunday), open_time: 'HH:MM', close_time: 'HH:MM' }]; closed days are left out.
 // logo_url is optional: a URL from POST /api/uploads/restaurants (left out = keep the current logo).
+// fulfillment_type: 'to_buy' | 'to_pickup' (left out = keep the current one; 'to_buy' for a new store).
+// messenger_link: the store's m.me or Facebook page link, must start with https:// ('' = none; left out = keep).
 function readRestaurant(body) {
   const name = optionalText(body?.name, 'Name', 150)
   const address = optionalText(body?.address, 'Address', 255)
@@ -32,12 +36,17 @@ function readRestaurant(body) {
   }
   const days = hours.map((h) => h.day_of_week)
   if (new Set(days).size !== days.length) throw badRequest('invalid', 'Each day can appear only once')
+  if (body?.fulfillment_type !== undefined && !FULFILLMENT_TYPES.includes(body.fulfillment_type)) {
+    throw badRequest('invalid', 'Order handling must be to_buy or to_pickup')
+  }
   return {
     name,
     address,
     description: optionalText(body?.description, 'Description', 2000),
     contact_number: optionalText(body?.contact_number, 'Contact number', 20),
     logo_url: body?.logo_url === undefined ? undefined : optionalText(body.logo_url, 'Logo URL', 255),
+    fulfillment_type: body?.fulfillment_type,
+    messenger_link: body?.messenger_link === undefined ? undefined : optionalHttpsLink(body.messenger_link, 'Messenger link'),
     cuisineIds: [...new Set(cuisineIds)],
     hours,
   }
@@ -90,9 +99,10 @@ router.post('/', async (req, res) => {
   const data = readRestaurant(req.body)
   const restaurantId = await withTransaction(async (db) => {
     const { rows } = await db.query(
-      `INSERT INTO restaurants (name, description, address, contact_number, logo_url)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [data.name, data.description, data.address, data.contact_number, data.logo_url ?? null],
+      `INSERT INTO restaurants (name, description, address, contact_number, logo_url, fulfillment_type, messenger_link)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [data.name, data.description, data.address, data.contact_number, data.logo_url ?? null,
+        data.fulfillment_type ?? 'to_buy', data.messenger_link ?? null],
     )
     await saveCuisinesAndHours(db, rows[0].restaurant_id, data)
     await audit(db, { user_id: req.user.user_id, action: 'create_restaurant', target_entity: 'restaurants', target_id: rows[0].restaurant_id, new_value: rows[0] })
@@ -102,6 +112,8 @@ router.post('/', async (req, res) => {
 })
 
 // PUT /api/staff/restaurants/:id -> { restaurant } (saveRestaurant, edit)
+// The audit row keeps the whole old and new row, so a type or Messenger link change is logged too.
+// Changing the type never changes existing orders: each order kept its own copy at checkout.
 router.put('/:id', async (req, res) => {
   const restaurantId = toId(req.params.id, 'restaurant id')
   const data = readRestaurant(req.body)
@@ -109,9 +121,11 @@ router.put('/:id', async (req, res) => {
     const old = await lockRestaurant(db, restaurantId)
     const { rows } = await db.query(
       `UPDATE restaurants SET name = $2, description = $3, address = $4, contact_number = $5,
-              logo_url = COALESCE($6, logo_url), updated_at = now()
+              logo_url = COALESCE($6, logo_url), fulfillment_type = $7, messenger_link = $8, updated_at = now()
         WHERE restaurant_id = $1 RETURNING *`,
-      [restaurantId, data.name, data.description, data.address, data.contact_number, data.logo_url ?? null],
+      [restaurantId, data.name, data.description, data.address, data.contact_number, data.logo_url ?? null,
+        data.fulfillment_type ?? old.fulfillment_type,
+        data.messenger_link === undefined ? old.messenger_link : data.messenger_link],
     )
     await saveCuisinesAndHours(db, restaurantId, data)
     await audit(db, { user_id: req.user.user_id, action: 'update_restaurant', target_entity: 'restaurants', target_id: restaurantId, old_value: old, new_value: rows[0] })

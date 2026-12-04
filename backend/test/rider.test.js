@@ -102,12 +102,10 @@ describe('a full shift', () => {
     assert.equal((await r('POST', '/shift/end')).body.error, 'delivery_in_progress')
   })
 
-  test('pick up only once the store marked it ready', async () => {
-    const early = await r('POST', `/deliveries/${orderId}/advance`)
-    assert.equal(early.status, 409)
-    assert.equal(early.body.error, 'not_ready')
-    await staff('/advance') // preparing
-    await staff('/advance') // ready_for_pickup
+  // Both stores of this order are "to buy": the rider orders and pays at the store, so staff don't mark it
+  // preparing or ready. (A to-pickup order still needs ready_for_pickup: test/fulfillment.test.js.)
+  test('a to-buy order: the rider buys it and picks it up right after it is confirmed', async () => {
+    assert.equal((await staff('/advance')).body.error, 'not_allowed') // staff can't mark it preparing
     assert.equal((await r('POST', `/deliveries/${orderId}/advance`)).body.order.order_status, 'picked_up')
   })
 
@@ -201,15 +199,13 @@ describe('pay rule and the open-shift rule', () => {
     const carlo = await loginAs('carlo@sonic.ph')
     const pending = (await call('GET', '/rider/deliveries', null, carlo)).body.pending.find((e) => e.order.order_id === orderId)
     await call('POST', `/rider/assignments/${pending.assignment.assignment_id}/accept`, null, carlo)
-    await staff('/advance') // preparing
-    await staff('/advance') // ready_for_pickup
 
     const { rows } = await pool.query("UPDATE rider_shifts SET status = 'closed', ended_at = now() WHERE rider_id = 8 AND status = 'open' RETURNING shift_id", [])
     try {
       const res = await call('POST', `/rider/deliveries/${orderId}/advance`, null, carlo)
       assert.equal(res.status, 409)
       assert.equal(res.body.error, 'no_open_shift')
-      assert.equal((await call('GET', `/orders/${orderId}`, null, customer)).body.order.order_status, 'ready_for_pickup') // unchanged
+      assert.equal((await call('GET', `/orders/${orderId}`, null, customer)).body.order.order_status, 'confirmed') // unchanged
     } finally {
       await pool.query("UPDATE rider_shifts SET status = 'open', ended_at = NULL WHERE shift_id = $1", [rows[0].shift_id])
     }
@@ -227,8 +223,13 @@ describe('rejecting a dispatch and privacy', () => {
     const pending = (await call('GET', '/rider/deliveries', null, carlo)).body.pending.find((e) => e.order.order_id === orderId)
     assert.deepEqual((await call('POST', `/rider/assignments/${pending.assignment.assignment_id}/reject`, null, carlo)).body, { ok: true })
     const order = (await call('GET', `/staff/orders/${orderId}`, null, operator)).body
-    assert.equal(order.assignments[0].end_reason, 'rejected')
+    assert.equal(order.assignments.at(-1).rider_id, 8)
+    assert.equal(order.assignments.at(-1).end_reason, 'rejected')
+    // A to-buy order goes to the next free rider; nobody else is free here, so it waits for a rider.
     assert.equal(order.currentAssignment, null)
+    assert.equal(order.order.waiting_for_rider, true)
+    // Cancel it, so a rider who starts a shift in a later test file doesn't receive it.
+    await staff('/reject', { reason: 'Test order' })
   })
 
   test("another rider's delivery answers 404", async () => {

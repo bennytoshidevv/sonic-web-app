@@ -35,7 +35,12 @@ export const RESTAURANT_WITH_DETAILS = `
 // Only active restaurants can be opened or liked by customers (disabled = hidden).
 async function findActiveRestaurant(restaurantId) {
   const { rows } = await query(`${RESTAURANT_WITH_DETAILS} WHERE r.restaurant_id = $1 AND r.is_active`, [restaurantId])
-  return rows[0] || null
+  return rows[0] ? forCustomers(rows[0]) : null
+}
+
+// The store's Messenger link is for Sonic staff (sending to-pickup orders), not for customers.
+function forCustomers({ messenger_link, ...restaurant }) {
+  return restaurant
 }
 
 // Customers only see active restaurants: a missing or disabled one answers 404 for its menu and reviews too.
@@ -60,7 +65,7 @@ router.get('/cuisine-types', async (req, res) => {
 // GET /api/restaurants -> active restaurants with cuisines, hours, open_status and average_rating (getRestaurants)
 router.get('/restaurants', async (req, res) => {
   const { rows } = await query(`${RESTAURANT_WITH_DETAILS} WHERE r.is_active ORDER BY r.restaurant_id`)
-  res.json(rows)
+  res.json(rows.map(forCustomers))
 })
 
 // GET /api/restaurants/:id -> one active restaurant (getRestaurant)

@@ -5,7 +5,8 @@ import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { pettyCashOnHand } from '../../utils/calc.js'
 import { notifyOrderStatus } from '../../utils/notify.js'
 import { toId } from '../../utils/validate.js'
-import { ORDER_DETAILS, RIDER_ORDER_DETAILS } from '../orders/orders.service.js'
+import { assignWaitingOrders, autoAssignOrder } from '../dispatch/autoAssign.js'
+import { ORDER_DETAILS, RIDER_ORDER_DETAILS, orderTypeSql } from '../orders/orders.service.js'
 import {
   SHIFT_VIEW,
   activeGasTiers,
@@ -27,6 +28,9 @@ router.use(requireAuth, requireRole('rider'))
 
 // The rider's steps after the store is done (the mock's NEXT_DELIVERY_STATUS).
 const NEXT_DELIVERY_STATUS = { ready_for_pickup: 'picked_up', picked_up: 'on_the_way', on_the_way: 'delivered' }
+// A to-buy order is bought by the rider at the store, so nobody marks it "ready" first: the rider may go from
+// confirmed (or preparing / ready_for_pickup) straight to picked_up ("Bought and picked up").
+const TO_BUY_NEXT_DELIVERY_STATUS = { ...NEXT_DELIVERY_STATUS, confirmed: 'picked_up', preparing: 'picked_up' }
 const AVAILABILITY = ['available', 'busy', 'offline']
 
 // The rider's profile row, locked so shift and availability changes of one rider run one at a time.
@@ -106,7 +110,7 @@ router.get('/dashboard', async (req, res) => {
 
 // POST /api/rider/shift/start -> { shift } (startShift)
 // One shift per rider per day. The per-shift deductions (box rent, savings) are charged now,
-// and the rider becomes available for dispatch.
+// and the rider becomes available for dispatch (and may get a to-buy order that is waiting for a rider).
 router.post('/shift/start', async (req, res) => {
   const riderId = req.user.user_id
   const shift = await withTransaction(async (db) => {
@@ -121,6 +125,7 @@ router.post('/shift/start', async (req, res) => {
     )
     await applyDeductions(db, 'per_shift', rows[0])
     await db.query("UPDATE rider_profiles SET availability_status = 'available' WHERE user_id = $1", [riderId])
+    await assignWaitingOrders(db) // the oldest to-buy order waiting for a rider may go to this rider now
     return rows[0]
   })
   res.status(201).json({ shift })
@@ -146,7 +151,7 @@ router.post('/shift/end', async (req, res) => {
 })
 
 // PUT /api/rider/availability  { availability_status } -> { ok } (setRiderAvailability)
-// Only during an open shift.
+// Only during an open shift. Becoming available may give the rider a to-buy order that is waiting for a rider.
 router.put('/availability', async (req, res) => {
   const status = req.body?.availability_status
   if (!AVAILABILITY.includes(status)) throw badRequest('invalid_status', 'Choose available, busy or offline')
@@ -154,6 +159,7 @@ router.put('/availability', async (req, res) => {
     await lockProfile(db, req.user.user_id)
     if (!(await findOpenShift(db, req.user.user_id))) throw conflict('no_open_shift', 'Start your shift first')
     await db.query('UPDATE rider_profiles SET availability_status = $2 WHERE user_id = $1', [req.user.user_id, status])
+    if (status === 'available') await assignWaitingOrders(db)
   })
   res.json({ ok: true })
 })
@@ -209,34 +215,50 @@ router.post('/assignments/:id/accept', async (req, res) => {
 })
 
 // POST /api/rider/assignments/:id/reject -> { ok } (rejectAssignment)
-// The assignment ends; the operator sees it in Live orders and assigns another rider.
+// The assignment ends. A to-buy order goes straight to the next free rider (never back to anyone who rejected
+// it); if nobody is free it waits. A to-pickup order shows in Live orders and the operator assigns another rider.
 router.post('/assignments/:id/reject', async (req, res) => {
   const assignmentId = toId(req.params.id, 'assignment id')
+  const riderId = req.user.user_id
   await withTransaction(async (db) => {
-    await lockPendingAssignment(db, req.user.user_id, assignmentId)
+    // Lock the order before the assignment, the same order the operator's routes use, so a rider rejecting
+    // while an operator cancels the order can't block each other.
+    const { rows } = await db.query(
+      `SELECT d.order_id FROM delivery_assignments a JOIN deliveries d ON d.delivery_id = a.delivery_id
+        WHERE a.assignment_id = $1 AND a.rider_id = $2`,
+      [assignmentId, riderId],
+    )
+    if (rows[0]) await db.query('SELECT 1 FROM customer_orders WHERE order_id = $1 FOR UPDATE', [rows[0].order_id])
+    await lockPendingAssignment(db, riderId, assignmentId)
     await db.query(
       `UPDATE delivery_assignments
           SET response_status = 'rejected', responded_at = now(), ended_at = now(), end_reason = 'rejected'
         WHERE assignment_id = $1`,
       [assignmentId],
     )
+    await autoAssignOrder(db, rows[0].order_id, { excludeRiderIds: [riderId] })
   })
   res.json({ ok: true })
 })
 
 // POST /api/rider/deliveries/:orderId/advance -> { order } (advanceDelivery)
 // The rider's one main button: ready_for_pickup → picked_up → on_the_way → delivered.
+// A to-buy order may be picked up from confirmed, preparing or ready_for_pickup (the rider buys it at the store).
 // On delivered, in the same transaction: COD becomes paid (the rider collected the cash), the pay snapshot
 // and per-delivery deductions are saved in the open shift, the assignment ends as completed, and the rider
-// is available again if they carry nothing else.
+// is available again if they carry nothing else (and may get a to-buy order that is waiting for a rider).
 router.post('/deliveries/:orderId/advance', async (req, res) => {
   const orderId = toId(req.params.orderId, 'order id')
   const riderId = req.user.user_id
   const order = await withTransaction(async (db) => {
-    const { rows: orderRows } = await db.query('SELECT * FROM customer_orders WHERE order_id = $1 FOR UPDATE', [orderId])
+    const { rows: orderRows } = await db.query(
+      `SELECT o.*, ${orderTypeSql('o')} AS fulfillment_type FROM customer_orders o WHERE o.order_id = $1 FOR UPDATE OF o`,
+      [orderId],
+    )
     if (!orderRows[0]) throw notFound('not_assigned', 'This delivery is not assigned to you')
     const assignment = await lockAcceptedAssignment(db, riderId, orderId)
-    const next = NEXT_DELIVERY_STATUS[orderRows[0].order_status]
+    const steps = orderRows[0].fulfillment_type === 'to_buy' ? TO_BUY_NEXT_DELIVERY_STATUS : NEXT_DELIVERY_STATUS
+    const next = steps[orderRows[0].order_status]
     if (!next) throw conflict('not_ready', 'The store has not marked this order ready yet')
     const shift = await findOpenShift(db, riderId)
     if (!shift) throw conflict('no_open_shift', 'Start your shift first')
@@ -264,6 +286,7 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
       )
       await recordEarning(db, { deliveryId: assignment.delivery_id, shift, baseDeliveryFee: rows[0].base_delivery_fee })
       await freeRiderIfIdle(db, riderId)
+      await assignWaitingOrders(db)
     }
     return rows[0]
   })

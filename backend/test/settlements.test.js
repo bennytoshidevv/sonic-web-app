@@ -105,7 +105,7 @@ describe('settling', () => {
     await pool.query("UPDATE payments SET payment_status = 'paid', paid_at = now() WHERE order_id = $1", [orderId])
     await call('POST', `/staff/orders/${orderId}/advance`, null, operator)
     await call('POST', `/staff/orders/${orderId}/assign`, { rider_id: riderId }, operator)
-    const pending = (await call('GET', '/rider/deliveries', null, rider)).body.pending[0]
+    const pending = (await call('GET', '/rider/deliveries', null, rider)).body.pending.find((e) => e.order.order_id === orderId)
     await call('POST', `/rider/assignments/${pending.assignment.assignment_id}/accept`, null, rider)
 
     // Petty cash: issue ₱500 + GCash top-up ₱100, the rider buys the order's food (₱320) → ₱280 on hand
@@ -115,6 +115,8 @@ describe('settling', () => {
     assert.equal((await call('POST', `/rider/deliveries/${orderId}/purchases`, { amount: 320 }, rider)).status, 201)
     const onHand = async () => (await staff('GET', `?date=${today.shift_date}`)).body.find((v) => v.shift.shift_id === today.shift_id).money.pettyOnHand
     assert.equal(await onHand(), 280)
+    // Item 9 is from Golden Roast Express (to pickup): the operator sends it to the store before preparing.
+    await call('POST', `/staff/orders/${orderId}/stores/2/sent`, null, operator)
     await call('POST', `/staff/orders/${orderId}/advance`, null, operator)
     await call('POST', `/staff/orders/${orderId}/advance`, null, operator)
     for (let i = 0; i < 3; i++) await call('POST', `/rider/deliveries/${orderId}/advance`, null, rider)

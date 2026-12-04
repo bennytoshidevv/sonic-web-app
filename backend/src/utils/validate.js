@@ -44,6 +44,14 @@ export function optionalText(value, name, maxLength) {
   return text === '' ? null : text
 }
 
+// Optional web link (e.g. a store's m.me Messenger link): must start with https:// so the page never opens an
+// unsafe or javascript: link. '' becomes null.
+export function optionalHttpsLink(value, name, maxLength = 255) {
+  const text = optionalText(value, name, maxLength)
+  if (text !== null && !/^https:\/\/\S+$/.test(text)) throw badRequest('invalid', `${name} must start with https://`)
+  return text
+}
+
 // Required text with the same length check.
 export function requiredText(value, name, maxLength) {
   const text = optionalText(value, name, maxLength)

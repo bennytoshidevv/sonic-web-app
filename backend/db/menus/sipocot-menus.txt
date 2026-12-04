@@ -1,0 +1,1443 @@
+// Sipocot partner restaurants and their menus, typed from the team's Google Drive folder "RESTAU-ITEM-LIST"
+// (one Google Doc per restaurant, December 2026). Loaded by: npm run import:menus  (scripts/import-menus.js),
+// which adds them through the same API the Restaurants and Menus pages use. Safe to run again: restaurants,
+// categories and items that already exist (same name) are skipped, nothing is changed or deleted.
+//
+// How to read this file:
+//   # Name                 a restaurant. The lines after it (before the first ##) are its details:
+//     logo: file           a picture in db/menus/logos/ (uploaded like the Restaurants page does)
+//     cuisines: A, B       names from cuisine_types (Settings)
+//     address: / type: / description:   optional; default address "Sipocot, Camarines Sur", type to_buy
+//   ## Category            a menu category
+//     sizes: A / B         the sizes of this category: "Item | 69 / 79" becomes "Item (A)" ₱69 and "Item (B)" ₱79
+//     name: {} Milk Tea    a name pattern for the items of this category ({} = the name on the line)
+//   Item | price           one item; price "from ₱219" in the Docs is written as 219
+//   Item | price | text    the third part is the item's description
+//   Item | A: 50 / B: 70   sizes written on the line itself
+//   !Item | price          "!" = use the name as it is (skip the category's name pattern)
+//   // ...                 a comment
+//
+// Left out on purpose (no price in the Docs, staff can add them on the Menus page):
+//   JYBON INSAL: every dish except the Bilao orders; Asalan-ni-Lolo: Chicken Inasal Ala Carte (price cut off);
+//   Jollibee: two items whose names are cut off. Promo lists that only repeat other categories (Best Sellers,
+//   Must Try!, New Offers, For You) are left out; each item is listed once, in its own category.
+// Mr. Brewsko: the Drive had two versions; this is the doc titled "MR. BREWSKO MENU" (16oz / 22oz / 1 liter).
+
+# Alona's Halo-Halo
+cuisines: Desserts
+## Halo-Halo
+Overload Halo Halo | 12 oz: 50 / 16 oz: 70 / 22 oz: 90
+Mais Con Yelo De Leche w/ Cheese | 16 oz: 65 / 22 oz: 85
+Mango Cheesy Halo Halo | 16 oz: 65 / 22 oz: 85
+
+# Asalan-ni-Lolo
+cuisines: Filipino
+## Liempo
+Liempo Meal | 90
+Liempo Unli Rice | 105
+Liempo Meal Take Out | 95
+Liempo Ala Carte | 60
+## Lola's BBQ
+Lola's BBQ Meal | 76
+Lola's BBQ Unli Rice | 95
+Lola's BBQ Meal Take Out | 81
+1 pc BBQ Meal | 55
+Lola's BBQ Ala Carte | 23
+## Lolo's Combo
+Lolo's Combo | 110 | Liempo + BBQ
+Liempo + BBQ Unli Rice | 125
+Lolo's Combo Take Out | 115
+## Chicken Inasal
+Chicken Inasal Meal | 100
+Chicken Inasal Unli Rice | 120
+Chicken Inasal Take Out | 105
+## Bulalong Baboy
+Bulalong Baboy Bowl | 90
+Bulalong Baboy Bowl Take Out | 95
+Bulalo w/ Rice | 100
+Bulalo w/ Rice Take Out | 105
+Bulalo Unli Rice | 120
+## Tilapia
+Tilapia w/ Rice | 100
+Tilapia Meal Take Out | 105
+Tilapia Meal Unli Rice | 120
+## Ensaladang Talong
+Ensaladang Talong | 50
+Ensaladang Talong w/ Itlog na Pula | 50
+Ensaladang Talong Take Out | 55
+## Dessert & Add-ons
+Dessert | 25
+Extra Rice | 15
+## Drinks
+Softdrinks | 15
+C2 | 15
+Mineral Water | 12
+Mismo | 20
+Mismo 1.5L | 80
+Pineapple Juice | 40
+Iced Tea Pitcher | 55
+
+# Biggs
+logo: biggs.png
+cuisines: Fast food, Filipino
+## Chicken Meals
+Bigg Deal | 427
+Chicken and Kebab Meal | 379
+Biggs Chicken (2pcs) | 378
+Biggs Cajun (2pcs) | 398
+Chicken With Macaroni Salad | 284
+Biggs Cajun (1pc) | 254
+Biggs Chicken (1pc) | 219
+## Chicken Sizzlers
+Cheesy Cajun Chicken | 319
+Creamy Chicken Ala King | 319
+Garlicky Mushroom Chicken | 319
+## Chicken in a Box
+Chicken in a Box (6-Pieces) | 929
+Chicken in a Box (8-Pieces) | 1199
+## Classic Meals
+Bicol Special | 409
+Beef Salpicao | 409
+Tenderloin Tips | 409
+Salisbury Steak | 409
+Pork Cordon Bleu | 409
+Ribs & Smoked Chicken | 844
+Baby Back Ribs | 569
+Smoked Chicken | 409
+Chicken Salisbury | 409
+## Breakfast
+American Slam | 359
+Country Breakfast | 359
+Franks and Egg | 299
+Beef Tapa | 329
+Tocilog | 329
+Goto with Egg | 159
+Goto | 139
+## Pasta
+Bigg's Chicken, Spaghetti And Pizza Bread | 359
+Bigg's Chicken, Carbonara And Pizza Bread | 359
+Bigg's Spaghetti with Chicken | 379
+Bigg's Carbonara with Chicken | 334
+Bigg's Spaghetti with Pizza Bread | 209
+Bigg's Carbonara with Pizza Bread | 234
+Bigg's Carbonara | 184
+Bigg's Spaghetti | 179
+## Burgers and Sandwiches
+Tower Burger | 529
+Extreme Supreme Burger | 359
+Bacon Cheese Burger | 199
+Cheesy Burger | 179
+Classic Burger | 159
+California Tuna Sandwich | 199
+## Salad Delights
+South Western | 249
+Nena's Harvest | 249
+Creamy Macaroni Salad | 189
+## Snacks
+French Fries | 129
+Biggs Sampler | 339
+Tokwa't Baboy | 119
+## Beverages
+Rock n' Roll Iced Tea | 139
+Pineapple Juice | 139
+Pepsi In Can | 139
+## Shakes and Coolers
+Ripe Mango Shake | 189
+Mango Graham Shake | 189
+Cookies N' Cream Shake | 189
+## Desserts
+Carrot Cake | 219
+Psychocolate Cake | 219
+Berries Cheesecake | 219
+## Top Siders
+Macaroni Salad | 59
+Mashed Potato | 59
+Oriental Salad | 59
+Coleslaw | 59
+Vegetable Medley | 59
+Kimchi | 59
+
+# Bonjoy's Diner
+cuisines: Filipino, Silog
+## Signature Dishes
+Chicken Cordon Bleu | 99 | Served with rice and mixed veggies
+Buffalo Chicken Wings | 99 | Served with rice and mixed veggies
+Chicken Teriyaki | 99 | Served with rice and mixed veggies
+Sweet & Sour Fish Fillet | 99 | Served with rice and mixed veggies
+## Sizzlers
+Chicken Sisig | 109 | Served with steamed rice
+Sizzling Tofu | 109 | Served with steamed rice
+Pork Sisig | 119 | Served with steamed rice
+Tuna Sisig | 149 | Served with steamed rice
+## Noodles & Pasta
+Bijon Guisado | 59 | Served with toasted bread
+Pancit Guisado | 59 | Served with toasted bread
+Sotanghon Guisado | 69 | Served with toasted bread
+Spaghetti | 69 | Served with toasted bread
+Baked Mac | 79 | Served with toasted bread
+Carbonara | 79 | Served with toasted bread
+Lasagna | 99 | Served with toasted bread
+## Appetizers
+Shoestring Fries | 29 | Salt, cheese or sour cream
+Crinkle Fries | 39
+Homemade Burger | 59
+Clubhouse Sandwich | 59
+Mojos | 89
+Chicken Tenders | 99 | With honey mustard
+Calamari Rings | 109
+## Silog Meals
+Shangsilog | 69 | Served with java rice and egg
+Malingsilog | 69 | Served with java rice and egg
+Sausilog (Hungarian) | 69 | Served with java rice and egg
+Spamsilog | 69 | Served with java rice and egg
+Longsilog (Garlic) | 79 | Served with java rice and egg
+Tapsilog | 79 | Served with java rice and egg
+Tocilog | 79 | Served with java rice and egg
+## Gravy Rice Meals
+Cheesy Hungarian Sausage | 89
+Crispy Liempo | 89
+Fried Chicken | 89
+Burger Steak | 89
+
+# Cafe Terraza
+cuisines: Desserts
+## Vietnamese Coffee
+Cà Phê Trứng (Vietnamese Egg Coffee) | 149
+Cà Phê Đen (Black Coffee) | 109
+Cà Phê Sữa Đá (Vietnamese Latte) | 129
+Cà Phê Latte Oreo (Oreo Coffee Latte) | 139
+Cà Phê Muối (Salt Coffee) | 129
+## Espresso
+sizes: 16oz / 22oz
+Americano | 69 / 79
+Spanish Latte | 109 / 119
+Mocha Latte | 109 / 119
+Caramel Latte | 109 / 119
+Iced Latte | 99 / 109
+Salted Caramel | 129 / 139
+Biscoff Latte | 139 / 149
+Caramel Macchiato | 129 / 139
+## Non-Coffee
+sizes: 16oz / 22oz
+Matcha Latte | 109 / 119
+Strawberry Matcha | 119 / 129
+Oreo Matcha Latte | 119 / 129
+Choco Berry | 129 / 139
+Strawberry Latte | 119 / 129
+## Rice Meals, Snacks & Pastries
+French Fries | 89 | BBQ, sour cream or cheese
+Nachos | 99
+California Wrapped | 120
+Chicken Burger | 150
+Hungarian Rice Bowl | 120
+Buffalo Chicken Rice Bowl | 120
+Chicken Ala King Rice Bowl | 120
+Burger Steak Rice Bowl | 120
+Flavored Wings Rice Bowl | 120
+Chicken Poppers Rice Bowl | 120
+Chicken Katsu Rice Bowl | 120
+
+# Chowking
+logo: chowking.jpg
+cuisines: Fast food
+## Promo Offers
+Chowlebration Fried Chicken Lauriat | 343
+Chowlebration Sweet & Sour Pork Lauriat | 343
+Chowlebration Sweet & Sour Fish Lauriat | 343
+Chowlebration Sweet & Sour Chicken Lauriat | 343
+Chowlebration Bundle Lauriat for 2 | 674
+Chowlebration Chao Fan Platter for 4 | 772
+Chowlebration Pancit Canton Platter for 4 | 834
+## Bestipid Sarap Combos
+Bestipid Chao Fan with Drink | 97
+Bestipid Chicken Chop w/ Drink | 122
+Bestipid Wonton Mami w/ Drink | 122
+Bestipid Siomai Chao Fan w/ 2 Sides | 183
+Bestipid Chicken Chop w/ 2 Sides | 183
+Bestipid Wonton Mami w/ 2 Sides | 183
+Bestipid Siomai Chao Fan w/ 3 Sides | 245
+Bestipid Chicken Chop w/ 3 Sides | 245
+## Good For Sharing
+Siomai Chao Fan Family Platter | 374
+4pc Chicken & Chao Fan Platter for 4 | 772
+4pc Chicken & Pancit Platter for 4 | 834
+6pc Chinese-Style Fried Chicken | 645
+8pc Chinese-Style Fried Chicken | 817
+4pc Chicken-Chao Fan Platter Bundle | 707
+4pc Chicken-Spicy Chao Fan Platter Bundle | 775
+4pc Chicken-Beef Chao Fan Platter Bundle | 824
+## Lauriat
+Chinese-Style Fried Chicken Lauriat with Drink | 276
+Sweet & Sour Pork Lauriat with Drink | 314
+Sweet & Sour Chicken Lauriat with Drink | 314
+Chinese-Style Fried Chicken Lauriat | 245
+Sweet & Sour Pork Lauriat | 281
+Sweet & Sour Chicken Lauriat | 281
+## Chao Fan
+Siomai Chao Fan with Drink | 153
+Siomai Spicy Chao Fan with Drink | 191
+Siomai Beef Chao Fan with Drink | 215
+Pork Chao Fan with Drink | 104
+Spicy Chao Fan with Drink | 129
+Beef Chao Fan with Drink | 153
+Chao Fan with Fried Chicken & Drink | 207
+Spicy Chao Fan with Fried Chicken | 202
+## Fried Chicken
+1pc Chinese-Style Fried Chicken with Drink | 147
+2pc Chinese-Style Fried Chicken with Drink | 256
+Spicy Chao Fan with Fried Chicken & Drink | 232
+Beef Chao Fan with Fried Chicken & Drink | 256
+## Rice Meals
+Creamy Chicken Chop with Plain Rice & Drink | 129
+Creamy Chicken Chop with Egg Fried Rice & Drink | 153
+Asian BBQ Chicken Chop with Plain Rice & Drink | 129
+Asian BBQ Chicken Chop with Egg Fried Rice & Drink | 153
+Gravy Chicken Chop with Plain Rice & Drink | 129
+Gravy Chicken Chop with Egg Fried Rice & Drink | 153
+Sweet & Sour Pork Rice Meal with Drink | 227
+Sweet & Sour Chicken Rice Meal with Drink | 227
+## Mami & Pancit
+Wonton Mami with Asado Siopao & Drink | 209
+Wonton Mami Regular with Drink | 153
+Wonton Mami Large with Drink | 215
+Beef Wonton Mami Large with Drink | 283
+Pancit Canton with Drink | 136
+Wonton Mami Regular | 122
+Wonton Mami Large | 185
+Beef Wonton Mami Large | 252
+## Siopao, Siomai & Sides
+Chunky Asado Siopao with Drink | 98
+Chunky Asado Siopao | 68
+3pc Asado Siopao Box | 202
+4pc Fried Pork Siomai | 97
+4pc Lumpiang Shanghai | 97
+6pc Spicy Wonton | 97
+12pc Steamed Pork Siomai Platter | 270
+12pc Fried Pork Siomai Platter | 270
+## Halo-Halo Supreme
+Halo-Halo Supreme Small | 92
+Halo-Halo Supreme Medium | 122
+## Milksha
+Chicken Chop & Wintermelon with Jelly | 207
+Chicken Chop & Peach Fruit Tea Jelly | 207
+## Drinks
+Iced Tea Regular | 87
+Coke Regular | 87
+Coke Large | 111
+Coke Zero Regular | 87
+Coke Zero Large | 111
+Sprite Regular | 87
+Sprite Large | 111
+Pineapple Juice Regular | 87
+
+# DailyJoe
+logo: dailyjoe.jpg
+cuisines: Milk tea
+## Hot Coffee
+Hot Spanish Latte | 79
+## Hot Non-Coffee
+Hot Matcha Latte | 79
+## Iced Coffee
+Iced Spanish Latte | 79
+Iced Caramel Macchiato | 79
+Iced Coco Latte | 79
+Iced Vanilla Americano | 79
+Iced Mocha Latte | 79
+## Iced Non-Coffee
+Iced Matcha + Oat | 109
+Iced Matcha Latte | 79
+Iced Ube Latte | 79
+Iced Strawberry Latte | 79
+Iced Ube Coco | 109
+
+# Dice 'N Brews
+cuisines: Filipino, Desserts
+## Appetizers
+Calamares | 185
+Nachos | 175
+Cheesy Bacon Fries | 170
+Chicken Fingers | 175
+Flavored Fries | 155 | BBQ, cheese, salt or sour cream
+## All Day Breakfast
+Daing na Bangus | 185 | Served with garlic rice & egg
+Pork Tocino | 185 | Served with garlic rice & egg
+Special Longganisa | 185 | Served with garlic rice & egg
+## Pancakes & Waffles
+Classic Pancakes | 155
+Nutella Pancakes | 165
+American Breakfast | 225 | Pancake, bacon & egg
+## Salad
+Jo's Garden Salad | 160
+Chicken Caesar Salad | 195
+## Rice Bowls
+Orange Chicken | 245
+Chicken Katsudon | 275
+## Pasta
+Filipino Spaghetti | 160
+Carbonara | 160
+Creamy Pesto | 170
+## Sandwich
+Tuna Sandwich | 150
+Duo Grilled Cheese | 150
+Dice 'N Brews Sandwich | 150
+## DNB Burgers
+Classic Burger | 195
+Deluxe Burger | 240
+## Blazin' Chicken
+Blazin' Chicken | 185 | Choose the spiciness: regular, mild, hot or hell
+## Sides & Add-ons
+Plain Rice | 25
+Garlic Rice | 30
+Egg | 25
+Cheese | 25
+## Specialty Coffee
+sizes: Hot / Tall / Grande
+Americano | 105 / 110 / 120
+Caffè Latte | 120 / 125 / 140
+Cappuccino | 120 / 130 / 140
+Hazelnut Latte | 130 / 135 / 150
+Spanish Latte | 130 / 135 / 150
+## Non-Coffee
+sizes: Hot / Tall / Grande
+Chocolate | 120 / 130 / 140
+## Frappe
+sizes: Tall / Grande
+name: {} Frappe
+Vanilla | 140 / 160
+Chocolate | 145 / 165
+Caramel | 145 / 165
+Matcha | 145 / 165
+## Sparkling Lemonade
+sizes: Tall / Grande
+Classic Lemonade | 115 / 135
+Lychee Lemonade | 120 / 140
+Mango Lemonade | 120 / 140
+Strawberry Lemonade | 120 / 140
+## Ceremonial Matcha
+sizes: Tall / Grande
+Matcha Latte | 170 / 175
+Hojicha Latte | 170 / 175
+## Twinings' Tea
+Lemon Iced Tea | 115 | House-blended iced tea
+Berry Bliss | 135 | House-blended iced tea
+Peachy Lychee | 135 | House-blended iced tea
+## Brewed Tea
+Chamomile | 95
+Green Tea | 95
+## Homemade Sundae
+sizes: Regular / Deluxe
+name: {} Sundae
+Classic Vanilla | 150 / 210
+Mango Cream | 150 / 210
+Chocolate Fudge | 150 / 210
+## Pastry
+Chocolate Cake | Slice: 150 / Whole: 1050
+Carrot Cake | Slice: 155 / Whole: 1100
+Blueberry Cheesecake | Slice: 160 / Whole: 1250
+Chocolate Chip | Per piece: 105 / À la mode: 170
+Walnut Brownie | Per piece: 135 / À la mode: 195
+
+# Dou Brew
+cuisines: Milk tea
+## Milktea
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Milktea
+!Bubble Tea | 20 / 35 / 45 / 38
+Wintermelon | 20 / 35 / 45 / 38
+Vanilla | 20 / 35 / 45 / 38
+Strawberry | 20 / 35 / 45 / 38
+Brown Sugar | 20 / 35 / 45 / 38
+Mocha | 25 / 35 / 45 / 48
+Cookies and Cream | 25 / 35 / 45 / 48
+## Frappe
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Frappe
+Cookies and Cream | 65 / 75 / 85 / 128
+Matcha | 65 / 75 / 85 / 128
+Mango Graham | 65 / 75 / 85 / 128
+Choco Nutella | 65 / 75 / 85 / 128
+Black Forest | 65 / 75 / 85 / 128
+Strawberry | 65 / 75 / 85 / 128
+Taro | 65 / 75 / 85 / 128
+## Fruit Tea
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Fruit Tea
+Blueberry | 30 / 45 / 55 / 58
+Grapes | 30 / 45 / 55 / 58
+Green Apple | 30 / 45 / 55 / 58
+Honey Peach | 30 / 45 / 55 / 58
+Lemon | 30 / 45 / 55 / 58
+Kiwi | 30 / 45 / 55 / 58
+## Iced Coffee
+sizes: Regular / Medium / Large / Buy 1 Take 1
+!Iced Americano | 40 / 55 / 65 / 78
+!Iced Mocha | 40 / 55 / 65 / 78
+Dark Chocolate Iced Coffee | 40 / 55 / 65 / 78
+French Vanilla Iced Coffee | 40 / 55 / 65 / 78
+Caramel Macchiato Iced Coffee | 40 / 55 / 65 / 78
+## Coffee Frappe
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Coffee Frappe
+Salted Caramel | 80 / 95 / 105 / 158
+French Vanilla | 80 / 95 / 105 / 158
+Dark Chocolate | 80 / 95 / 105 / 158
+Mocha | 80 / 95 / 105 / 158
+Caramel Macchiato | 80 / 95 / 105 / 158
+## Yogurt
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Yogurt
+Blueberry | 40 / 55 / 65 / 78
+Grapes | 40 / 55 / 65 / 78
+Green Apple | 40 / 55 / 65 / 78
+Honey Peach | 40 / 55 / 65 / 78
+Lemon | 40 / 55 / 65 / 78
+Kiwi | 40 / 55 / 65 / 78
+Mango | 40 / 55 / 65 / 78
+## Iced Latte
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: Iced {} Latte
+Choco | 50 / 60 / 70 / 98
+Matcha | 50 / 60 / 70 / 98
+Red Velvet | 50 / 60 / 70 / 98
+Strawberry | 50 / 60 / 70 / 98
+Taro | 50 / 60 / 70 / 98
+Cafe | 50 / 60 / 70 / 98
+## Soda
+sizes: Regular / Medium / Large / Buy 1 Take 1
+name: {} Soda
+Honey Peach Grapes | 40 / 50 / 60 / 78
+Watermelon Kiwi | 40 / 50 / 60 / 78
+Mango Strawberry | 40 / 50 / 60 / 78
+Green Apple Watermelon | 40 / 50 / 60 / 78
+Blueberry Passion Fruit | 40 / 50 / 60 / 78
+## Hot Drinks
+Cafe Macchiato (Hot Coffee) | 35
+Mochaccino (Hot Coffee) | 35
+Hot Chocolate | 35
+Hot Dark Chocolate | 35
+Hot Matcha Tea | 35
+
+# Dwyne's Cakes & Coffee
+cuisines: Desserts
+## Coffee
+Americano | 65 | Hot or cold
+Caramel Macchiato | Cold: 95 / Hot: 100
+Spanish Latte | Cold: 85 / Hot: 90
+## Milk Based
+Strawberry Matcha | 60
+Strawberry Milk | 55
+Matcha Milk | 55
+Blueberry Milk | 55
+## Frappe
+name: {} Frappe
+Cookies and Cream | 95
+Matcha | 85
+Strawberry | 85
+Java | 95
+
+# Ejeli Ice Cream
+cuisines: Desserts
+## Special Sundae
+sizes: 12oz / 16oz
+name: {} Sundae
+Oreo Oreo | 75 / 85
+Pepero Oreo | 75 / 85
+Kitkat Pro | 75 / 85
+Caramel Biscoff | 75 / 85
+Cookie Crumble | 75 / 85
+Take It Matcha | 75 / 85
+Nutty Reese | 75 / 85
+Take It Berry | 75 / 85
+## Coffee Float
+sizes: 12oz / 16oz
+name: {} Float
+Long Black | 59 / 69
+Cafe Latte | 59 / 69
+Spanish Latte | 59 / 69
+Cafe Mocha | 59 / 69
+Caramel Latte | 59 / 69
+## Milky Float
+sizes: 12oz / 16oz
+name: {} Float
+Milky Strawberry | 59 / 69
+Milky Blueberry | 59 / 69
+Milky Oreo | 59 / 69
+Milky Berry Oreo | 59 / 69
+## Float
+sizes: 12oz / 16oz
+name: {} Float
+Coke | 49 / 59
+Royal | 49 / 59
+Mountain Dew | 49 / 59
+Sprite | 49 / 59
+## Soda Float
+sizes: 12oz / 16oz
+name: {} Soda Float
+Green Apple | 49 / 59
+Strawberry | 49 / 59
+Blueberry | 49 / 59
+## Toppings
+name: {} Topping
+Crushed Graham | 5
+Mini Mallows | 5
+Rainbow Sprinkle | 5
+Crushed Cookies | 5
+Choco Droplets | 5
+Nips | 5
+## Drizzle
+name: {} Drizzle
+Choco | 5
+Matcha | 5
+Strawberry | 5
+Ube | 5
+## Snacks
+Waffle (per piece) | 29
+Mini Donuts (3pcs) | 29
+Mini Donuts (6pcs) | 55
+
+# Goldilocks
+cuisines: Desserts, Filipino
+## What's New
+Luscious Gooey Choco 9rd | 702
+## Cake Rolls
+Classic Choco Whole Roll | 390
+## Snacks
+Chocolate Chip Cookies | 81
+Raisin Oatmeal Cookies | 81
+Cathedral Window Singles | 127
+Classic Brownies 4's | 68
+Pizza Bread Creamy Spinach | 58
+Caramel Popcorn Big | 69
+## Pasalubong
+Classic Puto | 138
+Butter Puto | 138
+Ube Cheese Puto | 150
+Assorted Polvoron Pouch | 114
+Cashew Polvoron Box | 219
+Cookies And Cream Polvoron Pouch | 104
+## Pinoy Deli Food Selections
+Pinoy Deli Pouch - Dinuguan | 121
+
+# Hunger Buster x Master's Corndog
+cuisines: Fast food, Milk tea
+## Burgers (Buy 1 Take 1)
+Classic Burger | 35 | Beef patty and sauce in burger buns
+Cheese Burger | 45 | Beef patty, cheese and sauce in burger buns
+Egg Burger | 55 | Beef patty, egg and sauce in burger buns
+Egg and Cheese Burger | 60 | Beef patty, egg, cheese and sauce in burger buns
+Special Burger | 75 | Beef patty, egg, cheese, tomato and sauce in burger buns
+## Snacks
+Siomai (4pcs) | 30 | Pork, beef or chicken siomai
+Siopao | 30 | Asado or bola-bola
+Loaded Fries | 55 | French fries topped with meat, lettuce, cheese and sauce
+Nachos Supreme | 85 | Nachos topped with meat, onion, corn, tomato, cheese and sauce
+## Recommended
+Package A (for 2 persons) | 200 | 8pcs HBTI Special Burger, loaded fries and 2 glasses of any cold drinks
+Package B (for 4 persons) | 375 | 4pcs HBTI Special Burger, loaded fries, 4 pcs siomai and 4 glasses of any cold drinks
+Barkada Deals (for 8 persons) | 745 | 4 pcs HBTI Special Burger, fries & nachos platter and 8 glasses of any cold drinks
+## Platters (Good for 2-3)
+Nachos Supreme Platter | 150
+Fries & Nachos Combo Platter | 165
+Siomai Platter | 135 | 6 pcs pork, 6 pcs beef and 6 pcs chicken siomai
+## Rice Bowl
+Siomai with Egg | 55 | Pork siomai, fried egg and steamed rice in a bowl
+Patty with Egg | 60 | Beef patty, fried egg and steamed rice in a bowl
+Tocino with Egg | 65 | Pork tocino, fried egg and steamed rice in a bowl
+Tapa with Egg | 70 | Pork tapa, fried egg and steamed rice in a bowl
+Chicken Sisig with Egg | 70 | Chicken sisig, egg, corn and steamed rice in a bowl
+Pork Sisig with Egg | 75 | Pork sisig, egg, corn and steamed rice in a bowl
+## Milktea
+sizes: 12oz / 16oz / 22oz
+name: {} Milktea
+Wintermelon | 35 / 50 / 65
+Hokkaido | 35 / 50 / 65
+Okinawa | 35 / 50 / 65
+Matcha | 35 / 50 / 65
+Red Velvet | 35 / 50 / 65
+Taro | 35 / 50 / 65
+Black Forest | 35 / 50 / 65
+Caramel Sugar | 35 / 50 / 65
+## Cold Drinks
+Blue Lemonade | 35
+Cucumber Lemonade | 35
+Lemon Iced Tea | 35
+Red Iced Tea | 35
+Milo Chocolate | 45
+## Hot Drinks
+Milk Chocolate | 45
+Choco Coffee | 35
+House Blend Coffee | 35
+Green Tea | 50 | With lemon and honey
+## Master Corndog
+Classic Original Corndog | 60 | With jumbo hotdog
+Chocolate Butter Corndog | 60 | With mozza & jumbo hotdog
+Ramen Noodles Corndog | 65 | With mozza & jumbo hotdog
+Double Cheese Corndog | 65 | With mozza & jumbo hotdog
+Ham Wrap Corndog | 65 | With mozza & jumbo hotdog
+Sausage Corndog | 65 | With mozza & jumbo hotdog
+Bacon Wrapped Corndog | 70
+
+# Hustle'N Spud
+cuisines: Fast food
+## Regular
+Ham & Cheese | 109
+Cheesy Bacon | 119
+## Premium
+Cheesy Sisig | 149
+Garlic Bacon Bomb | 149
+Cheesy Garlic Bacon Bomb | 169
+## Add-ons
+Cheesy Sauce | 20
+Garlic Mayo | 20
+Sisig Mayo | 25
+Mozzarella | 25
+Ham | 25
+Bacon | 30
+Sisig | 40
+
+# Jollibee
+logo: jollibee.jpg
+cuisines: Fast food
+## Family Super Meals
+Burger Steak Family Savers | 388 | 3 1-pc Burger Steak and 3 Peach Mango Pies
+4-pc. Chickenjoy Bucket w/ 2 Rice, 2 Sides and 2 Drinks | 625
+6-pc. Chickenjoy Bucket w/ Jolly Spaghetti Family Pan | 1026
+6-pc. Chickenjoy Bucket w/ 3 Rice, 3 Sides & 3 Drinks | 875
+8-pc. Chickenjoy Bucket w/ Jolly Spaghetti Family Pan | 1189
+8-pc. Chickenjoy Bucket w/ 4 Rice, 4 Sides and 4 Drinks | 1125
+6-pc. Chickenjoy Solo | 578
+8-pc. Chickenjoy Solo | 751
+4-pc. Chickenjoy Family Box Solo | 411
+6-pc. Chickenjoy w/ Rice, Jolly Spaghetti & Drinks | 1000
+8-pc. Chickenjoy w/ Rice, Jolly Spaghetti & Drinks | 1300
+Jolly Spaghetti Family Pan | 375
+Yumburger Family Savers | 375
+6-pc. Burger Steak Family Pan | 501
+8-pc. Burger Steak Family Pan | 664
+6-pc. Burger Steak w/ Jolly Spaghetti Family Pan | 814
+8-pc. Burger Steak w/ Jolly Spaghetti Family Pan | 939
+Peach Mango 6 Pies To-Go | 370
+## Chickenjoy
+1-pc. Chickenjoy Solo | 108
+2-pc. Chickenjoy Solo | 225
+1-pc. Chickenjoy New Spicy Solo | 116
+2-pc. Chickenjoy New Spicy Solo | 241
+1-pc. Chickenjoy w/ Drink | 124
+1-pc. Chickenjoy New Spicy w/ Drink | 132
+2-pc. Chickenjoy w/ Drink | 244
+2-pc. Chickenjoy New Spicy w/ Drink | 260
+1-pc. Chickenjoy w/ Mashed Potato | 212
+1-pc. Crispy Hot Chickenjoy w/ Mashed Potato | 220
+1-pc. Chickenjoy w/ Mashed Potato & Drink | 231
+1-pc. Crispy Hot Chickenjoy w/ Mashed Potato & Drink | 239
+1-pc. Chickenjoy w/ Chicken Macaroni Soup | 212
+1-pc. Crispy Hot Chickenjoy w/ Chicken Macaroni Soup | 220
+1-pc. Chickenjoy w/ Chicken Macaroni Soup & Drink | 231
+1-pc. Crispy Hot Chickenjoy w/ Chicken Macaroni Soup & Drink | 239
+1-pc. Chickenjoy w/ Coke Float | 213
+1-pc. Chickenjoy New Spicy w/ Coke Float | 221
+1-pc. Chickenjoy w/ Fries Solo | 188
+1-pc. Chickenjoy New Spicy w/ Fries Solo | 196
+1-pc. Chickenjoy w/ Fries w/ Drink | 213
+1-pc. Chickenjoy New Spicy w/ Fries w/ Drink | 221
+1-pc. Chickenjoy w/ Jolly Spaghetti Solo | 191
+1-pc. Chickenjoy New Spicy w/ Jolly Spaghetti Solo | 199
+1-pc. Chickenjoy w/ Jolly Spaghetti w/ Drink | 232
+1-pc. Chickenjoy New Spicy w/ Jolly Spaghetti w/ Drink | 240
+1-pc. Chickenjoy w/ Burger Steak Solo | 216
+1-pc. Chickenjoy New Spicy w/ Burger Steak Solo | 224
+1-pc. Chickenjoy w/ Burger Steak w/ Drink | 232
+1-pc. Chickenjoy New Spicy w/ Burger Steak w/ Drink | 240
+1-pc. Chickenjoy, Double Rice & Regular Iced Tea | 193
+1-pc. Chickenjoy New Spicy w/ Double Rice and Regular Iced Tea | 201
+1-pc. Chickenjoy, Half Jolly Spaghetti, Reg. Fries with Rice and Reg. Drink | 236
+1-pc. Chickenjoy, Half Jolly Spaghetti, Burger Steak with Rice and Reg. Drink | 288
+Jolly Charm: 1-pc. Chickenjoy w/ Regular Drink | 402
+## Chicken Nuggets
+6-pc. Chicken Nuggets | 163
+6-pc. Chicken Nuggets w/ Fries & Drink | 226
+10-pc. Chicken Nuggets | 263
+## Burgers
+Yumburger Solo | 57
+Yumburger w/ Drink | 107
+Yumburger w/ Fries & Drink | 182
+Yumburger, Half Jolly Spaghetti, Reg. Fries with Reg. Drink | 177
+Original Cheesy Yumburger Solo | 94
+Original Cheesy Yumburger w/ Drink | 119
+Original Cheesy Yumburger w/ Fries & Drink | 188
+Double Original Cheesy Yumburger Solo | 199
+Double Original Cheesy Yumburger w/ Drink | 232
+Double Original Cheesy Yumburger w/ Fries & Drink | 288
+Special Cheesy Yumburger Solo | 107
+Special Cheesy Yumburger w/ Drink | 151
+Special Cheesy Yumburger w/ Fries & Drink | 201
+Double Special Cheesy Yumburger Solo | 212
+Double Special Cheesy Yumburger w/ Drink | 244
+Double Special Cheesy Yumburger w/ Fries & Drink | 301
+Bacon Cheesy Yumburger Solo | 161
+Bacon Cheesy Yumburger w/ Drink | 187
+Bacon Cheesy Yumburger w/ Fries & Drink | 249
+Champ Jr. Solo | 188
+Champ Jr. w/ Fries & Drink | 282
+Amazing Aloha Champ Jr. Solo | 226
+Amazing Aloha Champ Jr. w/ Drink | 249
+Amazing Aloha Champ Jr. w/ Fries & Drink | 313
+Amazing Aloha Champ Jr. w/o Bacon | 194
+Amazing Aloha Champ Jr. w/o Bacon w/ Drink | 224
+Amazing Aloha Champ Jr. w/o Bacon w/ Fries & Drink | 294
+Champ Solo | 313
+Champ w/ Fries & Drink | 407
+Jolly Spaghetti w/ Yumburger w/ Drink | 160
+Jolly Spaghetti w/ Cheesy Yumburger w/ Drink | 207
+## Jolly Spaghetti & Palabok
+Jolly Spaghetti Solo | 85
+Jolly Spaghetti w/ Drink | 107
+Jolly Spaghetti w/ Fries & Drink | 176
+Jolly Spaghetti w/ 1-pc. Burger Steak Solo | 187
+Jolly Spaghetti w/ 1-pc. Burger Steak w/ Drink | 188
+1-pc. Pepper Cream w/ Jolly Spaghetti Solo | 182
+1-pc. Pepper Cream w/ Jolly Spaghetti & Drink | 199
+## Burger Steak & Chicken Fillet
+1-pc. Burger Steak Solo | 94
+1-pc. Burger Steak w/ Drink | 112
+1-pc. Burger Steak with Pie and Drink | 110
+1-pc. Burger Steak with Extra Sauce, Extra Rice with Drink | 110
+1-pc. Burger Steak with Fries and Drink | 110
+2-pc. Burger Steak Solo | 165
+2-pc. Burger Steak w/ Drink | 188
+2-pc. Pepper Cream Solo | 194
+2-pc. Pepper Cream w/ Drink | 219
+Pepper Cream Chicken Fillet Solo | 111
+Pepper Cream Chicken Fillet w/ Drink | 124
+Pepper Cream Chicken Fillet w/ Fries & Drink | 169
+## Super Meals
+1-pc. Chickenjoy, Half Jolly Spaghetti, Yumburger, with Rice and Reg. Drink | 251
+## Sandwiches & Savory Pies
+Creamy Ranch Crunchy Chicken Sandwich | 88
+Creamy Ranch Crunchy Chicken Sandwich w/ Drinks | 119
+Creamy Ranch Crunchy Chicken Sandwich w/ Fries & Drinks | 188
+Cheesy Classic Jolly Hotdog Solo | 107
+Cheesy Classic Jolly Hotdog w/ Drink | 119
+Cheesy Classic Jolly Hotdog w/ Fries & Drink | 194
+Tuna Pie Solo | 101
+Tuna Pie Trio | 294
+Spicy Tuna Pie | 101
+Spicy Tuna Pie Trio | 294
+## Fries & Sides
+Jolly Crispy Fries Regular | 71
+Jolly Crispy Fries Bucket | 222 | Equal to 4 regular fries
+Chicken Macaroni Soup | 94
+Mashed Potato | 94
+Extra Rice | 54
+Extra Chickenjoy Gravy | 19
+Regular Fries w/ Mini Choco Sundae | 115
+Medium Fries w/ Choco Sundae | 189
+Large Fries w/ Choco Sundae | 225
+Bucket of Fries w/ 3 Choco Sundaes | 432
+Regular Fries w/ Coke Float | 124
+Medium Fries w/ Coke Float | 207
+Large Fries w/ Coke Float | 235
+Bucket of Fries w/ 3 Coke Floats | 449
+## Desserts & Sweet Pies
+Mini Chocolate Sundae | 54
+Chocolate Sundae | 71
+Cookies & Cream Sundae | 95
+Peach Mango Pie | 59
+Large Peach Mango Pie | 101
+Peach Mango 3 Pies To-Go | 187
+Large Peach Mango Pie 3 Pies To-Go | 294
+## Beverages
+Coke Float | 94
+Iced Latte Regular | 94
+Iced Latte Large | 119
+Iced Mocha Regular | 99
+Iced Mocha Large | 124
+Iced Mocha Float | 113
+Iced Vanilla Regular | 106
+Iced Vanilla Large | 124
+Iced Vanilla Float | 113
+Iced Caramel Regular | 113
+Iced Caramel Large | 138
+Iced Caramel Float | 126
+
+# Juan Café
+cuisines: Milk tea
+## Milk Tea
+sizes: 16oz / 22oz
+name: {} Milk Tea
+Black Forest | 28 / 38
+Buko Pandan | 28 / 38
+Choco Mousse | 28 / 38
+Cookies & Cream | 28 / 38
+Dark Chocolate | 28 / 38
+Mango | 28 / 38
+Matcha | 28 / 38
+Okinawa | 28 / 38
+Red Velvet | 28 / 38
+Rocky Road | 28 / 38
+Salted Caramel | 28 / 38
+Strawberry | 28 / 38
+Taro | 28 / 38
+Wintermelon | 28 / 38
+## Coffee
+sizes: Hot 8oz / Iced 16oz / Iced 22oz
+!Latte | 38 / 38 / 46
+!Caramel Macchiato | 38 / 38 / 46
+Hazelnut Coffee | 38 / 38 / 46
+Salted Caramel Coffee | 38 / 38 / 46
+Vanilla Coffee | 38 / 38 / 46
+Mocha Coffee | 38 / 38 / 46
+Strawberry Coffee | Iced 16oz: 38 / Iced 22oz: 46
+Matcha Latte | Iced 16oz: 38 / Iced 22oz: 46
+Matcha Coffee | Iced 16oz: 48 / Iced 22oz: 58
+## Americano
+sizes: Hot 8oz / Iced 16oz / Iced 22oz
+name: {} Americano
+Original | 38 / 38 / 48
+Vanilla | 38 / 38 / 48
+Hazelnut | 38 / 38 / 48
+Caramel | 38 / 38 / 48
+## Hot Choco
+Hot Choco | 38
+## Premiums
+sizes: 16oz / 22oz
+Cafe Mocha | 78 / 88
+Brown Sugar Wintermelon | 48 / 58
+Brown Sugar Okinawa | 48 / 58
+Strawberry Oreo | 68 / 78
+## Fruit Tea
+sizes: 16oz / 22oz
+name: {} Fruit Tea
+Blueberry | 28 / 38
+Green Apple | 28 / 38
+Lychee | 28 / 38
+Passion Fruit | 28 / 38
+Strawberry | 28 / 38
+## Frappe (Cream Base)
+sizes: 16oz / 22oz
+name: {} Frappe
+Buko Pandan | 48 / 58
+Choco Mousse | 48 / 58
+Cookies & Cream | 48 / 58
+Double Dutch | 48 / 58
+Mango | 48 / 58
+Matcha | 48 / 58
+Passion Fruit | 48 / 58
+Strawberry | 48 / 58
+## Frappe (Coffee Base)
+sizes: 16oz / 22oz
+name: {} Frappe
+Caramel | 48 / 58
+Java Chip | 48 / 58
+Vanilla | 48 / 58
+## Add-ons
+Whipped Cream | 10
+Pearl | 10
+Coffee Jelly | 10
+Crystal | 10
+Cream Cheese | 10
+Espresso Shot | 20
+Crushed Oreo | 15
+
+# Jybon Insal
+cuisines: Filipino
+## Bilao Orders
+sizes: Small / Medium / Large
+name: {} Bilao
+Pancit | 150 / 250 / 350
+Mix Bihon | 150 / 250 / 350
+Bihon | 150 / 250 / 350
+Sotanghon | 250 / 300 / 350
+Palabok | 200 / 300 / 400
+Spaghetti | 200 / 300 / 400
+
+# Kimchi Sipocot
+logo: kimchi.jpg
+cuisines: Filipino
+## Sizzlers
+Sizzling Fried Chicken | 150 | Unli rice, unli gravy
+Sizzling Breaded Pork | 150 | Unli rice, unli gravy
+Sizzling Hungarian | 150 | Unli rice, unli gravy
+Sizzling Crispy Kare Kare | 150 | Unli rice, unli gravy
+Sizzling Daing Bangus | 150 | Unli rice, unli gravy
+Sizzling Sisig | 150 | Unli rice, unli gravy
+Sizzling Gambas | 150 | Unli rice, unli gravy
+Sizzling Beef Pepper Lunch | 150 | Unli rice, unli gravy
+Sizzling Beef T-Bone Steak | 200 | Unli rice, unli gravy
+Sizzling Korean Burger | 100 | Unli rice, unli gravy
+
+# McDonald's
+logo: mcdo.jpg
+cuisines: Fast food
+## Group Meals
+6-pc. Sweet BBQ Glazed McShare Box | 621
+8-pc. Sweet BBQ Glazed McShare Box | 808
+Ultimate Spicy Bundle | 639
+McShare Bundle for 3 | 631
+McShare Bundle for 4 | 870
+6-pc. Chicken McShare Box | 525
+8-pc. Chicken McShare Box | 680
+## Chicken
+1-pc. Sweet BBQ Glazed Chicken McDo with Drink | 126
+2-pc. Sweet BBQ Glazed Chicken McDo with Drink | 254
+1-pc. Sweet BBQ Glazed Chicken McDo | 120
+2-pc. Sweet BBQ Glazed Chicken McDo | 229
+Mega Meal - Chicken McDo w/ Fries & Dessert | 216
+1-pc. Chicken McDo with Crispy Chicken Fillet Ala King Meal | 209
+Mega Meal - Chicken McDo w/ Mushroom Pepper Steak & Dessert | 220
+Mega Meal - Chicken McDo w/ Crispy Chicken Fillet & Dessert | 220
+Mega Meal - Chicken McDo w/ Crispy Chicken Fillet Ala King & Dessert | 230
+## Burgers
+Yangnyeom Cheeseburger | 104
+Yangnyeom Cheeseburger with Fries and Drink | 150
+Yangnyeom Double Cheeseburger | 179
+Yangnyeom Double Cheeseburger with Fries and Drink | 258
+Big Mac with Fries and Drink | 269
+Double Cheeseburger with Fries and Drink | 237
+Cheeseburger with Fries and Drink | 140
+Double Cheeseburger with Lettuce & Tomatoes with Fries and Drink | 272
+Cheeseburger with Lettuce and Tomatoes with Fries and Drink | 175
+Cheesy Burger McDo with Fries and Drink | 140
+## Pasta and Rice Bowls
+1-pc. Mushroom Pepper Steak with Fries and Drink | 125
+2-pc. Mushroom Pepper Steak with Fries and Drink | 183
+1-pc. Mushroom Pepper Steak | 97
+2-pc. Mushroom Pepper Steak | 144
+## Happy Meal
+1-pc. Chicken McDo w/ Fries Happy Meal | 219
+4-pc McNuggets w/ Fries Happy Meal | 203
+Burger McDo w/ Fries Happy Meal | 166
+## World Famous Fries
+McShaker Fries Medium Galbi | 115
+McShaker Fries Large Galbi | 135
+BFF Galbi McShaker Fries | 224
+McShaker Fries Medium Honey Butter | 121
+McShaker Fries Large Honey Butter | 146
+BFF Honey Butter McShaker Fries | 242
+Medium Honey Butter McShaker Poptato | 93
+Large Honey Butter McShaker Poptato | 123
+Medium Poptato | 77
+Large Poptato | 107
+## McSavers Sulit Busog Meals
+Sulit Busog 2-pc Golden Curry Fillet Meal | 152
+Sulit Busog 2-pc. Crispy Chicken Fillet Ala King Meal | 152
+Sulit Busog 2-pc. Crispy Chicken Fillet Meal | 142
+Sulit Busog 2-pc Mushroom Pepper Steak with Small Drink | 142
+Sulit-Busog Golden Curry Fillet with Extra Rice Meal | 109
+Sulit-Busog Chicken Fillet Ala King with Extra Rice Meal | 109
+Sulit Busog Crispy Chicken Fillet with Extra Rice Meal | 109
+Sulit Busog 1-pc Chicken McDo with Extra Rice Meal | 132
+Sulit Busog 1-pc Mushroom Pepper Steak with Extra Rice Meal | 109
+Sulit-Busog 1-pc. Chicken McDo Meal | 110
+## McCafé Drinks
+McCafé Iced Coffee Coco Mocha Medium | 89
+McCafé Iced Coffee Coco Mocha Large | 109
+McCafé Cereal Milk Premium Roast Coffee Regular | 73
+McCafé Cereal Milk Premium Roast Coffee Large | 93
+McCafé Iced Coffee Original Medium | 68
+McCafé Iced Coffee Original w/ Vanilla Medium | 85
+McCafé Iced Coffee Original Large | 99
+McCafé Iced Coffee Original w/ Vanilla Large | 109
+McCafé Iced Coffee Mocha Medium | 85
+McCafé Iced Coffee Mocha Large | 109
+## Drinks & Desserts
+McFlurry Choco Pinipig | 91
+McFlurry Ube with Oreo | 91
+McFlurry with Oreo | 79
+K-Melon McFloat Medium | 63
+K-Melon McFloat Large | 86
+Hot Fudge Sundae | 62
+Hot Caramel Sundae | 62
+Choco Lava Puff | 79
+Taro Custard Pie | 51
+Coke Medium | 77
+## Add-Ons
+Extra Sweet BBQ Glaze Sauce | 17
+Honey Butter Powder | 15
+Extra Plain Rice | 40
+Extra Gravy | 11
+Mushroom Pepper Sauce | 11
+Extra Cheese | 17
+Extra BBQ Sauce | 17
+Extra Golden Curry Fillet Sauce | 11
+Extra Ala King Sauce | 11
+
+# Motopot's
+cuisines: Desserts
+## Halo-Halo
+sizes: Sadit 16oz / Dakula 22oz
+Special Halo Halo | 75 / 95
+Saging Con Yelo | 60 / 80
+Cheesy Halo Halo | 100 / 120
+Mais Con Yelo | 60 / 80
+## Takoyaki
+sizes: 4 pcs / 8 pcs
+name: {} Takoyaki
+Veggies | 55 / 85
+Ham & Cheese | 60 / 95
+Crab | 60 / 95
+Octobits | 70 / 100
+Cheese Bomb | 70 / 110
+!Tako Canton (6 pcs) | 130
+## Add-ons
+Bonito Flakes | 10
+Extra Mayonnaise | 10
+Pork Floss | 10
+Takoyaki Sauce | 10
+
+# Mr. Brewsko
+cuisines: Milk tea
+## Milk Tea
+sizes: 16oz / 22oz / 1 liter
+name: {} Milk Tea
+Wintermelon | 35 / 45 / 75
+Okinawa | 35 / 45 / 75
+Matcha | 35 / 45 / 75
+Mango | 35 / 45 / 75
+Avocado | 35 / 45 / 75
+Blueberry | 35 / 45 / 75
+Strawberry | 35 / 45 / 75
+Taro | 35 / 45 / 75
+Dark Chocolate | 35 / 45 / 75
+Cookies and Cream | 35 / 45 / 75
+Salted Caramel | 35 / 45 / 75
+Choco Strawberry | 35 / 45 / 75
+Red Velvet | 35 / 45 / 75
+Very Rocky Road | 35 / 45 / 75
+Double Dutch | 35 / 45 / 75
+## Cheesecake
+sizes: 16oz / 22oz / 1 liter
+name: {} Cheesecake
+Wintermelon | 55 / 65 / 95
+Okinawa | 55 / 65 / 95
+Matcha | 55 / 65 / 95
+Mango | 55 / 65 / 95
+Avocado | 55 / 65 / 95
+Blueberry | 55 / 65 / 95
+Strawberry | 55 / 65 / 95
+Taro | 55 / 65 / 95
+Dark Chocolate | 55 / 65 / 95
+Double Oreo | 55 / 65 / 95
+Salted Caramel | 55 / 65 / 95
+Choco Strawberry | 55 / 65 / 95
+Red Velvet | 55 / 65 / 95
+Very Rocky Road | 55 / 65 / 95
+Double Dutch | 55 / 65 / 95
+## Fizzy Soda
+sizes: Medium / Large
+name: {} Fizzy Soda
+Kiwi | 55 / 65
+Lychee | 55 / 65
+Lemon | 55 / 65
+Mango | 55 / 65
+Peach | 55 / 65
+Passion Fruit | 55 / 65
+Strawberry | 55 / 65
+Blueberry | 55 / 65
+Green Apple | 55 / 65
+Peach Mango | 55 / 65
+Mixed Berries | 55 / 65
+## Fruit Tea & Yakult
+sizes: Medium / Large
+Fruit Tea (Water-Based) | 45 / 55
+Fruit Tea (Tea-Based) | 55 / 65
+Yakult Series | 65 / 75
+## Cold Brew
+sizes: Medium / Large
+!Iced Americano | 55 / 65
+Iced Spanish Latte | 55 / 65
+Iced Mocha Latte | 55 / 65
+Iced Java Latte | 55 / 65
+Iced Cappuccino Latte | 55 / 65
+Iced Matcha Latte | 55 / 65
+Iced Caramel Macchiato | 55 / 65
+!Iced Chocolate | 55 / 65
+Iced White Mocha | 55 / 65
+Iced French Vanilla | 55 / 65
+Iced Salted Caramel Latte | 55 / 65
+## Hot Brew
+Hot Americano | 55
+Hot Spanish Latte | 55
+Hot Mocha Latte | 55
+Hot Java Latte | 55
+Hot Cappuccino Latte | 55
+Hot Matcha Latte | 55
+Hot Caramel Macchiato | 55
+Hot Chocolate | 55
+Hot White Mocha | 55
+Hot French Vanilla | 55
+Hot Salted Caramel Latte | 55
+## Frappe (Coffee-Based)
+sizes: Medium / Large
+name: {} Frappe
+Dark Caramel | 55 / 65
+Dark Cappuccino | 55 / 65
+Dark Mocha | 55 / 65
+Java Chip | 55 / 65
+## Frappe (Non-Coffee Based)
+sizes: Medium / Large
+name: {} Frappe
+Matcha | 55 / 65
+Taro | 55 / 65
+Mango | 55 / 65
+Avocado | 55 / 65
+Red Velvet | 55 / 65
+Green Apple | 55 / 65
+Peach Mango | 55 / 65
+Rocky Road | 55 / 65
+Double Dutch | 55 / 65
+Triple Chocolate | 55 / 65
+Dark Choco Berry | 55 / 65
+Blueberries & Cream | 55 / 65
+Strawberries & Cream | 55 / 65
+## Premium Frappe
+sizes: Medium / Large
+name: {} Frappe
+Cookies & Cream | 65 / 75
+Mango Graham | 65 / 75
+
+# Mykz Burger Grill House
+cuisines: Fast food
+## Burgers
+Chickie Burger | 55
+Classic Burger | 105
+Cheega Bite | 125
+Oh la Piña | 125
+## Mini Burger Duos
+Cheezy Duo | 165 | 2 mini burgers
+Cravy Duo | 165 | 2 mini burgers
+## Hungarian Sandwiches
+Regular Hungarian Sandwich | 75
+Cheez Buff | 75
+Aloha | 95
+Bacon Wrapped Sandwich | 125
+## Sausage & Rice Meals
+Lumpia with Rice | 15 | 2 pcs lumpia, sweet chili sauce
+Grilled Hungarian Sausage | 55
+Grilled Hungarian with Rice | 70 | Cheese sauce, barbecue sauce, plain rice
+## Snacks & Sides
+Plain Fries | 50
+Lumpia Bites Platter | 75 | 12 pcs, sweet chili dip
+Cheesy Beef Fries | 85
+Buffalo Beef Fries | 95
+
+# Paul Marcelle Foodhaus
+cuisines: Filipino
+## Bento Meals
+Bento: Pork Teriyaki & Chicken Cordon Bleu | 180 | Rice, pork teriyaki, chicken cordon bleu, stir fry vegetable & leche flan
+Bento: Breaded Porkchop & Chicken Kaldereta | 180 | Rice, fried breaded porkchop, chicken kaldereta, chopsuey & leche flan
+Bento: Chicken Fillet & Shanghai | 150 | Rice, chicken fillet, 2 pcs shanghai, buttered corn & mixed veggies
+Bento: Chicken Cordon Bleu & Sipo Egg | 150 | Rice, chicken cordon bleu, sipo egg
+Bento: Fresh Lumpia & Chicken Cordon Bleu | 150 | Rice, fresh lumpia, chicken cordon bleu
+Bento: Spaghetti & Fried Chicken | 150 | Spaghetti, fried chicken, buttered toast
+Bento: Carbonara, Fried Chicken & Clubhouse | 165 | Carbonara, fried chicken & clubhouse
+Bento: Spaghetti, Fried Chicken & Sweet Treats | 165 | Spaghetti, fried chicken, sweet treats
+
+# Potato Corner
+cuisines: Fast food
+## Flavored Fries
+Jumbo Fries | 117
+Mega Fries | 148
+Giga Fries | 237
+Tera Fries | 262
+## Chicken Fries
+Mega Chicken Fries | 219
+Mega Chicken Fries w/ Korean Sweet Soy | 219
+Mega Mix of 2 (Fries + Chicken Fries) | 169
+Mega Mix of 2 (Fries + Chicken Fries) w/ Korean Sweet Soy | 169
+Large Mix of 2 (Fries + Chicken Fries) | 120
+Large Mix of 2 (Fries + Chicken Fries) w/ Korean Sweet Soy | 120
+## Crunchy Chicken Pops
+Mega Crunchy Chicken Pops | 219
+Mega Mix of 2 (Fries + Crunchy Chicken Pops) | 169
+Large Mix of 2 (Fries + Crunchy Chicken Pops) | 120
+## Loopys
+Mega Loopys | 155
+Mega Mix of 2 (Fries + Loopys) | 169
+Large Mix of 2 (Fries + Loopys) | 120
+## Mix & Max Combos
+Tera Mix of 3 (Chicken Fries) | 285
+Tera Mix of 3 (Chicken Fries) w/ Korean Sweet Soy | 285
+Tera Mix of 3 (Crunchy Chicken Pops) | 285
+## Party Mix
+Party Mix A (Fries + Loopys) | 349
+Party Mix B (Fries + Crunchy Chicken Pops) | 399
+Party Mix C (Fries + Loopys + Crunchy Chicken Pops) | 399
+
+# South Kainan
+cuisines: Filipino, Silog
+## Unli Rice
+Inasal na Hita | 99
+Inasal na Pitso | 99
+Inasal na Liempo | 99
+Lechon Kawali Unli Rice | 99
+Pork Sisig Unli Rice | 99
+## Silog Meals
+Tapsilog | 99
+Porksilog | 89
+Chicksilog | 89
+Bangsilog | 89
+## Soups
+Bulalo | 249
+Lomi | 140
+Corn Soup | 150
+Hototay | 150
+## Platter - Chicken
+sizes: Half / Full
+Fried Chicken | 179 / 285
+Butter Chicken | 189 / 289
+Spicy Chicken | 199 / 309
+Fried Chicken with Sauce | 199 / 309
+!Cordon Bleu | 299
+## Platter - Crispy
+Crispy Tilapia | 179
+Crispy Pata | 499
+Crispy Hipon | 299
+Lechon Kawali Platter | 199
+Fried Liempo | 145
+## Platter - Fish/Pork
+Fish Fillet Sweet & Sour | 199
+Fish Fillet w/ Black Beans | 199
+Grilled Tuna | 249
+Lapu-Lapu Sweet & Sour | 349
+## Platter - Sizzling
+Sizzling Pork Sisig | 249
+Tuna Sisig | 249
+Tuna Salpicao | 249
+Beef Salpicao | 289
+Pork Salpicao | 249
+## Sinigang
+Sinigang na Baboy | 249
+Sinigang na Hipon | 249
+Sinigang na Tanigui | 299
+Sinigang na Lapu-Lapu | 299
+Sinigang na Bangus | 249
+## Veggies
+Beef Kare Kare | 249
+Chopsuey | 179
+Pinakbet | 159
+Butter Mix Vegetables | 179
+## Appetizer
+Camaron Rebusado | 249
+Tempura | 289
+Calamares | 249
+French Fries | 149
+Talong Fries | 139
+## Rice
+sizes: Cup / Platter
+Plain Rice | 15 / 75
+Fried Rice | 20 / 100
+Garlic Rice | 25 / 125
+
+# Tako Bites
+logo: takobites.jpg
+cuisines: Milk tea
+## Takoyaki
+sizes: 4 pcs / 8 pcs
+name: {} Takoyaki
+Plain | 28 / 55
+Bonito Flakes | 35 / 70
+Pork Floss | 40 / 80
+Furikake | 50 / 100
+Cheese Bomb | 60 / 120
+## Snack Bites
+Nuggets n' Fries | 180
+Chicken Burrito | 100
+Classic Nachos | 85
+Cheese Stick | 85
+Hash Brown | 50
+Fries | 90 | Cheese, sour cream, wasabi or BBQ
+## Rice Meals
+Shanghai Rice | 60
+Dumpling Rice | 60
+Chicken Chops | 125
+Pork Salpicao | 130
+Stir Fry Veggies | 130
+## Milk Tea Regular
+sizes: Medium 16oz / Large 22oz
+name: {} Milk Tea
+Taro | 35 / 45
+Okinawa | 35 / 45
+Wintermelon | 35 / 45
+Cookies N' Cream | 35 / 45
+Dalgona Coffee | 35 / 45
+Caramel Macchiato | 35 / 45
+Mango Cheesecake | 35 / 45
+Caramel Sugar | 35 / 45
+## Milk Tea Premium
+sizes: Medium 16oz / Large 22oz
+name: {} Milk Tea
+Red Velvet Cream Cheese | 60 / 80
+Dark Chocolate Cream Cheese | 60 / 80
+## Fruit Tea Popping Boba
+sizes: Medium 16oz / Large 22oz
+name: {} Fruit Tea
+Kiwi | 49 / 69
+Strawberry | 49 / 69
+Passion Fruit | 49 / 69
+Blueberry | 49 / 69
+Mango | 49 / 69
+Honey Peach | 49 / 69
+## Milk Series
+sizes: Medium 16oz / Large 22oz
+Strawberry Milk | 79 / 89
+Blueberry Milk | 79 / 89
+Milky Matcha | 79 / 89
+Milky Mango | 79 / 89
+## Iced Coffee
+sizes: Medium 16oz / Large 22oz
+Iced Spanish Latte | 99 / 120
+Iced French Vanilla | 99 / 120
+Iced Vietnamese Coffee | 99 / 120
+Iced Caramel Macchiato | 99 / 120
+
+# Taraoke Resto Bar & KTV
+cuisines: Filipino, Pizza
+## Pizza
+name: {} Pizza
+Cheesy Garlic Parm | 380
+Vegetarian | 400
+Cheesy Sausage | 450
+Chili Con Carne | 460
+Hawaiian | 480
+Smokey BBQ | 515
+## Appetizers
+Peanuts | 25
+Kropek | 125
+Fries | 155
+Onion Rings | 200
+Dynamite | 230
+Nachos | 250
+Taraoke Stuffed Wings | 255
+Chicharon Bulaklak | 295
+Taraoke Lumpia | 300
+Asian Sweet & Spicy Wings | 560
+Garlic Parmesan Wings | 570
+## Pinoy Favorites
+Taraoke Sisig | 340
+Taraoke Pancit Guisado | 350
+BBQ Chicken Inasal | 385
+Pinoy Pork BBQ | 520
+Lechon Kawali | 585
+## Rice
+Steamed Rice Cup | 25
+Garlic Rice Cup | 30
+Steamed Rice Platter | 150
+Garlic Rice Platter | 180
+
+# Timpladong Takoyaki
+cuisines: Fast food
+## Takoyaki
+sizes: 3 pcs / 5 pcs / 10 pcs
+Timpladong Cheeseyaki | 30 / 51 / 81
+Timpladong Bacon | 45 / 75 / 135
+Timpladong Ham | 35 / 63 / 103
+Timpladong Crab | 45 / 69 / 123
+Timpladong Veggies | 35 / 53 / 91
+Timpladong Octobits | 55 / 83 / 153
+## Add-ons
+Pork Floss | 15
+Bonito | 10
+Mayonnaise | 10
+Melted Cheese | 20
+Spicy | 10

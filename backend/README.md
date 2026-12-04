@@ -32,6 +32,7 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
 | `npm run db:schema` | Only the empty tables. |
 | `npm run db:backup` | Saves a copy of the database to `backups/<name>-<date>_<time>.dump` (`pg_dump -Fc`). Changes nothing. |
 | `node scripts/backup.js auto` | A backup named `auto-<time>.dump`; keeps only the newest 30 auto backups. Run by an optional Claude Code hook on every prompt (personal `.claude/settings.local.json`, not committed). |
+| `npm run import:menus` | Adds the Sipocot restaurants and menus of `db/menus/sipocot-menus.txt` (+ logos in `db/menus/logos/`) through the staff API, like the Restaurants and Menus pages (audit-logged). The backend must be running. Skips anything that already exists; never changes or deletes. `-- --dry-run` only reads the file. Another server: `IMPORT_API_URL` + `IMPORT_PASSWORD`. New restaurants start closed, address "Sipocot, Camarines Sur", no hours. |
 | `npm run db:restore` | Puts back the newest backup (or `npm run db:restore -- backups/<file>.dump`). **Replaces** everything; first saves the current data as `backups/before-restore-<time>.dump`. All or nothing (`--single-transaction`). |
 | `npm test` | The tests, on their own database (above). Local only, never Cloud SQL. |
 

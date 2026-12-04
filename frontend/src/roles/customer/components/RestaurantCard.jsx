@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
-import { Clock, Store } from 'lucide-react'
+import { Clock, Heart, Store } from 'lucide-react'
 import StatusBadge from '@shared/components/StatusBadge'
 import { formatTodayHours } from '@shared/utils/format'
 
 // Restaurant card from DESIGN.md: 16:9 photo with Open/Closed badge, name, cuisine chips, today's hours.
 // Closed restaurants are faded and say they are not accepting orders.
-export default function RestaurantCard({ restaurant }) {
+// `favorite` (the customer liked it) adds a red heart on the photo.
+export default function RestaurantCard({ restaurant, favorite = false }) {
   const isClosed = restaurant.open_status === 'closed'
 
   return (
@@ -28,6 +29,12 @@ export default function RestaurantCard({ restaurant }) {
         <div className="absolute top-2.5 left-2.5">
           <StatusBadge status={restaurant.open_status} />
         </div>
+        {favorite && (
+          <span className="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-white shadow-card">
+            <Heart className="size-5 fill-red-600 text-red-600" aria-hidden="true" />
+            <span className="sr-only">Favorite</span>
+          </span>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5 px-0.5">

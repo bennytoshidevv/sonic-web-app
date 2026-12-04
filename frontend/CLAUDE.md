@@ -43,7 +43,7 @@ src/
   app/             App.jsx (main router: mounts each role's routes.jsx), Providers.jsx (router + auth)
   roles/
     customer/      routes.jsx, layout/, pages/, components/, hooks/, context/ (CartContext)
-                   pages: Home, RestaurantMenu, Cart, Checkout, OrderTracking, Orders, RateOrder, Profile
+                   pages: Home, RestaurantMenu, Cart, Checkout, OrderTracking, Orders, RateOrder, Profile, Favorites
     rider/         routes.jsx, layout/, pages/: Dashboard, Deliveries, DeliveryDetails, History, Wallet
     operator/      routes.jsx, layout/, components/ (AssignRiderSheet, PhotoPicker: logo/menu photo upload, FulfillmentBadge,
                    SendToStore: Messenger message per to-pickup store), hooks/ (useStaffPaths: links for /operator or /admin),

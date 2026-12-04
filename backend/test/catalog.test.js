@@ -159,6 +159,22 @@ describe('favorites', () => {
     assert.equal((await call('GET', '/restaurants/3/favorite', null, token)).body.favorite, false)
   })
 
+  test('lists my favorite restaurants, newest like first', async () => {
+    const token = await loginAs('customer@sonic.ph')
+    assert.deepEqual((await call('GET', '/favorites', null, token)).body.map((r) => r.restaurant_id), [2]) // seeded
+    await call('PUT', '/restaurants/3/favorite', { liked: true }, token)
+    const list = (await call('GET', '/favorites', null, token)).body
+    assert.deepEqual(list.map((r) => r.restaurant_id), [3, 2])
+    assert.ok(Array.isArray(list[0].cuisines) && Array.isArray(list[0].hours)) // same fields as /restaurants
+    assert.equal('messenger_link' in list[0], false)
+    await call('PUT', '/restaurants/3/favorite', { liked: false }, token)
+
+    const liza = await loginAs('liza@sonic.ph')
+    assert.deepEqual((await call('GET', '/favorites', null, liza)).body, []) // only my own likes
+    assert.equal((await call('GET', '/favorites')).status, 401)
+    assert.equal((await call('GET', '/favorites', null, await loginAs('rider@sonic.ph'))).status, 403)
+  })
+
   test('each customer only sees their own likes', async () => {
     const liza = await loginAs('liza@sonic.ph')
     assert.equal((await call('GET', '/restaurants/2/favorite', null, liza)).body.favorite, false)

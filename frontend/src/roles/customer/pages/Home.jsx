@@ -6,7 +6,7 @@ import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
 import Input from '@shared/components/Input'
 import RestaurantCard from '@customer/components/RestaurantCard'
-import { getCuisineTypes, getRestaurants } from '@api'
+import { getCuisineTypes, getFavoriteRestaurants, getRestaurants } from '@api'
 import { formatMoney } from '@shared/utils/format'
 
 const ALL = 'All'
@@ -19,6 +19,7 @@ export default function Home() {
   const [search, setSearch] = useState('')
   const [cuisine, setCuisine] = useState(ALL)
   const [loading, setLoading] = useState(true)
+  const [favoriteIds, setFavoriteIds] = useState(() => new Set()) // restaurants this customer liked
 
   useEffect(() => {
     getRestaurants().then((list) => {
@@ -26,9 +27,14 @@ export default function Home() {
       setLoading(false)
     })
     getCuisineTypes().then(setCuisines)
+    getFavoriteRestaurants().then((list) => {
+      if (Array.isArray(list)) setFavoriteIds(new Set(list.map((r) => r.restaurant_id)))
+    })
   }, [])
 
-  // Filter by search text (name or cuisine) and the selected cuisine chip. Open restaurants first.
+  // Filter by search text (name or cuisine) and the selected cuisine chip.
+  // Order: the customer's favorites first, then open before closed (the rest keeps the API's order).
+  const rank = (r) => (favoriteIds.has(r.restaurant_id) ? 0 : 2) + (r.open_status === 'open' ? 0 : 1)
   const query = search.trim().toLowerCase()
   const visible = restaurants
     .filter((r) => cuisine === ALL || r.cuisines.includes(cuisine))
@@ -36,7 +42,7 @@ export default function Home() {
       (r) =>
         !query || r.name.toLowerCase().includes(query) || r.cuisines.some((c) => c.toLowerCase().includes(query)),
     )
-    .sort((a, b) => (a.open_status === 'open' ? 0 : 1) - (b.open_status === 'open' ? 0 : 1))
+    .sort((a, b) => rank(a) - rank(b))
   const openCount = visible.filter((r) => r.open_status === 'open').length
 
   function clearFilters() {
@@ -103,7 +109,11 @@ export default function Home() {
       ) : visible.length > 0 ? (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {visible.map((restaurant) => (
-            <RestaurantCard key={restaurant.restaurant_id} restaurant={restaurant} />
+            <RestaurantCard
+              key={restaurant.restaurant_id}
+              restaurant={restaurant}
+              favorite={favoriteIds.has(restaurant.restaurant_id)}
+            />
           ))}
         </div>
       ) : (

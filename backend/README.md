@@ -88,6 +88,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/restaurants/:id/reviews` | anyone | → review rows; 404 `not_found` if missing or disabled (`getRestaurantReviews`) |
 | GET | `/api/rate-settings/current` | anyone | → latest rate with `effective_from <= now()` (`getRateSettings`) |
 | GET | `/api/menu-items?ids=1,2,3` | anyone | → items with `restaurant: { restaurant_id, name, description, open_status, is_active }` (`getCartItemDetails`); error `too_many_items` (> 100) |
+| GET | `/api/favorites` | customer | → my liked restaurants (active only, same fields as `/api/restaurants`), most recently liked first (`getFavoriteRestaurants`) |
 | GET | `/api/restaurants/:id/favorite` | customer | → `{ favorite }` for the logged-in customer (`isFavoriteRestaurant`) |
 | PUT | `/api/restaurants/:id/favorite` | customer | `{ liked: true|false }` → `{ ok }`; errors `invalid_liked`, 404 for a disabled restaurant (`setFavoriteRestaurant`) |
 | **Customer addresses** (module 2) | | | Own addresses only; someone else's address → 404 `not_found` |

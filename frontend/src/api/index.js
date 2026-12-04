@@ -62,6 +62,9 @@ export async function isFavoriteRestaurant(restaurant_id) {
   return result.favorite === true
 }
 
+// My liked restaurants, most recently liked first (same fields as getRestaurants).
+export const getFavoriteRestaurants = () => api.get('/favorites')
+
 export function setFavoriteRestaurant(restaurant_id, liked) {
   return api.put(`/restaurants/${restaurant_id}/favorite`, { liked })
 }

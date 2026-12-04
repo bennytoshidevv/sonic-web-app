@@ -472,6 +472,17 @@ export async function isFavoriteRestaurant(user_id, restaurant_id) {
   return favorite_restaurants.some((f) => f.user_id === user_id && f.restaurant_id === restaurant_id)
 }
 
+// The customer's liked restaurants (active ones only), most recently liked first.
+// Same fields as getRestaurants, so the page can reuse RestaurantCard.
+export async function getFavoriteRestaurants(user_id) {
+  return favorite_restaurants
+    .filter((f) => f.user_id === user_id)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .map((f) => restaurants.find((r) => r.restaurant_id === f.restaurant_id && r.is_active))
+    .filter(Boolean)
+    .map(withDetails)
+}
+
 // Like (true) or unlike (false) a restaurant.
 export async function setFavoriteRestaurant(user_id, restaurant_id, liked) {
   const index = favorite_restaurants.findIndex((f) => f.user_id === user_id && f.restaurant_id === restaurant_id)

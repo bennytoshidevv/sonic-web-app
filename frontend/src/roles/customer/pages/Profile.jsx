@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import {
   Bike,
   Briefcase,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Heart,
   House,
   KeyRound,
   Landmark,
@@ -375,10 +376,25 @@ export default function Profile() {
           Settings
         </h2>
         <div className="overflow-hidden rounded-xl bg-white shadow-card">
+          <Link
+            to="/customer/favorites"
+            className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-sonic-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sonic-blue"
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <Heart className="size-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block font-display text-small font-semibold">Favorite stores</span>
+                <span className="block text-small text-sonic-muted">Restaurants you liked</span>
+              </span>
+            </span>
+            <ChevronRight className="size-5 text-sonic-muted" aria-hidden="true" />
+          </Link>
           <button
             type="button"
             onClick={() => openSheet('password')}
-            className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-sonic-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sonic-blue"
+            className="flex min-h-16 w-full items-center justify-between gap-3 border-t border-sonic-border px-4 py-3 text-left transition hover:bg-sonic-bg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sonic-blue"
           >
             <span className="flex items-center gap-3">
               <span className="flex size-10 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue">

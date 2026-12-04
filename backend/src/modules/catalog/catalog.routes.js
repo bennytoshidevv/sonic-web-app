@@ -141,6 +141,19 @@ router.get('/menu-items', async (req, res) => {
 
 // ---------- Favorites (customers only) ----------
 
+// GET /api/favorites -> my liked restaurants, most recently liked first (getFavoriteRestaurants)
+// Same fields as GET /api/restaurants. Disabled restaurants are left out (customers can't open them).
+router.get('/favorites', requireAuth, requireRole('customer'), async (req, res) => {
+  const { rows } = await query(
+    `${RESTAURANT_WITH_DETAILS}
+       JOIN favorite_restaurants f ON f.restaurant_id = r.restaurant_id AND f.user_id = $1
+      WHERE r.is_active
+      ORDER BY f.created_at DESC, r.restaurant_id`,
+    [req.user.user_id],
+  )
+  res.json(rows.map(forCustomers))
+})
+
 // GET /api/restaurants/:id/favorite -> { favorite: true|false } (isFavoriteRestaurant)
 router.get('/restaurants/:id/favorite', requireAuth, requireRole('customer'), async (req, res) => {
   const { rows } = await query('SELECT 1 FROM favorite_restaurants WHERE user_id = $1 AND restaurant_id = $2', [

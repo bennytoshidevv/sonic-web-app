@@ -1,0 +1,405 @@
+// Menu item photos from the team's Google Drive (the same folder as sipocot-menus.txt), matched to items by
+// looking at each photo (the Drive file names are only numbers). Used by: npm run import:photos
+//
+// Format:  # Restaurant   ## Category   Item name | Google Drive file id
+// "Item name" also covers its size variants: "Avocado Milk Tea" = "Avocado Milk Tea (16oz)", "(22oz)", ...
+// Photos that were unclear (look-alike variants, mislabeled folders) were left out on purpose: staff can add them
+// on the Menus page. https://drive.google.com/drive/folders/1buGCbSJNatIB3eh40Q7KzRIvzmRotTuf
+
+
+# Jollibee
+## Family Super Meals
+4-pc. Chickenjoy Family Box Solo | 15DpDFdKnMZLYkOr2VfiFxjqNionqwg84
+Jolly Spaghetti Family Pan | 1lWvwL_BYrdlvv0tvN-JME3y9k1sIkWWm
+Peach Mango 6 Pies To-Go | 1avKYx-QJw3tTBchKSJxLlOGq7wIeYQzY
+Yumburger Family Savers | 10GorgQL6XvU5B_vbMWOT8ObK5LDEhnkM
+Burger Steak Family Savers | 1N9TIwTWiqiAHjkxTerHrDGpi_vmqA58y
+4-pc. Chickenjoy Bucket w/ 2 Rice, 2 Sides and 2 Drinks | 1EOiJlcjpcYy7ko-S1Bq4yXHMDqgzY6-8
+6-pc. Chickenjoy Bucket w/ 3 Rice, 3 Sides & 3 Drinks | 1dSt9T_leYRiJOtLMXwCuHJVXm_qfmjiV
+8-pc. Chickenjoy Bucket w/ 4 Rice, 4 Sides and 4 Drinks | 100CpLKtUJmDxRHtVT72rn5DH4cMMaLsg
+6-pc. Burger Steak Family Pan | 1Rl_njdgzh42q_odEANjrI-HlJmdzdhWQ
+8-pc. Burger Steak Family Pan | 13IOPH0E3wIOlCih35Ce-4w_OBiPEawVH
+6-pc. Burger Steak w/ Jolly Spaghetti Family Pan | 1MhRBP6wCgdJQ8MQ7NTJ4T5s91dWEn8bC
+8-pc. Burger Steak w/ Jolly Spaghetti Family Pan | 1xl4uKasnBUdDxLxLmN_nkVcWwVUICR0V
+6-pc. Chickenjoy Solo | 1XI8K6qdDetd_CI519z1P6J423IwDrgFG
+8-pc. Chickenjoy Solo | 1OiA865t-FLE7UhihNC3fgzLMNI3C8WNZ
+6-pc. Chickenjoy Bucket w/ Jolly Spaghetti Family Pan | 1xMl_my8341DfO28mIlmkZ8LdURApD_DC
+8-pc. Chickenjoy Bucket w/ Jolly Spaghetti Family Pan | 1zBmXt2RHBrqQbWqsoINP_0N3ZJwryXu0
+6-pc. Chickenjoy w/ Rice, Jolly Spaghetti & Drinks | 1h1PZxBCtCLvvIE5IXzdPie9DHKwmysPT
+## Chickenjoy
+1-pc. Chickenjoy Solo | 1kcpLQb9lOje9go6KMxwmLtPLhdwDq9tM
+1-pc. Chickenjoy New Spicy Solo | 1hxzcp8G_LMO9f5lDzcHNUdBtB1VJbnBV
+1-pc. Chickenjoy w/ Drink | 1qN281gYb5dUlgd5SsZRRTxhIrvW4_Y4W
+1-pc. Chickenjoy New Spicy w/ Drink | 1T3csfs0tzvsH6gDyv5Ysjzs0-K_a1la7
+1-pc. Chickenjoy w/ Mashed Potato & Drink | 1m_UgPDuhrMos_POJ7XciSpNA-w0z5vHQ
+1-pc. Chickenjoy w/ Mashed Potato | 1yC53EmRXMCivJ5cKhfcr2SgY7aKUjbHj
+## Chicken Nuggets
+10-pc. Chicken Nuggets | 1z3IQ0RQcBHNjgy9zEgkL3CIXGhLgfwqW
+6-pc. Chicken Nuggets w/ Fries & Drink | 1AZtVTGSBelx_D4ycEeTb1UdCOFwluDDe
+6-pc. Chicken Nuggets | 18FlM2SLm_HwyZm6D0yx3gZlTeMUAtaLt
+## Burgers
+Yumburger Solo | 1cZTY69FGFTshLzFyXtRKOPj2KfZatE9_
+Yumburger w/ Fries & Drink | 1K-uu777ZrAXQ3NWzHVd0gCrBHgVZL4F0
+Yumburger, Half Jolly Spaghetti, Reg. Fries with Reg. Drink | 1c8Q_IPEB0FBMv32zFNHcu76YJnJGKJfA
+Champ Solo | 1aAaX3o_ZfBlSTDjg4AmorGQGXwoYK0xo
+Yumburger w/ Drink | 1ZWyMDJ8X5wfCj9XZuPhTrSe3NbTLsH_G
+Champ w/ Fries & Drink | 1k1nOi4UCCkRTYqC6o8_RxUwk8a7bK9Tt
+## Jolly Spaghetti & Palabok
+Jolly Spaghetti Solo | 1VyjwSI-O_j2q0EcNk-P5HMwE3n5UkKuf
+Jolly Spaghetti w/ Drink | 1MpyjwcnfarexWKkrR28vUHsLjS9oOnP9
+Jolly Spaghetti w/ Fries & Drink | 1aK-r9sIRxhZLFvaGGkecIQcVZ63MWVhy
+Jolly Spaghetti w/ 1-pc. Burger Steak Solo | 16Tq_GSgi-SG_MZhEnBbzWrOLLfYcsHCk
+Jolly Spaghetti w/ 1-pc. Burger Steak w/ Drink | 1fHgx1ffPNQSwl7kKKkdGblJVa1739SFi
+1-pc. Pepper Cream w/ Jolly Spaghetti Solo | 1fb-5OGgSn0vd33aBSK4pa04c1Ku2kX3n
+1-pc. Pepper Cream w/ Jolly Spaghetti & Drink | 19mdrl-w9pHyYWidugW-BAq7mCFjH7OKO
+## Burger Steak & Chicken Fillet
+1-pc. Burger Steak Solo | 19z3DDXjB2ao7So3j01PyY3FAHhcCdHLS
+Pepper Cream Chicken Fillet Solo | 1qH3UpXhOHqmtv0sVWteHBXdwJskrwUJ5
+Pepper Cream Chicken Fillet w/ Drink | 1kxMcgEzNZUwTAyaQuJbVU1jFrntoZBcK
+## Super Meals
+1-pc. Chickenjoy, Half Jolly Spaghetti, Yumburger, with Rice and Reg. Drink | 1tF_7rtQlbO2x1j4hz55Q3ZYfjAz2jiAS
+## Sandwiches & Savory Pies
+Cheesy Classic Jolly Hotdog Solo | 1lDeg2llWbb3XxNs7TEWiCi-qDtpB4Sut
+Cheesy Classic Jolly Hotdog w/ Drink | 1KpswV_5jxDiRHFlQLKxwvcWxAN1YOvr0
+Cheesy Classic Jolly Hotdog w/ Fries & Drink | 1UZDhPfzf6-W2gO4SJ0WKz94MLOxL0FYh
+Creamy Ranch Crunchy Chicken Sandwich | 10q1hbjM89QNOGfma3nIiuEKL-nXEqR7W
+Creamy Ranch Crunchy Chicken Sandwich w/ Drinks | 1B0eiMXyFmzTSTbDJZot8r3DQy-dbimPy
+Creamy Ranch Crunchy Chicken Sandwich w/ Fries & Drinks | 1KCg-c9-rRYHnfDhHDdVC0PoorrCakI7T
+Tuna Pie Solo | 1OeIxIXiKVVuy8uDmg1XRe-mc4PvBek4I
+Tuna Pie Trio | 1AnSVxd5sTTi_j8O_dE2sZXOEkO5WVRFc
+Spicy Tuna Pie | 1lLikSVfHXc7FdWA_GoFIlAG7ro0xRR3s
+Spicy Tuna Pie Trio | 1REzRKTp29F3DcW4dIPKF31oscaJfhZf1
+## Fries & Sides
+Jolly Crispy Fries Bucket | 1cLX8UHcREeaw-f69l0YU3CoYTFexSKoe
+Jolly Crispy Fries Regular | 19LSyBZgJUZwf4cjGVYdCpsgN95oqG-GG
+Extra Rice | 1J6ZvfgmN4FG1p2Nz8dJDdmzpVFfqVfQ0
+Chicken Macaroni Soup | 1WnD6tHh_sTWjcG-fD9FKZ29yCoFitGDS
+Extra Chickenjoy Gravy | 1jLmhHyg56MBUzSVCI_0epaKdtO9e08rf
+Mashed Potato | 1gJNCk5_HZtnUK2mvWPhHFA59bRR0dz6_
+Bucket of Fries w/ 3 Choco Sundaes | 118boauaILAeYLBTKZdys6eJJwbXrX41T
+Bucket of Fries w/ 3 Coke Floats | 1ogJYVw6YiPWKvNj6b8PPk3MVWnTWIitG
+Regular Fries w/ Mini Choco Sundae | 17b9H_qIqPvfkoYn7xmiXu2GSZdpF1YKF
+Medium Fries w/ Choco Sundae | 10ywr7qQQawsf8nE9XlGWyLj8q0JzZgfj
+Large Fries w/ Choco Sundae | 1mkshVmT7GXxqYH_6XjX-oToU1vpF608p
+Regular Fries w/ Coke Float | 1gxI-RBFoGJXRNSZ29Wt48NXvMAaAovMj
+Medium Fries w/ Coke Float | 1vKriO6SGTg9GK39sYpmG6rKg1iWAx4hW
+Large Fries w/ Coke Float | 1c5cxdwNKWoTKEJh-nCesG-yv0m6DmtCs
+## Desserts & Sweet Pies
+Chocolate Sundae | 1eQckXdqoNQFsoGQr4VttA2L6flW2j8rC
+Mini Chocolate Sundae | 1s0vPHFo6rKTbOKn57IQKyxQE9oc13Yx1
+Peach Mango Pie | 1JbVmx1JoeeB4cSj-cwQZmVl21GULshUL
+Large Peach Mango Pie | 1UeYFbnsedyeeI2khPfhGCNqQPE_TXrn2
+Peach Mango 3 Pies To-Go | 16HVaGlo6BDile1jENBYaoHicaAJnRRd-
+Large Peach Mango Pie 3 Pies To-Go | 1bb7kpLscbxxZkVJ5Se1X86C9mRNm1XGq
+## Beverages
+Coke Float | 1F1i0g7bTuc5PduVNB4_12Wk-Od7dKET2
+Iced Mocha Float | 1nU4pabX-CCgKEGvxgwyQ6NCkAIbT2jNE
+Iced Mocha Regular | 1L1P-ad0Boz2jn_7rf4Ven8wXBRoydSEZ
+Iced Mocha Large | 1UI9aqItbdftPb8zZVVEA5lL2sIIZfrRh
+
+# Biggs
+## Chicken Meals
+Chicken With Macaroni Salad | 14zZ5MuBei2V6W4tNeZuoA-gAMXCLIsGe
+Biggs Chicken | 1TZGYyP_3LIyYMsQ7iEx2LmZTYFmSNaru
+Biggs Cajun | 1SKPFAYrT9dF8zLPJfUp6Xay3rzdKz3TH
+Bigg Deal | 17uox2_yrvH9bjuXGR4aBMmJ1YKPMS3g_
+Chicken and Kebab Meal | 1YpU84FLvjptc3H2zyAjuaWWQTP465YHb
+## Chicken Sizzlers
+Creamy Chicken Ala King | 1z1koZjGaAv_HoSyZuDbUs3v_ui8xbCam
+Garlicky Mushroom Chicken | 1LQYh2aOeu5XWB7O1bIP7ttlOZ2Qeyc2i
+Cheesy Cajun Chicken | 1GfQR4unReR73oTTLaFOOwpudhdJqPcmk
+## Chicken in a Box
+Chicken in a Box | 1n1TYpcmI5lMivCrw7yqkSbDDExBlFv6P
+## Classic Meals
+Pork Cordon Bleu | 1bn5S-jsoIyppnkqB2c7jYd0J15NEYqs_
+Ribs & Smoked Chicken | 1VxbiX0oP4APTrG4TC1hGW9KIlEsqAJTN
+Smoked Chicken | 19z8bxwTWAgTZRQdvNjxDQi5ZoURlpKol
+Baby Back Ribs | 1jceBRzpZo1iL268q0MVGBnbYKhdLAswR
+## Breakfast
+Beef Tapa | 1Ts4ZQH0c4MG9f4g4yyCs6NK3xLFJ-Co_
+American Slam | 1UExLA4Gx2yIK3JFwVdqmfq-HrhufJNwT
+Goto | 1t8mTyCpGnXCMapNwSu-OEg0Zep3ni5t_
+Goto with Egg | 1IdQcqo-2qS_iuyRVW-QkOJfbfXaYIrpY
+Tocilog | 1bWD_uM6YH3bZqN-_sdZtTHgIN4YaDcjk
+Franks and Egg | 1Dvvs9xbsxa93pgN2jrOu4qZIVNcLBpLW
+Country Breakfast | 19x-6884gk-iH1YRT1DPEQL0kwEcj0xw_
+## Pasta
+Bigg's Spaghetti with Pizza Bread | 1DINvG_4qVmYMddjB_9PiBsdHuS1roaWJ
+Bigg's Spaghetti with Chicken | 1KLryx602vb7IIza-gOWy9pj27l7cOihY
+Bigg's Chicken, Spaghetti And Pizza Bread | 1-PUAI8kh1FyBfGGOfl5H16VubAsJ0w2g
+Bigg's Carbonara | 1XF1pkWd5XawOBYV0n1vRKoG_D0pqyK0i
+Bigg's Carbonara with Pizza Bread | 1T83klx2-qoU112bkDQFnWOy-gtV6YlzQ
+Bigg's Carbonara with Chicken | 1UGkA0F4R7SK3hazu_RjGbbkwLQmJPJtu
+Bigg's Chicken, Carbonara And Pizza Bread | 1E_UGHXo4hNniUlgBYnoTVy-Yr1L8cqtd
+## Burgers and Sandwiches
+Tower Burger | 12L6gwMCdMVd9Pdqy98KnCJljUyrDH8rj
+Extreme Supreme Burger | 1fogpqDw0EN4ktbIoFUmNwSF-CxmI0cJt
+Bacon Cheese Burger | 1b8wTe641r5LWRydzoO4SMV6y7Qt0naJT
+Cheesy Burger | 1FaSCn8abAjWYhgAYAdruskuPgUK1pUry
+Classic Burger | 12Ne2LGTdpZMDgwu8tGbQNyXTJmuGuoFU
+California Tuna Sandwich | 12sq2kiqUWbzwC5VxcICUZtYCevHRR8xb
+## Salad Delights
+Nena's Harvest | 1un5UVozhWjFbCzXmnIhgWGjhA13N-yVt
+South Western | 1la_cEIDnzudTFwmmKgv7gT1wOimnxgeL
+Creamy Macaroni Salad | 1F55ppfxp7p4pVawOOOIP1RuHjBSNSppt
+## Snacks
+French Fries | 1m7xHCaMMe1yJfrUFd--oNT9W6jDPKq72
+Tokwa't Baboy | 16IDORi1YC1jhYdAzgjFK7gqkulmrCVxH
+Biggs Sampler | 1iLRqea6nLoYktQ8NH8PYTIKe5NaCdaOq
+## Beverages
+Rock n' Roll Iced Tea | 1UqOnzumwi9p-gbsHBI06nKkpAVIy0xJA
+Pepsi In Can | 1LHLY9gwZAWniEyUZxZQNQHwLOsL0rBrd
+Pineapple Juice | 1zLHzS1ftakUN--aWlALhjpsePTeeQXSi
+## Shakes and Coolers
+Cookies N' Cream Shake | 1mRD3IKOrYsS4gywZCfWmVLYkIFCQ8JSP
+Ripe Mango Shake | 1XTvt6uFjymurMoeMIUJabDdz_1t84ziP
+Mango Graham Shake | 1xrFUK4S3TTjOnChfX4HsBkl2GWR8kzOS
+## Desserts
+Berries Cheesecake | 1zWFOSkFKbE5L4Gn6ZUX8H50zu0c63YUK
+Carrot Cake | 1kSZnLum-oalHl1ac8zcOaYiV8NXIuzZW
+Psychocolate Cake | 1wNPCSwPPkvuGhSBPocvJ7luQfFaxKZ5w
+## Top Siders
+Kimchi | 1Hnmfi_u2wlSJCtzQgW6hO2y8p3qkkHzH
+Oriental Salad | 1smkJW4qoML5w70WwtNq_lJFFAQUiSLJg
+Coleslaw | 1mtnEhtmp1xvxmeicxNkGaDJeVasBSeAu
+Mashed Potato | 1Hpe15a9wMaxt-NyGunG2dwtC6JsLaQHV
+Macaroni Salad | 1Mes9nKD7f3f6ztCTSBINa6opQ9shstUG
+Vegetable Medley | 1ny0p85uwSUKXSvewJ1RoehRFeLaO_bBm
+
+# Chowking
+## Promo Offers
+Chowlebration Fried Chicken Lauriat | 1zXjQtq0bqRuoAl0RY4mmR74ywnLyc-8t
+Chowlebration Bundle Lauriat for 2 | 1M-1uGYqxFdMY7R52q76z63fm_rbdDN6j
+Chowlebration Pancit Canton Platter for 4 | 14LlH-WZgvBHp-O_6h3IS9IMsnYyhcqDW
+Chowlebration Chao Fan Platter for 4 | 1Qic2E_anMfHPX158RKYqBeM1NxbyPE5P
+## Bestipid Sarap Combos
+Bestipid Chao Fan with Drink | 1Cl7bwz9WjVQfa5vqmKdfZlCA-SILWpQp
+Bestipid Chicken Chop w/ Drink | 1cAD_vQHBXN8gJin8Tr_vc-iGOmiug1xl
+Bestipid Wonton Mami w/ Drink | 1ZLmEmyve_FXpBOVTor0zaSbOKkbayUsl
+Bestipid Siomai Chao Fan w/ 2 Sides | 1DyZ_a-QKkvSr8zKCle8wKxuuJZohn2YD
+Bestipid Chicken Chop w/ 2 Sides | 1SbUH5VIu03M7W3i_iIqpZX2DVU2KCwO_
+Bestipid Siomai Chao Fan w/ 3 Sides | 1Ig7ShusBJzEh_9xyFK_eBBCx4DY1reZZ
+Bestipid Chicken Chop w/ 3 Sides | 1jDujV1Hsqxx_JUna87FsMd33UqrmVa1L
+## Good For Sharing
+6pc Chinese-Style Fried Chicken | 1NtTaF6JOwHtGluqBrBD_Ovh3NOl4xW3V
+8pc Chinese-Style Fried Chicken | 1FppVkcYFi4UXphJyFjg343EolXTBcdyf
+4pc Chicken & Chao Fan Platter for 4 | 1znUxFpROlbUFdyiIDNL0hPXcrUO7VDQC
+Siomai Chao Fan Family Platter | 1rDP05wjLfBnQdKefE1qxgy74dxhpdSnN
+4pc Chicken-Chao Fan Platter Bundle | 1tEaUFrgGz7bR8SeIeCaz6elUR8zghxly
+## Lauriat
+Chinese-Style Fried Chicken Lauriat | 17mkw7uWyrD6CqiEcWAobvgfUran6EZe9
+Chinese-Style Fried Chicken Lauriat with Drink | 1qUfOp6JPxMFrS3Rl1v9xm7pHFFvzJhKV
+## Chao Fan
+Pork Chao Fan with Drink | 1QmB5ZjCoXIeM6-jKLhFdGTv8PK7Ii4R_
+Chao Fan with Fried Chicken & Drink | 1wumDSB6_a0zB-dYCWS2eb5SuIWmGBULS
+Spicy Chao Fan with Fried Chicken | 13sTgMmcROHX2Q-UCdoQZ_ZCmUdiCtf94
+Spicy Chao Fan with Drink | 1ap-FMibB8SpHNqVN6TqyO4008zM-hOpl
+Siomai Chao Fan with Drink | 1Db7UvgGcKkRVjbPrSanIs35plo4Y0Deg
+Siomai Spicy Chao Fan with Drink | 1SumOh8hB5S3LOIfg5pZCIF2KOLZ6yfr-
+Beef Chao Fan with Drink | 1S1RZ8O72m8caYz9ovcLrEkIs211GL3JI
+Siomai Beef Chao Fan with Drink | 1LvFonlZH6BGVRRbuWlmSf-G7zDHmOILN
+## Fried Chicken
+1pc Chinese-Style Fried Chicken with Drink | 1KFX4ne1jDqkobG78KcbNXlQG5-0oBgTz
+2pc Chinese-Style Fried Chicken with Drink | 1IFculysg-zZE0PmwrA1rgRJb5mgXzjJd
+Spicy Chao Fan with Fried Chicken & Drink | 1lhoHhDZGFJYSh20jkCUFTvKMT9_KbngY
+Beef Chao Fan with Fried Chicken & Drink | 1gCEBfZRo4yn3A-BC-X8L11Nv9JDXo3jU
+## Rice Meals
+Creamy Chicken Chop with Plain Rice & Drink | 1RSakFkrWOSpvpMLSbXMy96zX4ZMMVxOL
+Creamy Chicken Chop with Egg Fried Rice & Drink | 14tz4ik3LUkEDFnPEV_X2F1swHozGag2_
+Asian BBQ Chicken Chop with Plain Rice & Drink | 1b8GBa_ipMP6ekYfUnFMVehrMIpy3IKkZ
+Asian BBQ Chicken Chop with Egg Fried Rice & Drink | 1gzANCsL4o4qlH6Tb36tZd0fAY9xPs5F4
+Gravy Chicken Chop with Plain Rice & Drink | 1G5aDRkzPG69ebh1HAhoRK-DG0ovjia_p
+Gravy Chicken Chop with Egg Fried Rice & Drink | 1Qse5wULCTaMz8x1F7Bm7DF5_9TrhK1MX
+## Mami & Pancit
+Beef Wonton Mami Large | 1Tp6QOOnOOe3NjVZ4XxtKcfN3P0SMvqXp
+Wonton Mami Regular with Drink | 1G_AwnfVRUhj8l9isxs1OrqHe-ZJ6KcEP
+Wonton Mami Regular | 1WnOaLDN80Qc0mxMfnpIJ-x-NBJXuEIyo
+Pancit Canton with Drink | 1sidg-9yzd9h9pLOemzpeJHiKdGnhOWx2
+Wonton Mami Large | 1nA2IL0BqOCYyvmN9ztdjH06c9yI5Q-nm
+Wonton Mami with Asado Siopao & Drink | 1drNG4pzdnDqiHO4Z2SoZlpi5zLgSWZUW
+Wonton Mami Large with Drink | 14S9GJ1s0bFp58PMxVGadaZxW_h6QHb9_
+Beef Wonton Mami Large with Drink | 1-kLuOLJafLa1vcAETguiPldZ8FAwc3BB
+## Siopao, Siomai & Sides
+12pc Fried Pork Siomai Platter | 1ewvvzYefeCvm6DToEE7-h5LFM3fL6zTc
+12pc Steamed Pork Siomai Platter | 1CMmnHlLDtuYp6dOqVaCw-EczV83gubEl
+4pc Lumpiang Shanghai | 17J0uCctahxzQ_Hb0kDWqFcAu4S-RCCYz
+4pc Fried Pork Siomai | 1WI513GIDOYk6xIKNLUh5GNspWhWgdPOd
+6pc Spicy Wonton | 19rX4vRlYKsb_PImigmoLMXpT0Fqjt5KT
+3pc Asado Siopao Box | 1X_RWH2kbvE0bbGJbvtAkQBizQmKa8VlT
+Chunky Asado Siopao | 1muaXUaXj6MGQDUSrT_dtKE4KHOsmU3Jo
+Chunky Asado Siopao with Drink | 13EfDyb-zud8wOYVOEKCqkshiET44h-v8
+## Halo-Halo Supreme
+Halo-Halo Supreme Small | 1I2dHu16pD0x231kRZDndTuG-wTIMGzy4
+Halo-Halo Supreme Medium | 1Iq-v9m21Kq7jRDw0Av-Fw5v5nxvRKSbh
+## Milksha
+Chicken Chop & Wintermelon with Jelly | 16qwf4EFpNvKQBll4is1tbgQC0nDtGfsM
+Chicken Chop & Peach Fruit Tea Jelly | 1xJlrnh8K97pPidy41HhHvY4nwdrGcHSk
+## Drinks
+Coke Zero Regular | 1udO9Ckyko3J5g4AKrI3oluBUN9bsrCh8
+Coke Zero Large | 1RgodP8l3B6BdYr9wm9LkrmQVgPBC5iLb
+Coke Regular | 1htlphKBlP7EVh2Rq94BQ-9xCQLbrz6_b
+Coke Large | 1eWC4kJ0dm70fqIBLSVkrgJJ8HerjUjZs
+Sprite Regular | 1YB69zI8V1zZEBCI-tHDFAV9-pV8zx40q
+Sprite Large | 1tDYNXnpRlxfvfQZ9-dhlG7wG8fhueiQ2
+Iced Tea Regular | 1AadGo1Dj4B62vDY7jtmXba-hQoVaIlkH
+Pineapple Juice Regular | 1J5sn_qdEOAEqtysMhMqXBJBia8XBQkST
+
+# DailyJoe
+## Hot Coffee
+Hot Spanish Latte | 1AAb1ABusG51bXgIJPSVMX1JkE5iYMzYX
+## Hot Non-Coffee
+Hot Matcha Latte | 1KBx49Qggvz4xpC7z-98zZAYDa33Enqb0
+## Iced Coffee
+Iced Caramel Macchiato | 1Mimrl2RaSt7CvMz2XX-CpMnlIrXPR430
+Iced Vanilla Americano | 14jvvwXSqBHSvG8FDJaZFA-5A9-h8MLvz
+Iced Mocha Latte | 1vbJ39Hm0Fgg40nKdKhlSGUNu9ugGEt2V
+## Iced Non-Coffee
+Iced Matcha Latte | 12lSy0ZNtGWFcQUd2JjHjf154c0TsT4Bz
+Iced Ube Latte | 1z-Q77Wu1IzhpySewiGf8xYmF3cqxih6x
+Iced Strawberry Latte | 108IuQoQuMiPnBZjzzRYp0Ytn18jR5anp
+Iced Matcha + Oat | 19Lk-H9I7rfuZRPPlnPePHrZS8rZzXXpv
+
+# Goldilocks
+## What's New
+Luscious Gooey Choco 9rd | 12YneDB47iZGxx1nSg966ypgxZ4ARmmbP
+## Cake Rolls
+Classic Choco Whole Roll | 1TcRDcWI3bvoULDJvDSJ1ct8aFPl5TXGI
+## Snacks
+Chocolate Chip Cookies | 1bej7Kn4aAWlwTYGRw_yVJjAlnyhRnY6P
+Raisin Oatmeal Cookies | 1Wfk5vNX1LYxzB6Hxn_4viwoay12ysj0q
+Cathedral Window Singles | 15BmZVGJPN4Y3haZjV_FtxweAH-T_OwEt
+Classic Brownies 4's | 1R6Mq4NoycCumJdFStfKCGG6GhRiNMKUg
+Pizza Bread Creamy Spinach | 1vqh25A3ggeXgq7CVmmOLkKkJmLIoI_gJ
+Caramel Popcorn Big | 1kDaCbhlwC2oFnC4hZhteo1zdx4SDHGay
+## Pasalubong
+Classic Puto | 1jYV7BTuOijjwez9OisCgiaNuXlB6Nq2T
+Butter Puto | 1Uv7XCFgM4Jrnh4hI60AulfdWmEni4r1a
+Ube Cheese Puto | 1X-f1ULkSR1vsGTkL-vRVIzoPcgkpq6_k
+Cashew Polvoron Box | 17tzTViaC_ZHdRim4zhWIyX1Yq-WKUeOZ
+Assorted Polvoron Pouch | 1CeNtFa9_p2zOZkB82gMkzjeMepvE6xlJ
+Cookies And Cream Polvoron Pouch | 1mhfbGPhNOiBUtEbrs_Ls0V182sYixe3-
+## Pinoy Deli Food Selections
+Pinoy Deli Pouch - Dinuguan | 1DCr2oK0JYFqBPhZe5_H-X1FoM6YoCNKH
+
+# McDonald's
+## Group Meals
+6-pc. Chicken McShare Box | 1E49bM3K1g0SDCkKoWM8Xc8grk-Wkfzdj
+8-pc. Chicken McShare Box | 1QDnLaB8uvBA9ANkAG1yAzkiS37jmZR8x
+6-pc. Sweet BBQ Glazed McShare Box | 1jGS2ytqTVdIv8-JpU53CnGtjA40Couas
+8-pc. Sweet BBQ Glazed McShare Box | 1g4o_BZPrN5Sv3eOnE8KXoM8MRf3P-gpU
+McShare Bundle for 4 | 1Lclpc45pKz0Swaf3YK1NC8oqxurWuCJm
+McShare Bundle for 3 | 1Dkux83yWCI2xJn-yWUqsShG4P2Lgrd3e
+## Chicken
+1-pc. Sweet BBQ Glazed Chicken McDo | 1tXqBnPLyQ_btM4RERPCP7mcBjT1X2KWu
+2-pc. Sweet BBQ Glazed Chicken McDo | 1tyHL9VL97FtJMGDhNGwYZ6yhnyHZSF7_
+1-pc. Sweet BBQ Glazed Chicken McDo with Drink | 1ZCV9dkM61K3K0qa8tJbZ0yR_kt2cpU6n
+2-pc. Sweet BBQ Glazed Chicken McDo with Drink | 16L0kJGg30sGW0Ow0Sdxkk7zfzQSgljou
+1-pc. Chicken McDo with Crispy Chicken Fillet Ala King Meal | 1agAPolcKUyCyzjZmou-3l9B6_X9XfV-5
+Mega Meal - Chicken McDo w/ Fries & Dessert | 1ti2S9PilkTcDvVH6qM0rJqjojeEYabMR
+Mega Meal - Chicken McDo w/ Crispy Chicken Fillet Ala King & Dessert | 1ldaHUTpGHpwBHKObnA-oskYEnRFZq5vH
+## Burgers
+Big Mac with Fries and Drink | 1pXAZSHraldP4JRkCjXLj-qctqqjMhMFR
+Yangnyeom Cheeseburger | 1kJDcrgzypqe4TXYK1SQSnd0gWo1CUMzW
+Yangnyeom Double Cheeseburger | 1lDjP95w8IejOYIoqsrwXnYqeHJfcBC7q
+Yangnyeom Cheeseburger with Fries and Drink | 1XCxcfHo4U6ToGKW0JgdAaIV1-WbAeXuG
+Yangnyeom Double Cheeseburger with Fries and Drink | 1yEImCrHN3G38aZ9OzlUm7sZNsZHkHB2O
+Cheeseburger with Lettuce and Tomatoes with Fries and Drink | 1CGS1zcc1VkY35xpE0qYdwuDMGxr_HOuF
+Double Cheeseburger with Lettuce & Tomatoes with Fries and Drink | 1Pw4FUix33gtNLUxkpF7mQzlq7WVt5wGA
+Cheeseburger with Fries and Drink | 11wmZfG55qbqAxYkdkWA_f-k94DQA61Dg
+Double Cheeseburger with Fries and Drink | 1mbpJSQI-GT7FPsHTCkEcvWe_p9znEvT0
+Cheesy Burger McDo with Fries and Drink | 19DnWS9fqXhhZgYAPWWWsuttoZ0GbNk4g
+## Pasta and Rice Bowls
+1-pc. Mushroom Pepper Steak | 1pMv9HIw92NGGaARQeBhcaaxpxHL2fk8M
+2-pc. Mushroom Pepper Steak | 1Ip_G9gApykaKtE6VSAprdPeRI7qYPS3z
+1-pc. Mushroom Pepper Steak with Fries and Drink | 15hUlSDsYNu3rtpm4BuWxtkFfcMChrm8J
+2-pc. Mushroom Pepper Steak with Fries and Drink | 1WGPxn6FmftNYf3UiKzSdv9nVgXRMCJv1
+## Happy Meal
+Burger McDo w/ Fries Happy Meal | 1JrQeWaKUseIlDIcSDCIaAUIZ18qY-mpG
+1-pc. Chicken McDo w/ Fries Happy Meal | 19Yums16_XBlWsPjdLj8Ii8Om3o2jLzM-
+4-pc McNuggets w/ Fries Happy Meal | 1Vnx5CWAMOxswQL7cx9zXJ-rDeVdoMOA4
+## World Famous Fries
+BFF Honey Butter McShaker Fries | 1dORZYeC10lBTjuHJ75vmKFcH1hqtDZi2
+BFF Galbi McShaker Fries | 1C1RZbY7JAIvJCXqVYVd8fJ3NBnbrQOoU
+McShaker Fries Medium Honey Butter | 1-u_6hWAVcRf9quHphoQ94W5crxD_b3gl
+McShaker Fries Medium Galbi | 1bhD_bhJQVniPVOYJ3xj34dbQOF6CI_2R
+McShaker Fries Large Honey Butter | 1TjMCKO8Ho9cMovaPt3hWJvb0ZdW0chBU
+McShaker Fries Large Galbi | 1GHQIYdpzVQdUmstIyEicq9bG1ZBn8fHp
+Medium Poptato | 1hf3Af_j2844xdkqGvpKO5OyJEPPG_K9G
+Medium Honey Butter McShaker Poptato | 10G82Ac1Ih4eUkSWgQg1XiwMqfpiO_6EE
+Large Honey Butter McShaker Poptato | 1cAyZzKGS3HkTmz41qfIGaZDYMtZ8U2sd
+## McSavers Sulit Busog Meals
+Sulit Busog 2-pc Golden Curry Fillet Meal | 1_TlH8TZJy_Ac4ZfHisIYh2GXvxDHzWbU
+Sulit Busog 2-pc. Crispy Chicken Fillet Ala King Meal | 1uTerFJFJeC2VaS4ks6WHA88rMNjBQy3O
+Sulit Busog 2-pc. Crispy Chicken Fillet Meal | 17wkuTVJvZ85c1N3_EBOtvvK483jWJQUe
+Sulit Busog 2-pc Mushroom Pepper Steak with Small Drink | 1nbGJJ0mgs41MqqK7VbdxefxDSZUNTZYP
+Sulit-Busog Golden Curry Fillet with Extra Rice Meal | 18u0uq4w6uZS_lcfSZX3VM7d1INuxXPeC
+Sulit-Busog Chicken Fillet Ala King with Extra Rice Meal | 1pVvJel5r0V_4_ZEauynnqdZ7Ae_hZW9h
+Sulit Busog Crispy Chicken Fillet with Extra Rice Meal | 1zk3_z02duQftfUNh6Zq2t-mrPawmWbps
+Sulit Busog 1-pc Chicken McDo with Extra Rice Meal | 14VD4kJ2JtFiziBbcQ-jmiFUtuZ3lLLG_
+Sulit Busog 1-pc Mushroom Pepper Steak with Extra Rice Meal | 1VZYuerVlD0IKZlPDfzSD3OsD81AY_8vQ
+Sulit-Busog 1-pc. Chicken McDo Meal | 1_VXb594DGFNl3ZcQTJc-qSUyrkxr-tn2
+## McCafé Drinks
+McCafé Cereal Milk Premium Roast Coffee Regular | 1YczTdi-kuOmZuWmepfCzwjF1I7qDEbWE
+McCafé Cereal Milk Premium Roast Coffee Large | 1Lekl7KGRlHzJCXJghu8PZDLZRrsx5uj2
+McCafé Iced Coffee Original w/ Vanilla Medium | 175m4HOUM1MRgSeHdlGZ_c6Sb-EAZOLCq
+McCafé Iced Coffee Original w/ Vanilla Large | 1znSmIhmtO24psEJPDbxGoDt7ajgswCQD
+## Drinks & Desserts
+Hot Caramel Sundae | 1b1NIPdKxl1Pt0gqGMFLMqxgFYRxYECBM
+Hot Fudge Sundae | 1LCt0nrPfi4aalUL7rvY3FcwmFEPSzX6D
+Taro Custard Pie | 1RbWzsCoxdFmTZ2JTuogufViWrCCz8VpR
+Choco Lava Puff | 1wJLNGVT03Mcigr74opvWdoMe6Y6G4YIl
+Coke Medium | 1BNj25q6SspriQwCa0ysyBuGi-FBJnfR1
+K-Melon McFloat Medium | 1J2yelBlQVpQe22oQcE6HKPEq4ENDPrd2
+K-Melon McFloat Large | 1H_sZoc5vb0qP8x27rPwoWrUZW6Jn7eb-
+McFlurry with Oreo | 1LpNp7DA2DdDBi_ly7mBIPEMGxj5BOMfd
+McFlurry Ube with Oreo | 1C7BuN_BO7s8nKf_e-9oHiLE1q9bc2lOw
+McFlurry Choco Pinipig | 15CYX7FxbVISwlAAt-vsjDQHrptDdEgZX
+## Add-Ons
+Extra Plain Rice | 14Sb6ABz5mFvWqruq13liFMZbK0iYDRuv
+Extra Cheese | 1_7x3M5rLiKrAgfVInIzy3GdnAHDS0wsB
+Honey Butter Powder | 1VUlUca7TbcjdsR7LTEDABWUP0yp-MxnE
+Extra Sweet BBQ Glaze Sauce | 1vYIlsd92k0yMKLBtkZCMJ7S6etBvmNR4
+Extra BBQ Sauce | 1c4_r-Q2UBI-eZ5tkDxY2HuogurK8Jw4B
+Extra Gravy | 14joZwMhzl53OYqVivDJCNL1iggedhaVQ
+
+# Mykz Burger Grill House
+## Burgers
+Cheega Bite | 1Znpxn3i0tShFy7nTK4jt6rBIBewNF_1Y
+Classic Burger | 1yL7LkRdn21oB_fXdUmxZQs-HbVWpSKJs
+Chickie Burger | 1EdZKqJtyeCB0Z0_ILVhFCnhWPvtif7_8
+Oh la Piña | 1w3nCVbcpIvBv8k0eZWZbDy7kTbD72bXr
+## Mini Burger Duos
+Cravy Duo | 1j2ld5wmwc14mbmAP3pm5WVE00lNV_nQW
+Cheezy Duo | 1ciek1KqJjsZpd80QkOhN0ffpxy3DOz2n
+## Hungarian Sandwiches
+Regular Hungarian Sandwich | 1jdoMsoj-c0QZSIY6p9Paw9orRXZQdlCt
+Bacon Wrapped Sandwich | 14tWO4gPYUTy9U7QQvncyDbkSdwiL3_Nm
+Aloha | 1KGQQkBUA7-x9J2oc8XWW3tZh2lFjZ0sR
+Cheez Buff | 1zKOdsXyUhjrxlr6eGb0hpnny3-4xrc-_
+## Sausage & Rice Meals
+Grilled Hungarian with Rice | 1rXyfsv7luckCbJxR94ZOQPimH7DL9e-0
+Lumpia with Rice | 1FUM1vTIw7oraypnJEXfuHW1q-2fiR-Ok
+## Snacks & Sides
+Lumpia Bites Platter | 1GZVZAIrokMvNdsC3CuCCWrAnM4on67Vy
+Plain Fries | 1zdsDiM26Gw7qLufnt-IAT0MWkXIU3N0G
+
+# Potato Corner
+## Flavored Fries
+Mega Fries | 1VWFW85un1Ula51_ZfKjlGqydrqLa3xKL
+Jumbo Fries | 1N_w8j8-X4ga9KowMb9GDwZzOOSSMoMSY
+Giga Fries | 1xhhhqTcnc1SthR61baIpUYFm15wzZNva
+Tera Fries | 1tH1CpRd8R9U3ILqgjFIgLjvheWaAaJ9z
+## Chicken Fries
+Mega Chicken Fries | 16_bczih_Oh8HKjh96oIudxwQDu5RptsT
+Mega Chicken Fries w/ Korean Sweet Soy | 14ohTwRyFyznvU6qiQMsEMz0q2yK3uuyj
+Mega Mix of 2 | 1tNHlve1RSrvYNTRpNNLP1drShnBYLaDk
+Mega Mix of 2 (Fries + Chicken Fries) w/ Korean Sweet Soy | 1XjZIIp5p3sBHpGMlqWpnzi0OuO36NPjM
+Large Mix of 2 | 1BGlf7NYA8W6-Zt7AGubekKys6nx1f0W8
+Large Mix of 2 (Fries + Chicken Fries) w/ Korean Sweet Soy | 1Sk_D4ny_YA8uiGmDMbTdv2oS1y4Rkkkl
+## Crunchy Chicken Pops
+Mega Crunchy Chicken Pops | 1URubWuCTyqQKW7TxjVa70km6ThuPmZ22
+Mega Mix of 2 | 1wDVGDbB_OC77cAt6kCkX-tF5AWYacCxo
+Large Mix of 2 | 1EPUWE1zwbGBxFzAIbtODsZVqBcNT9Agf
+## Mix & Max Combos
+Tera Mix of 3 | 1BX4Wv6Xad9f_XsiiUIpyiEnyDujqCqwV
+Tera Mix of 3 (Chicken Fries) w/ Korean Sweet Soy | 1Sywgjx719bsM5CIOqzT03yrzIgoLFPzq

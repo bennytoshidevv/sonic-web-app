@@ -6,10 +6,7 @@
 //   npm run import:menus                 the backend must be running (npm run dev:backend)
 //   npm run import:menus -- --dry-run    only read the file and show what it contains; nothing is sent
 //
-// Options (environment variables, e.g. in backend/.env):
-//   IMPORT_API_URL   default http://localhost:<PORT or 4000>
-//   IMPORT_EMAIL     default admin@sonic.ph
-//   IMPORT_PASSWORD  default ADMIN_PASSWORD, or sonic1234 on a local API only
+// Options (IMPORT_API_URL, IMPORT_EMAIL, IMPORT_PASSWORD): see import-api.js.
 //
 // Safe to run again: a restaurant, category or item that already exists (same name, any upper/lower case) is skipped.
 // It never changes or deletes anything. A restaurant that already exists keeps its own details (address, logo, ...);
@@ -19,6 +16,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { api, key, login, uploadPhoto } from './import-api.js'
 
 const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA_FILE = path.join(backend, 'db/menus/sipocot-menus.txt')
@@ -81,34 +79,13 @@ function parseMenus(text) {
   return restaurants
 }
 
-// ---------- Talking to the API ----------
-
-const port = process.env.PORT || 4000
-const apiUrl = (process.env.IMPORT_API_URL || `http://localhost:${port}`).replace(/\/$/, '')
-const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(apiUrl)
-let token = null
-
-async function api(method, route, body) {
-  const isForm = body instanceof FormData
-  const res = await fetch(`${apiUrl}/api${route}`, {
-    method,
-    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...(body && !isForm && { 'Content-Type': 'application/json' }) },
-    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(`${method} ${route} -> ${res.status} ${data.error ?? ''} ${data.message ?? ''}`.trim())
-  return data
-}
+// ---------- Talking to the API (helpers in import-api.js) ----------
 
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
 async function uploadLogo(file) {
   const bytes = await readFile(path.join(LOGO_DIR, file))
-  const form = new FormData()
-  form.append('photo', new Blob([bytes], { type: TYPES[path.extname(file).toLowerCase()] }), file)
-  return (await api('POST', '/uploads/restaurants', form)).url
+  return uploadPhoto('restaurants', bytes, TYPES[path.extname(file).toLowerCase()], file)
 }
-
-const key = (name) => name.trim().toLowerCase()
 
 async function importRestaurant(r, existing, cuisineIds, count) {
   let restaurant = existing.get(key(r.name))
@@ -175,11 +152,7 @@ if (dryRun) {
   process.exit(0)
 }
 
-const email = process.env.IMPORT_EMAIL || 'admin@sonic.ph'
-const password = process.env.IMPORT_PASSWORD || process.env.ADMIN_PASSWORD || (isLocal ? 'sonic1234' : '')
-if (!password) throw new Error('Set IMPORT_PASSWORD (the staff password) to import into a non-local API')
-token = (await api('POST', '/auth/login', { email, password })).token
-console.log(`Logged in at ${apiUrl} as ${email}`)
+await login()
 
 const cuisineIds = new Map((await api('GET', '/cuisine-types')).map((c) => [key(c.cuisine_name), c.cuisine_id]))
 for (const r of restaurants) {

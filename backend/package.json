@@ -16,6 +16,7 @@
     "db:backup": "node --env-file-if-exists=.env scripts/backup.js backup",
     "db:restore": "node --env-file-if-exists=.env scripts/backup.js restore",
     "import:menus": "node --env-file-if-exists=.env scripts/import-menus.js",
+    "import:photos": "node --env-file-if-exists=.env scripts/import-photos.js",
     "db:migrate:v8": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/v8-to-buy-to-pickup.sql",
     "db:migrate:notifications": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/notification-types.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"

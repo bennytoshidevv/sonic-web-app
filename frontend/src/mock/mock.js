@@ -2,6 +2,7 @@ import {
   deliveryGross,
   gasAllowanceFor,
   orderExtraStoreFees,
+  orderFulfillmentType,
   orderItemsSubtotal,
   orderTotal,
   pettyCashOnHand,
@@ -147,6 +148,8 @@ export const cuisine_types = [
 // ---------- restaurants ----------
 // Dummy restaurants from the Stitch design. Replace with the real partner restaurants.
 // logo_url: put images in src/assets (or a URL) later; null shows a placeholder.
+// fulfillment_type: 'to_buy' = the rider orders and pays at the store with petty cash;
+// 'to_pickup' = the operator sends the order to the store by Messenger (messenger_link) and the rider picks it up.
 export const restaurants = [
   {
     restaurant_id: 1,
@@ -156,6 +159,8 @@ export const restaurants = [
     contact_number: '09171110001',
     logo_url: null,
     open_status: 'open',
+    fulfillment_type: 'to_buy',
+    messenger_link: null,
     is_active: true,
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-10-01T08:00:00',
@@ -168,6 +173,8 @@ export const restaurants = [
     contact_number: '09171110002',
     logo_url: null,
     open_status: 'open',
+    fulfillment_type: 'to_pickup',
+    messenger_link: 'https://m.me/sonic.demo.store', // PLACEHOLDER: replace with the store's real m.me link,
     is_active: true,
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-10-01T08:00:00',
@@ -180,6 +187,8 @@ export const restaurants = [
     contact_number: '09171110003',
     logo_url: null,
     open_status: 'open',
+    fulfillment_type: 'to_buy',
+    messenger_link: null,
     is_active: true,
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-10-01T08:00:00',
@@ -192,6 +201,8 @@ export const restaurants = [
     contact_number: '09171110004',
     logo_url: null,
     open_status: 'open',
+    fulfillment_type: 'to_buy',
+    messenger_link: null,
     is_active: true,
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-10-01T08:00:00',
@@ -204,6 +215,8 @@ export const restaurants = [
     contact_number: '09171110005',
     logo_url: null,
     open_status: 'closed',
+    fulfillment_type: 'to_pickup',
+    messenger_link: 'https://m.me/sonic.demo.store', // PLACEHOLDER: replace with the store's real m.me link,
     is_active: true,
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-10-01T08:00:00',
@@ -216,11 +229,25 @@ export const restaurants = [
     contact_number: '09171110006',
     logo_url: null,
     open_status: 'closed',
+    fulfillment_type: 'to_buy',
+    messenger_link: null,
     is_active: false, // disabled by staff: hidden from customers
     created_at: '2026-10-01T08:00:00',
     updated_at: '2026-11-01T08:00:00',
   },
 ]
+
+function storeType(restaurant_id) {
+  return restaurants.find((r) => r.restaurant_id === restaurant_id).fulfillment_type
+}
+
+// order_restaurants columns for one store of an order: its type snapshot and, for a to-pickup store,
+// when and by whom the order was sent by Messenger (null = not sent yet).
+function storeSnapshot(restaurant_id, sent_at = null, sent_by = null) {
+  const fulfillment_type = storeType(restaurant_id)
+  const sent = fulfillment_type === 'to_pickup' && sent_at
+  return { fulfillment_type, sent_to_store_at: sent ? sent_at : null, sent_to_store_by: sent ? sent_by : null }
+}
 
 // ---------- restaurant_cuisines ----------
 export const restaurant_cuisines = [
@@ -545,12 +572,12 @@ export const customer_orders = [
 ]
 
 export const order_restaurants = [
-  { order_id: 1001, restaurant_id: 1, is_primary: true, extra_store_fee: 0 },
-  { order_id: 1001, restaurant_id: 3, is_primary: false, extra_store_fee: 10.0 },
-  { order_id: 1002, restaurant_id: 2, is_primary: true, extra_store_fee: 0 },
-  { order_id: 1003, restaurant_id: 5, is_primary: true, extra_store_fee: 0 },
-  { order_id: 1004, restaurant_id: 4, is_primary: true, extra_store_fee: 0 },
-  { order_id: 1005, restaurant_id: 3, is_primary: true, extra_store_fee: 0 },
+  { order_id: 1001, restaurant_id: 1, is_primary: true, extra_store_fee: 0, ...storeSnapshot(1) },
+  { order_id: 1001, restaurant_id: 3, is_primary: false, extra_store_fee: 10.0, ...storeSnapshot(3) },
+  { order_id: 1002, restaurant_id: 2, is_primary: true, extra_store_fee: 0, ...storeSnapshot(2, '2026-11-20T18:05:00', 3) },
+  { order_id: 1003, restaurant_id: 5, is_primary: true, extra_store_fee: 0, ...storeSnapshot(5) },
+  { order_id: 1004, restaurant_id: 4, is_primary: true, extra_store_fee: 0, ...storeSnapshot(4) },
+  { order_id: 1005, restaurant_id: 3, is_primary: true, extra_store_fee: 0, ...storeSnapshot(3) },
 ]
 
 export const order_items = [
@@ -647,7 +674,8 @@ export async function addCustomerAddress({ user_id, barangay_id, label, street_a
 }
 
 // Places an order: one customer_orders row with an address snapshot, one order_restaurants row per
-// store (the first is the primary store, the others pay the extra-store fee), the order_items with
+// store (the first is the primary store, the others pay the extra-store fee; each copies the store's
+// fulfillment_type), the order_items with
 // frozen name and price, the first order_status_history row and a pending payment.
 // Like the real API, it checks again that every item can still be ordered.
 // Returns { order } or { error: 'unavailable' }.
@@ -688,6 +716,7 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
       restaurant_id: store.restaurant_id,
       is_primary: index === 0,
       extra_store_fee: index === 0 ? 0 : rate.extra_store_fee,
+      ...storeSnapshot(store.restaurant_id), // type snapshot, not sent yet
     })
   })
 
@@ -729,6 +758,7 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
 
 // One order with everything the tracking page shows, or null if it is not this customer's order.
 // Returns { order, stores, history, payment, rider }:
+//   order.fulfillment_type = 'to_pickup' if any store is to_pickup, else 'to_buy' (calc.js, never stored)
 //   stores  = order_restaurants with the restaurant name and that store's order_items
 //   history = order_status_history, oldest first
 //   payment = the latest payments row
@@ -780,7 +810,7 @@ export async function getOrderDetails(order_id, customer_id) {
     }
   }
 
-  return { order: { ...order }, stores, history: orderHistory, payment, rider }
+  return { order: { ...order, fulfillment_type: orderFulfillmentType(stores) }, stores, history: orderHistory, payment, rider }
 }
 
 // Customers can cancel only while the order is pending.
@@ -1046,7 +1076,7 @@ function seedDeliveredOrder({ order_id, customer_id, store_ids, items, barangay_
   customer_orders.push(order)
 
   store_ids.forEach((restaurant_id, index) => {
-    order_restaurants.push({ order_id, restaurant_id, is_primary: index === 0, extra_store_fee: index === 0 ? 0 : 10.0 })
+    order_restaurants.push({ order_id, restaurant_id, is_primary: index === 0, extra_store_fee: index === 0 ? 0 : 10.0, ...storeSnapshot(restaurant_id, placed, 3) })
   })
   for (const { item_id, quantity } of items) {
     const item = menu_items.find((m) => m.item_id === item_id)
@@ -1179,7 +1209,8 @@ export async function getRiderDashboard(rider_id) {
   return { profile: { ...profile }, shift: shift && { ...shift }, hasShiftToday, deliveries: shiftDeliveries, deductions, pettyCash, activeDelivery }
 }
 
-// Starts today's shift. One shift per rider per day. Returns { shift } or { error }.
+// Starts today's shift. One shift per rider per day. The rider becomes available, and the oldest to-buy
+// orders waiting for a rider are auto-assigned (backend: dispatch/autoAssign.js). Returns { shift } or { error }.
 export async function startShift(rider_id) {
   const shifts = rider_shifts.filter((s) => s.rider_id === rider_id)
   if (shifts.some((s) => s.status === 'open')) return { error: 'already_open' }
@@ -1202,7 +1233,8 @@ export async function endShift(rider_id) {
   return { shift: { ...shift } }
 }
 
-// rider_profiles.availability_status: 'available' | 'busy' | 'offline' (only during an open shift)
+// rider_profiles.availability_status: 'available' | 'busy' | 'offline' (only during an open shift).
+// Becoming 'available' also auto-assigns the oldest waiting to-buy order (backend: dispatch/autoAssign.js).
 export async function setRiderAvailability(rider_id, availability_status) {
   if (!rider_shifts.some((s) => s.rider_id === rider_id && s.status === 'open')) return { error: 'no_open_shift' }
   rider_profiles.find((p) => p.user_id === rider_id).availability_status = availability_status
@@ -1232,8 +1264,8 @@ function minutesAgo(minutes) {
     cancellation_reason: null,
     placed_at: placed,
   })
-  order_restaurants.push({ order_id, restaurant_id: 1, is_primary: true, extra_store_fee: 0 })
-  order_restaurants.push({ order_id, restaurant_id: 3, is_primary: false, extra_store_fee: 10.0 })
+  order_restaurants.push({ order_id, restaurant_id: 1, is_primary: true, extra_store_fee: 0, ...storeSnapshot(1) })
+  order_restaurants.push({ order_id, restaurant_id: 3, is_primary: false, extra_store_fee: 10.0, ...storeSnapshot(3) })
   for (const [item_id, quantity] of [[2, 1], [5, 1], [16, 1]]) {
     const item = menu_items.find((m) => m.item_id === item_id)
     order_items.push({ order_item_id: order_items.length + 1, order_id, item_id, quantity, unit_price: item.price, item_name: item.name })
@@ -1273,7 +1305,7 @@ async function riderOrderView(order_id) {
     ...details,
     stores: details.stores.map((s) => {
       const restaurant = restaurants.find((r) => r.restaurant_id === s.restaurant_id)
-      return { ...s, address: restaurant.address, contact_number: restaurant.contact_number }
+      return { ...s, address: restaurant.address, contact_number: restaurant.contact_number, messenger_link: restaurant.messenger_link }
     }),
     customer: { full_name: customer.full_name, contact_number: customer.contact_number },
   }
@@ -1315,7 +1347,8 @@ export async function acceptAssignment(rider_id, assignment_id) {
   return { ok: true }
 }
 
-// Reject a new dispatch: the assignment ends and the operator assigns another rider.
+// Reject a new dispatch: the assignment ends. A to-buy order is auto-assigned to the next free rider
+// (never back to a rider who rejected it); if nobody is free it waits. The operator can always assign by hand.
 export async function rejectAssignment(rider_id, assignment_id) {
   const assignment = findOpenAssignment(rider_id, assignment_id)
   if (!assignment || assignment.response_status !== 'pending') return { error: 'not_found' }
@@ -1328,10 +1361,19 @@ export async function rejectAssignment(rider_id, assignment_id) {
 }
 
 // The rider's one main action: ready_for_pickup → picked_up → on_the_way → delivered.
+// A to-buy order has no store preparing it on Sonic's side: the rider buys it, so they may go from
+// confirmed, preparing or ready_for_pickup straight to picked_up ("Bought and picked up").
+// A to-pickup order still needs ready_for_pickup (the store said it is ready).
 // Delivered: COD is marked paid (the rider collected the cash), the earning and the per-delivery
-// deduction are recorded in the open shift, and the assignment ends as completed.
+// deduction are recorded in the open shift, and the assignment ends as completed. The rider is then free
+// again, and the oldest to-buy order waiting for a rider goes to them (backend: dispatch/autoAssign.js).
 // Returns { order } or { error: 'not_assigned' | 'not_ready' | 'no_open_shift' }.
 export const NEXT_DELIVERY_STATUS = { ready_for_pickup: 'picked_up', picked_up: 'on_the_way', on_the_way: 'delivered' }
+export const TO_BUY_NEXT_DELIVERY_STATUS = { ...NEXT_DELIVERY_STATUS, confirmed: 'picked_up', preparing: 'picked_up' }
+
+function orderTypeOf(order_id) {
+  return orderFulfillmentType(order_restaurants.filter((r) => r.order_id === order_id))
+}
 
 export async function advanceDelivery(rider_id, order_id) {
   const delivery = deliveries.find((d) => d.order_id === order_id)
@@ -1343,7 +1385,8 @@ export async function advanceDelivery(rider_id, order_id) {
   if (!assignment) return { error: 'not_assigned' }
 
   const order = customer_orders.find((o) => o.order_id === order_id)
-  const next = NEXT_DELIVERY_STATUS[order.order_status]
+  const steps = orderTypeOf(order_id) === 'to_buy' ? TO_BUY_NEXT_DELIVERY_STATUS : NEXT_DELIVERY_STATUS
+  const next = steps[order.order_status]
   if (!next) return { error: 'not_ready' }
   const shift = rider_shifts.find((s) => s.rider_id === rider_id && s.status === 'open')
   if (!shift) return { error: 'no_open_shift' }
@@ -1671,6 +1714,8 @@ function userName(user_id) {
 
 // An order with everything staff need: details, store addresses, customer, delivery, rider assignments,
 // and the status history with the name of who made each change.
+// order.waiting_for_rider (calculated): a to-buy order that is confirmed, preparing or ready_for_pickup
+// and has no current rider assignment, because no rider was free when it was auto-assigned.
 async function staffOrderView(order) {
   const details = await getOrderDetails(order.order_id, order.customer_id)
   const customer = users.find((u) => u.user_id === order.customer_id)
@@ -1680,11 +1725,21 @@ async function staffOrderView(order) {
         .filter((a) => a.delivery_id === delivery.delivery_id)
         .map((a) => ({ ...a, rider_name: userName(a.rider_id) }))
     : []
+  const currentAssignment = assignments.find((a) => a.ended_at === null) || null
+  const waiting_for_rider =
+    details.order.fulfillment_type === 'to_buy' && WAITING_STATUSES.includes(order.order_status) && !currentAssignment
   return {
     ...details,
+    order: { ...details.order, waiting_for_rider },
     stores: details.stores.map((st) => {
       const r = restaurants.find((x) => x.restaurant_id === st.restaurant_id)
-      return { ...st, address: r.address, contact_number: r.contact_number }
+      return {
+        ...st,
+        address: r.address,
+        contact_number: r.contact_number,
+        messenger_link: r.messenger_link,
+        sent_by_name: st.sent_to_store_by ? userName(st.sent_to_store_by) : null,
+      }
     }),
     customer: {
       user_id: customer.user_id,
@@ -1695,10 +1750,12 @@ async function staffOrderView(order) {
     },
     delivery: delivery && { ...delivery },
     assignments,
-    currentAssignment: assignments.find((a) => a.ended_at === null) || null,
+    currentAssignment,
     history: details.history.map((h) => ({ ...h, changed_by_name: h.changed_by ? userName(h.changed_by) : 'System' })),
   }
 }
+
+const WAITING_STATUSES = ['confirmed', 'preparing', 'ready_for_pickup']
 
 // Every order, newest first (the page filters by status).
 export async function getLiveOrders() {
@@ -1747,10 +1804,23 @@ function addHistory(order_id, status, changed_by, remarks = null) {
   order_status_history.push({ history_id: order_status_history.length + 1, order_id, status, changed_by, changed_at: localDateTime(new Date()), remarks })
 }
 
+// To buy:    staff only confirm (pending → confirmed). Preparing and ready belong to the rider, who buys the food.
+//            Confirming auto-assigns a rider (backend: dispatch/autoAssign.js, autoAssignOrder):
+//            among active riders on an open shift who are available and have no unanswered dispatch,
+//            the one with the fewest deliveries this shift; on a tie, the one free the longest
+//            (latest delivered_at this shift, or the shift start). No free rider → the order waits.
+// To pickup: confirmed → preparing only after every to-pickup store was sent the order by Messenger
+//            (markSentToStore), else { error: 'not_sent_to_store' }.
+// Returns { order } or { error: 'not_allowed' | 'not_sent_to_store' | 'payment_required' }.
 export async function advanceOrderByStaff(staff_id, order_id) {
   const order = customer_orders.find((o) => o.order_id === order_id)
   const next = order && STAFF_NEXT_STATUS[order.order_status]
   if (!next) return { error: 'not_allowed' }
+  const stores = order_restaurants.filter((r) => r.order_id === order_id)
+  if (next !== 'confirmed' && orderFulfillmentType(stores) === 'to_buy') return { error: 'not_allowed' }
+  if (next === 'preparing' && stores.some((r) => r.fulfillment_type === 'to_pickup' && !r.sent_to_store_at)) {
+    return { error: 'not_sent_to_store' }
+  }
   order.order_status = next
   addHistory(order_id, next, staff_id)
   return { order: { ...order } }
@@ -1814,6 +1884,63 @@ export async function assignRider(staff_id, order_id, rider_id) {
   return { ok: true }
 }
 
+// ---------- Send to store (to-pickup orders) ----------
+// Messenger is not connected through Meta's API (24-hour reply window, Page token and app review, stores
+// using personal accounts). The system writes the message, the operator copies it into Messenger, and
+// marks the store as sent.
+
+// The text the operator pastes into Messenger for one store: only that store's items, no customer phone or address.
+function storeMessage(order, store, riderName) {
+  const items = order_items.filter((i) => {
+    const item = menu_items.find((m) => m.item_id === i.item_id)
+    return menu_categories.find((c) => c.menu_category_id === item.menu_category_id).restaurant_id === store.restaurant_id
+  })
+  return [
+    `Hi ${store.name}! New order from Super Sonic Delivery`,
+    `Order: ${order.order_number}`,
+    ...items.map((i) => `- ${i.quantity} x ${i.item_name}`),
+    ...(order.order_notes ? [`Notes: ${order.order_notes}`] : []),
+    `Rider: ${riderName || 'to follow'}`,
+    "Please reply when it's ready for pickup. Thank you!",
+  ].join('\n')
+}
+
+// One entry per to-pickup store of the order:
+//   [{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }], or null if there is no such order.
+export async function getStoreMessages(order_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  if (!order) return null
+  const view = await staffOrderView(order)
+  const riderName = view.currentAssignment?.rider_name
+  return view.stores
+    .filter((st) => st.fulfillment_type === 'to_pickup')
+    .map((st) => ({
+      restaurant_id: st.restaurant_id,
+      name: st.name,
+      messenger_link: st.messenger_link,
+      message: storeMessage(order, st, riderName),
+      sent_to_store_at: st.sent_to_store_at,
+      sent_by_name: st.sent_by_name,
+    }))
+}
+
+// Marks one to-pickup store of a confirmed (not yet picked up) order as sent. Sending twice keeps the first time.
+// Adds a history remark ("Sent to <store> via Messenger") and an audit row.
+// Returns { ok: true } or { error: 'not_found' | 'not_allowed' }.
+export async function markSentToStore(staff_id, order_id, restaurant_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  const store = order && order_restaurants.find((r) => r.order_id === order_id && r.restaurant_id === restaurant_id)
+  if (!store) return { error: 'not_found' }
+  if (store.fulfillment_type !== 'to_pickup' || !WAITING_STATUSES.includes(order.order_status)) return { error: 'not_allowed' }
+  if (store.sent_to_store_at) return { ok: true }
+  store.sent_to_store_at = localDateTime(new Date())
+  store.sent_to_store_by = staff_id
+  const name = restaurants.find((r) => r.restaurant_id === restaurant_id).name
+  addHistory(order_id, order.order_status, staff_id, `Sent to ${name} via Messenger`)
+  audit(staff_id, 'send_to_store', 'customer_orders', order_id, null, { restaurant_id, sent_to_store_at: store.sent_to_store_at })
+  return { ok: true }
+}
+
 // ---------- Restaurants ----------
 
 // All restaurants (also disabled ones), with cuisine names + ids and opening hours.
@@ -1829,6 +1956,7 @@ function removeWhere(list, test) {
 }
 
 // Add or edit a restaurant. data = { restaurant_id?, name, description, address, contact_number,
+// fulfillment_type ('to_buy' | 'to_pickup'), messenger_link (optional, must start with https://),
 // cuisine_ids: [], hours: [{ day_of_week, open_time, close_time }] (closed days are left out) }.
 export async function saveRestaurant(staff_id, data) {
   if (!data.name.trim() || !data.address.trim()) return { error: 'invalid' }
@@ -1850,6 +1978,8 @@ export async function saveRestaurant(staff_id, data) {
     description: data.description.trim() || null,
     address: data.address.trim(),
     contact_number: data.contact_number || null,
+    fulfillment_type: data.fulfillment_type || restaurant.fulfillment_type || 'to_buy',
+    messenger_link: data.messenger_link?.trim() || null,
     updated_at: now,
   })
   removeWhere(restaurant_cuisines, (rc) => rc.restaurant_id === restaurant.restaurant_id)

@@ -11,6 +11,7 @@
     "db:seed": "node --env-file-if-exists=.env scripts/seed.js",
     "db:reset": "npm run db:schema && npm run db:seed",
     "db:reset:clean": "npm run db:schema && npm run db:seed -- --clean",
+    "db:migrate:v8": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/v8-to-buy-to-pickup.sql",
     "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/*.test.js"
   },
   "engines": {

@@ -141,3 +141,10 @@ export function percentChange(current, previous) {
   if (!previous) return null
   return Math.round(((current - previous) / previous) * 1000) / 10
 }
+
+// How Sonic handles an order (calculated, never stored): if any store in it is 'to_pickup'
+// (Sonic sends the order by Messenger), the whole order is 'to_pickup'; otherwise it is 'to_buy'
+// (the rider orders and pays at the store). stores = the order's order_restaurants rows.
+export function orderFulfillmentType(stores) {
+  return stores.some((s) => s.fulfillment_type === 'to_pickup') ? 'to_pickup' : 'to_buy'
+}

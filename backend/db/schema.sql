@@ -1,4 +1,4 @@
--- Super Sonic Delivery – PostgreSQL schema (ERD v7)
+-- Super Sonic Delivery – PostgreSQL schema (ERD v8)
 --
 -- Same design as docs/erd/SonicDelivery_ERD_v6_MySQL.sql, rewritten for PostgreSQL
 -- (Cloud SQL for PostgreSQL). Changes from v6:
@@ -6,6 +6,10 @@
 --   * New table: favorite_restaurants (customers "like" restaurants).
 --   * CHECK constraints and partial unique indexes for rules the ERD drawing cannot show
 --     (ratings 1–5, positive amounts, one primary store per order, one open shift per rider, ...).
+-- Changes in v8 ("to buy" and "to pickup" stores, see docs/erd/ERD-v8-changes.md):
+--   * New enum fulfillment_type.
+--   * restaurants: fulfillment_type, messenger_link.
+--   * order_restaurants: fulfillment_type (snapshot at checkout), sent_to_store_at, sent_to_store_by.
 --
 -- Run:  psql "$DATABASE_URL" -f backend/db/schema.sql
 -- This file drops and recreates everything, so only run it on a dev/test database.
@@ -32,6 +36,9 @@ CREATE TYPE payout_method      AS ENUM ('cash', 'gcash');
 CREATE TYPE savings_entry_type AS ENUM ('deposit', 'withdrawal');
 CREATE TYPE petty_cash_type    AS ENUM ('cash_issued', 'gcash_topup', 'purchase', 'cash_returned', 'adjustment');
 CREATE TYPE notification_type  AS ENUM ('order_status', 'rider_assignment', 'payment', 'general');
+-- NEW in v8. to_buy: the rider orders and pays at the store (petty cash).
+-- to_pickup: Sonic sends the order by Messenger, the store prepares it, the rider only picks it up.
+CREATE TYPE fulfillment_type   AS ENUM ('to_buy', 'to_pickup');
 
 -- ======================================================================
 -- Users and addresses
@@ -89,6 +96,8 @@ CREATE TABLE restaurants (
   contact_number varchar(20),
   logo_url       varchar(255),
   open_status    open_status NOT NULL DEFAULT 'closed',
+  fulfillment_type fulfillment_type NOT NULL DEFAULT 'to_buy',          -- NEW in v8
+  messenger_link varchar(255) CHECK (messenger_link LIKE 'https://%'),  -- NEW in v8: m.me or Facebook page link
   is_active      boolean NOT NULL DEFAULT true,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now()
@@ -205,7 +214,14 @@ CREATE TABLE order_restaurants (
   restaurant_id   integer NOT NULL REFERENCES restaurants (restaurant_id),
   is_primary      boolean NOT NULL DEFAULT false,
   extra_store_fee numeric(10,2) NOT NULL DEFAULT 0 CHECK (extra_store_fee >= 0),
-  PRIMARY KEY (order_id, restaurant_id)
+  fulfillment_type fulfillment_type NOT NULL,           -- NEW in v8: copy of the store's type at checkout
+  sent_to_store_at timestamptz,                         -- NEW in v8: when the operator sent it by Messenger
+  sent_to_store_by integer REFERENCES users (user_id),  -- NEW in v8: which operator sent it
+  PRIMARY KEY (order_id, restaurant_id),
+  -- Only a to-pickup store is messaged by the operator.
+  CHECK (fulfillment_type = 'to_pickup' OR (sent_to_store_at IS NULL AND sent_to_store_by IS NULL)),
+  -- "Sent" always records both when and who.
+  CHECK ((sent_to_store_at IS NULL) = (sent_to_store_by IS NULL))
 );
 -- Exactly one primary store per order (the "at most one" half is enforced here,
 -- the "at least one" half by the checkout code).
@@ -426,7 +442,7 @@ COMMENT ON TABLE users IS 'One account for all roles: customer, rider, operator,
 COMMENT ON TABLE rider_profiles IS 'Rider-only attributes. Exists only for users with role = rider.';
 COMMENT ON TABLE barangays IS 'Company price list: one delivery fee per customer barangay.';
 COMMENT ON TABLE customer_addresses IS 'Saved delivery addresses. City comes from the barangay.';
-COMMENT ON TABLE restaurants IS 'Partner restaurants. Managed by operators (restaurants do not log in).';
+COMMENT ON TABLE restaurants IS 'Partner restaurants. Managed by operators (restaurants do not log in). fulfillment_type: to_buy = the rider orders and pays at the store; to_pickup = Sonic sends the order by Messenger (messenger_link) and the rider picks it up.';
 COMMENT ON TABLE restaurant_hours IS 'Weekly opening schedule.';
 COMMENT ON TABLE cuisine_types IS 'Lookup: Fast food, Filipino, Drinks, etc.';
 COMMENT ON TABLE restaurant_cuisines IS 'Associative: restaurants <-> cuisine_types (M:N).';
@@ -438,7 +454,7 @@ COMMENT ON TABLE rate_settings IS 'Configurable rates with history. The latest e
 COMMENT ON TABLE gas_allowance_tiers IS 'Gas allowance by barangay delivery fee range (extra-store fees excluded).';
 COMMENT ON TABLE deduction_types IS 'Rider deductions: Operator fee (per delivery), Box rent (per shift), Rider savings (per shift).';
 COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants.';
-COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores.';
+COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores. fulfillment_type is copied from the store at checkout; sent_to_store_at/_by record the Messenger hand-off (to_pickup only). Order type is calculated: any to_pickup store makes the whole order to_pickup.';
 COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price.';
 COMMENT ON TABLE order_status_history IS 'Every status change: which status, when, and who.';
 COMMENT ON TABLE deliveries IS 'Fulfilment record (one per order) with its own status.';

@@ -44,18 +44,46 @@ router.get('/reminders', async (req, res) => {
   res.json(await remindersFor(req.user))
 })
 
-// GET /api/notifications/summary -> { unread, latest_id, reminders }
-// Everything the bell needs in ONE request, so each page polls once. latest_id (my newest notification) lets the
-// page see that something new arrived and show it as a toast.
+// The numbers on the menu badges: how many orders are on my plate right now, and how many of them wait for me.
+//   operator / admin -> "Live orders": every order not delivered or cancelled (the Active filter of Live Orders);
+//                       needs_action = the pending ones (waiting to be confirmed)
+//   rider            -> "Deliveries": my current assignments (both tabs of the Deliveries page);
+//                       needs_action = new dispatches I haven't accepted or rejected yet
+//   customer         -> null (no badge)
+// Counted on every read like the reminders, so the badge can never disagree with the page.
+async function orderCountsFor(user) {
+  if (user.role === 'operator' || user.role === 'admin') {
+    const { rows } = await query(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE order_status = 'pending')::int AS needs_action
+         FROM customer_orders WHERE order_status NOT IN ('delivered', 'cancelled')`,
+    )
+    return rows[0]
+  }
+  if (user.role === 'rider') {
+    const { rows } = await query(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE response_status = 'pending')::int AS needs_action
+         FROM delivery_assignments WHERE rider_id = $1 AND ended_at IS NULL`,
+      [user.user_id],
+    )
+    return rows[0]
+  }
+  return null
+}
+
+// GET /api/notifications/summary -> { unread, latest_id, reminders, order_counts }
+// Everything the bell and the menu badges need in ONE request, so each page polls once. latest_id (my newest
+// notification) lets the page see that something new arrived and show it as a toast.
+// order_counts: { total, needs_action } for staff and riders, null for customers (see orderCountsFor).
 router.get('/summary', async (req, res) => {
-  const [counts, reminders] = await Promise.all([
+  const [counts, reminders, orderCounts] = await Promise.all([
     query(
       'SELECT count(*) FILTER (WHERE NOT is_read)::int AS unread, max(notification_id) AS latest_id FROM notifications WHERE user_id = $1',
       [req.user.user_id],
     ),
     remindersFor(req.user),
+    orderCountsFor(req.user),
   ])
-  res.json({ unread: counts.rows[0].unread, latest_id: counts.rows[0].latest_id ?? 0, reminders })
+  res.json({ unread: counts.rows[0].unread, latest_id: counts.rows[0].latest_id ?? 0, reminders, order_counts: orderCounts })
 })
 
 // GET /api/notifications/unread-count -> { count }

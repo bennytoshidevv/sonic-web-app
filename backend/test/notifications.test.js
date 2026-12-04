@@ -491,7 +491,7 @@ describe('reminders', () => {
   test('summary: unread count, newest id and reminders in one call', async () => {
     const { status, body } = await call('GET', '/notifications/summary', null, ev.ana)
     assert.equal(status, 200)
-    assert.deepEqual(Object.keys(body).sort(), ['latest_id', 'reminders', 'unread'])
+    assert.deepEqual(Object.keys(body).sort(), ['latest_id', 'order_counts', 'reminders', 'unread'])
     const { rows } = await pool.query(
       'SELECT count(*) FILTER (WHERE NOT is_read)::int AS unread, max(notification_id) AS latest FROM notifications WHERE user_id = $1',
       [ev.anaId],
@@ -499,7 +499,34 @@ describe('reminders', () => {
     assert.equal(body.unread, rows[0].unread)
     assert.equal(body.latest_id, rows[0].latest)
     assert.ok(Array.isArray(body.reminders))
-    assert.deepEqual(await call('GET', '/notifications/summary', null, (await newCustomer('Summaryempty')).token).then((r) => r.body), { unread: 0, latest_id: 0, reminders: [] })
+    assert.deepEqual(await call('GET', '/notifications/summary', null, (await newCustomer('Summaryempty')).token).then((r) => r.body), { unread: 0, latest_id: 0, reminders: [], order_counts: null })
+  })
+
+  test('summary: order counts for the menu badges (staff: live orders, rider: my deliveries)', async () => {
+    const counts = async (token) => (await call('GET', '/notifications/summary', null, token)).body.order_counts
+    const live = async () =>
+      (
+        await pool.query(
+          `SELECT count(*)::int AS total, count(*) FILTER (WHERE order_status = 'pending')::int AS needs_action
+             FROM customer_orders WHERE order_status NOT IN ('delivered', 'cancelled')`,
+        )
+      ).rows[0]
+
+    // Staff: operator and admin see the same numbers as the Active filter of Live Orders
+    const before = await counts(ev.ana)
+    assert.deepEqual(before, await live())
+    assert.deepEqual(await counts(ev.admin), before)
+
+    // A new order is live and waits for confirmation; cancelling it takes it off the badge
+    const order = await placeOrder(TO_BUY)
+    assert.deepEqual(await counts(ev.ana), { total: before.total + 1, needs_action: before.needs_action + 1 })
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Test' }, me.token)
+    assert.deepEqual(await counts(ev.ana), before)
+
+    // Rider R2 accepted the reminder order (still in transit): 1 delivery, nothing to answer
+    assert.deepEqual(await counts(ev.r2.token), { total: 1, needs_action: 0 })
+    // Customers get no badge
+    assert.equal(await counts(me.token), null)
   })
 
   test('clean up: deliver the reminder order', async () => {

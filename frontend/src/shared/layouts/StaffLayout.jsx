@@ -7,11 +7,12 @@ import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
 import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
+import OrderCountBadge from '@shared/notifications/OrderCountBadge'
 
 // Desktop-first layout shared by the Operator and Admin sections (DESIGN.md: left sidebar in
 // sonic-ink with white icons and a sonic-blue active item; content in white cards on sonic-bg).
 //   roleLabel: "Operator" or "Admin"
-//   navItems:  [{ to, label, Icon, end }]
+//   navItems:  [{ to, label, Icon, end, badge }]  badge: true = show the live-order count (OrderCountBadge)
 //   loginPath: where to go after logging out
 // On phones and tablets the sidebar becomes a dark bar on top with the menu in one row.
 export default function StaffLayout({ roleLabel, navItems, loginPath }) {
@@ -33,7 +34,7 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
           <p className="text-caption tracking-wider text-white/60 uppercase">{roleLabel}</p>
         </div>
         <nav aria-label={roleLabel} className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:pb-0">
-          {navItems.map(({ to, label, Icon, end }) => (
+          {navItems.map(({ to, label, Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
@@ -46,6 +47,7 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
             >
               <Icon className="size-5" aria-hidden="true" />
               {label}
+              {badge && <OrderCountBadge tone="dark" />}
             </NavLink>
           ))}
         </nav>

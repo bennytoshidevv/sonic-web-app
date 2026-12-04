@@ -6,7 +6,7 @@ const NAV_ITEMS = [
   { to: '/admin', label: 'Reports', Icon: BarChart3, end: true },
   { to: '/admin/rider-savings', label: 'Rider savings', Icon: PiggyBank },
   { to: '/admin/settings', label: 'Settings', Icon: Settings },
-  { to: '/admin/live-orders', label: 'Live orders', Icon: ClipboardList },
+  { to: '/admin/live-orders', label: 'Live orders', Icon: ClipboardList, badge: true },
   { to: '/admin/restaurants', label: 'Restaurants', Icon: Store },
   { to: '/admin/menus', label: 'Menus', Icon: UtensilsCrossed },
   { to: '/admin/users', label: 'Riders & customers', Icon: Users },

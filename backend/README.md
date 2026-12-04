@@ -164,7 +164,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/notifications/:id/read` | logged in | → `{ ok }`; repeating it keeps the first `read_at` |
 | PUT | `/api/notifications/read-all` | logged in | → `{ ok, updated }` |
 | GET | `/api/notifications/reminders` | logged in | → `[{ key, level: warning\|urgent, message, count, link }]` for my role, calculated (see below) |
-| GET | `/api/notifications/summary` | logged in | → `{ unread, latest_id, reminders }` in one request: the bell polls this every 15 s |
+| GET | `/api/notifications/summary` | logged in | → `{ unread, latest_id, reminders, order_counts }` in one request: the bell polls this every 15 s. `order_counts` = `{ total, needs_action }` for the menu badges: staff = orders not delivered/cancelled (needs_action = pending), rider = my current assignments (needs_action = not answered yet), customer = `null` |
 | **Online payments** (module 10) | | | Off (503 `payments_unavailable`) while the PayMongo keys are empty; COD is not affected |
 | POST | `/api/payments/orders/:id/checkout` | customer | → `{ checkout_url }` (PayMongo page for my unpaid gcash/maya/qr_ph/card order; an open session is reused). 404 `not_found`; 409 `not_online`, `already_paid`, `not_payable`; 502 `payment_provider_error` |
 | POST | `/api/payments/webhook` | PayMongo (signed) | PayMongo event → `{ ok }`; 401 `invalid_signature`. Raw event stored once; `checkout_session.payment.paid` marks the payment paid |

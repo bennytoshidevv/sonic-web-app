@@ -17,7 +17,7 @@ import { playAlert, saveSoundEnabled, soundEnabled, unlockSound } from './sound'
 const POLL_MS = 15000
 const TOAST_MS = 5000
 const BASE_TITLE = 'Super Sonic Delivery'
-const EMPTY = { unread: 0, latest_id: 0, reminders: [] }
+const EMPTY = { unread: 0, latest_id: 0, reminders: [], order_counts: null } // order_counts: menu badges (OrderCountBadge)
 
 // What makes a sound: a new dispatch for a rider, a new order for staff. Customers never get a sound.
 function needsAttention(role, n) {

@@ -230,7 +230,8 @@ export const recordSavingsWithdrawal = (rider_id, amount, note) => api.post(`/ad
 
 // ---------- Notifications (every role, always my own) ----------
 
-// { unread, latest_id, reminders: [{ key, level, message, count, link }] } in one request: the bell polls this.
+// { unread, latest_id, reminders: [{ key, level, message, count, link }], order_counts: { total, needs_action } | null }
+// in one request: the bell and the menu badges poll this (order_counts: staff live orders / rider deliveries).
 // Not loaded with api.get: a failed poll must not show the "Can't reach the server" screen, it just tries again later.
 export const getNotificationSummary = () => request('GET', '/notifications/summary')
 // My newest notifications (at most 50): [{ notification_id, order_id, order_number, type, message, is_read, created_at, link }]

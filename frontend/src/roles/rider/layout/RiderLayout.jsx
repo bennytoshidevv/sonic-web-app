@@ -7,10 +7,11 @@ import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
 import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
+import OrderCountBadge from '@shared/notifications/OrderCountBadge'
 
 const NAV_ITEMS = [
   { to: '/rider', label: 'Dashboard', Icon: Gauge, end: true },
-  { to: '/rider/deliveries', label: 'Deliveries', Icon: Bike },
+  { to: '/rider/deliveries', label: 'Deliveries', Icon: Bike, badge: true }, // badge: my current deliveries (OrderCountBadge)
   { to: '/rider/history', label: 'History', Icon: ReceiptText },
   { to: '/rider/wallet', label: 'Wallet', Icon: Wallet },
 ]
@@ -45,7 +46,7 @@ export default function RiderLayout() {
 
           {/* Desktop navigation */}
           <nav aria-label="Rider" className="hidden flex-1 justify-center gap-1 lg:flex">
-            {NAV_ITEMS.map(({ to, label, Icon, end }) => (
+            {NAV_ITEMS.map(({ to, label, Icon, end, badge }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -58,6 +59,7 @@ export default function RiderLayout() {
               >
                 <Icon className="size-5" aria-hidden="true" />
                 {label}
+                {badge && <OrderCountBadge />}
               </NavLink>
             ))}
           </nav>
@@ -88,7 +90,7 @@ export default function RiderLayout() {
         className={`fixed inset-x-0 bottom-0 z-40 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(11,16,51,0.06)] backdrop-blur-xl lg:hidden print:hidden ${onDetailsPage ? 'hidden' : ''}`}
       >
         <div className="mx-auto flex h-16 max-w-md items-center justify-around px-1">
-          {NAV_ITEMS.map(({ to, label, Icon, end }) => (
+          {NAV_ITEMS.map(({ to, label, Icon, end, badge }) => (
             <NavLink
               key={to}
               to={to}
@@ -99,7 +101,10 @@ export default function RiderLayout() {
                 }`
               }
             >
-              <Icon className="size-6" aria-hidden="true" />
+              <span className="relative">
+                <Icon className="size-6" aria-hidden="true" />
+                {badge && <OrderCountBadge corner />}
+              </span>
               {label}
             </NavLink>
           ))}

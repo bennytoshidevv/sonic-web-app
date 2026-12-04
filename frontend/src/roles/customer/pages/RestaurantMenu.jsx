@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowLeft, Bike, ChevronDown, Clock, Heart, MapPin, Plus, Share2, Star, Store } from 'lucide-react'
+import { ArrowLeft, Bike, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, MapPin, Plus, Share2, Star, Store } from 'lucide-react'
 import Alert from '@shared/components/Alert'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -26,6 +26,24 @@ import { formatHoursRange, formatMoney, formatTodayHours } from '@shared/utils/f
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const WEEK = [1, 2, 3, 4, 5, 6, 0] // show Monday first
+// Where the sticky tab bar ends, in px from the top of the window: top bar (64) + tab bar (64) + a little.
+// Matches scroll-mt-36 (144px) on each category, so a tapped category lands right under the tabs.
+const TABS_BOTTOM = 150
+// A ‹ or › arrow on one end of the tab bar: a white strip (covers the tabs under it) holding a round button.
+function TabArrow({ side, label, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`group absolute inset-y-0 ${side === 'left' ? 'left-0 pl-2' : 'right-0 pr-2'} flex items-center bg-white/95 focus-visible:outline-none`}
+    >
+      <span className="flex size-9 items-center justify-center rounded-full bg-white text-sonic-ink shadow-card transition group-hover:bg-sonic-blue-50 group-focus-visible:outline-2 group-focus-visible:outline-sonic-blue">
+        {children}
+      </span>
+    </button>
+  )
+}
 
 export default function RestaurantMenu() {
   const restaurantId = Number(useParams().restaurantId)
@@ -66,6 +84,67 @@ export default function RestaurantMenu() {
 
   // Hide any toast timer when leaving the page
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+
+  // Category tabs follow the menu: while the customer scrolls, the tab of the category they are looking at is
+  // highlighted. "Looking at" = the last category whose title has passed under the top bar + the tab bar.
+  // After a tap on a tab the page scrolls there by itself; tabLock pauses this until that scroll is done,
+  // so the highlight doesn't jump through every category on the way.
+  const tabLock = useRef(0)
+  useEffect(() => {
+    if (menu.length === 0) return
+    let frame = 0
+    function onScroll() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        if (Date.now() < tabLock.current) return
+        let current = menu[0].menu_category_id
+        for (const category of menu) {
+          const section = document.getElementById(`category-${category.menu_category_id}`)
+          if (section && section.getBoundingClientRect().top <= TABS_BOTTOM) current = category.menu_category_id
+        }
+        // At the very bottom a short last category can't reach the top: highlight it anyway.
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
+          current = menu[menu.length - 1].menu_category_id
+        }
+        setActiveCategory(current)
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(frame)
+    }
+  }, [menu])
+
+  // The ‹ › arrows of the tab bar: shown only when there are more tabs to that side.
+  const tabBar = useRef(null)
+  const [tabArrows, setTabArrows] = useState({ left: false, right: false })
+  const updateTabArrows = useCallback(() => {
+    const bar = tabBar.current
+    if (!bar) return
+    const left = bar.scrollLeft > 4
+    const right = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4
+    setTabArrows((old) => (old.left === left && old.right === right ? old : { left, right }))
+  }, [])
+  useEffect(() => {
+    updateTabArrows() // after the menu appears
+    window.addEventListener('resize', updateTabArrows)
+    return () => window.removeEventListener('resize', updateTabArrows)
+  }, [menu, updateTabArrows])
+
+  // One click on an arrow slides the bar by most of its width (the browser animates it smoothly).
+  function slideTabs(direction) {
+    const bar = tabBar.current
+    bar.scrollBy({ left: direction * bar.clientWidth * 0.7, behavior: 'smooth' })
+  }
+
+  // Keep the highlighted tab visible: slide the tab bar sideways (only the bar, never the page) to center it.
+  useEffect(() => {
+    const tab = document.getElementById(`tab-${activeCategory}`)
+    const bar = tab?.parentElement
+    if (!bar) return
+    bar.scrollTo({ left: tab.offsetLeft - bar.clientWidth / 2 + tab.offsetWidth / 2, behavior: 'smooth' })
+  }, [activeCategory])
 
   function showToast(message) {
     setToast(message)
@@ -136,6 +215,7 @@ export default function RestaurantMenu() {
   }
 
   function goToCategory(categoryId) {
+    tabLock.current = Date.now() + 900 // about as long as the smooth scroll takes
     setActiveCategory(categoryId)
     document.getElementById(`category-${categoryId}`).scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -304,21 +384,37 @@ export default function RestaurantMenu() {
             </div>
           ) : (
             <>
-              {/* Category tabs: stick below the top bar while scrolling */}
-              <nav
-                aria-label="Menu categories"
-                className="scrollbar-none sticky top-16 z-30 -mx-4 flex gap-2 overflow-x-auto bg-white/95 px-4 py-3 shadow-card backdrop-blur-md md:mx-0 md:rounded-xl md:px-3"
-              >
-                {menu.map((category) => (
-                  <Chip
-                    key={category.menu_category_id}
-                    selected={activeCategory === category.menu_category_id}
-                    onClick={() => goToCategory(category.menu_category_id)}
-                  >
-                    {category.category_name}
-                  </Chip>
-                ))}
-              </nav>
+              {/* Category tabs: stick below the top bar while scrolling. Swipe them on a phone or touchpad;
+                  with a mouse, use the ‹ › arrows (shown only when there are more tabs that way). */}
+              <div className="sticky top-16 z-30 -mx-4 overflow-hidden bg-white/95 shadow-card backdrop-blur-md md:mx-0 md:rounded-xl">
+                <nav
+                  ref={tabBar}
+                  aria-label="Menu categories"
+                  onScroll={updateTabArrows}
+                  className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-3 md:px-3"
+                >
+                  {menu.map((category) => (
+                    <Chip
+                      key={category.menu_category_id}
+                      id={`tab-${category.menu_category_id}`}
+                      selected={activeCategory === category.menu_category_id}
+                      onClick={() => goToCategory(category.menu_category_id)}
+                    >
+                      {category.category_name}
+                    </Chip>
+                  ))}
+                </nav>
+                {tabArrows.left && (
+                  <TabArrow side="left" label="Show earlier categories" onClick={() => slideTabs(-1)}>
+                    <ChevronLeft className="size-5" aria-hidden="true" />
+                  </TabArrow>
+                )}
+                {tabArrows.right && (
+                  <TabArrow side="right" label="Show more categories" onClick={() => slideTabs(1)}>
+                    <ChevronRight className="size-5" aria-hidden="true" />
+                  </TabArrow>
+                )}
+              </div>
 
               <div className="mt-2 flex flex-col gap-6">
                 {menu.map((category) => (

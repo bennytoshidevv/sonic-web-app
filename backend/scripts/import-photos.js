@@ -3,7 +3,8 @@
 // the item (PUT /api/staff/menus/items/:id). So every change gets the same checks and audit_logs entry.
 //
 //   npm run import:photos                 the backend must be running (npm run dev:backend); run import:menus first
-//   npm run import:photos -- --dry-run    only read the file and check it against the database; nothing is changed
+//   npm run import:photos -- --dry-run    check the file against the database, and that each NEW photo can be
+//                                         downloaded from Drive (shared "Anyone with the link"); nothing is changed
 //
 // Options (IMPORT_API_URL, IMPORT_EMAIL, IMPORT_PASSWORD): see import-api.js.
 //
@@ -19,8 +20,18 @@ const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA_FILE = path.join(backend, 'db/menus/sipocot-photos.txt')
 const dryRun = process.argv.includes('--dry-run')
 const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp']) // what the upload accepts
+const MAX_BYTES = 2 * 1024 * 1024 // the upload's size limit (uploads.routes.js)
 
-// "# Restaurant", "## Category", "Item name | drive file id" -> [{ restaurant, category, name, fileId }]
+// The Drive file id, from either the id itself or a share link (paste whatever "Copy link" gives):
+//   https://drive.google.com/file/d/<id>/view?usp=sharing   or   https://drive.google.com/open?id=<id>
+function driveFileId(text, where) {
+  const fromLink = text.match(/\/d\/([\w-]{10,})/) ?? text.match(/[?&]id=([\w-]{10,})/)
+  const id = fromLink ? fromLink[1] : text
+  if (!/^[\w-]{10,}$/.test(id)) throw new Error(`${where}: "${text}" is not a Google Drive link or file id`)
+  return id
+}
+
+// "# Restaurant", "## Category", "Item name | Drive link or file id" -> [{ restaurant, category, name, fileId }]
 function parsePhotos(text) {
   const rows = []
   let restaurant = null
@@ -32,9 +43,11 @@ function parsePhotos(text) {
     if (line.startsWith('## ')) category = line.slice(3).trim()
     else if (line.startsWith('# ')) [restaurant, category] = [line.slice(2).trim(), null]
     else {
-      const [name, fileId] = line.split('|').map((s) => s.trim())
-      if (!restaurant || !category || !name || !fileId) throw new Error(`${where}: expected "Item name | file id" under # and ##`)
-      rows.push({ restaurant, category, name, fileId })
+      const [name, link] = line.split('|').map((s) => s.trim())
+      if (!restaurant || !category || !name || !link) {
+        throw new Error(`${where}: expected "Item name | Drive link" under a "# Restaurant" and a "## Category" line`)
+      }
+      rows.push({ restaurant, category, name, fileId: driveFileId(link, where) })
     }
   })
   return rows
@@ -80,18 +93,31 @@ for (const restaurantName of new Set(rows.map((r) => r.restaurant))) {
     const category = menu.find((c) => key(c.category_name) === key(row.category))
     const items = (category?.items ?? []).filter((i) => i.is_active !== false && sameItem(i.name, row.name))
     if (items.length === 0) {
-      count.missing.push(`${restaurantName} / ${row.category} / ${row.name}`)
+      count.missing.push(`${restaurantName} / ${row.category} / ${row.name} (no such item in that category: check the spelling)`)
       continue
     }
     const todo = items.filter((i) => !i.photo_url)
     count.kept += items.length - todo.length
-    if (todo.length === 0 || dryRun) {
-      if (dryRun) count.added += todo.length
+    if (todo.length === 0) continue
+    // Download even in a dry run: that is how a groupmate learns a photo isn't shared publicly before sending it.
+    let photo
+    try {
+      photo = await download(row.fileId)
+    } catch {
+      count.missing.push(`${restaurantName} / ${row.name} (can't download the photo: is it shared "Anyone with the link"?)`)
       continue
     }
-    const { bytes, type } = await download(row.fileId)
+    const { bytes, type } = photo
     if (!ALLOWED.has(type)) {
       count.missing.push(`${restaurantName} / ${row.name} (photo is ${type}, upload takes JPG/PNG/WEBP)`)
+      continue
+    }
+    if (bytes.length > MAX_BYTES) {
+      count.missing.push(`${restaurantName} / ${row.name} (photo is over 2 MB: make it smaller)`)
+      continue
+    }
+    if (dryRun) {
+      count.added += todo.length
       continue
     }
     const photo_url = await uploadPhoto('menu-items', bytes, type, `${row.fileId}.${type.split('/')[1]}`)
@@ -109,5 +135,5 @@ for (const restaurantName of new Set(rows.map((r) => r.restaurant))) {
 console.log(
   `${dryRun ? 'Dry run: would add' : 'Done: added'} a photo to ${count.added} items` +
     (count.kept ? `; ${count.kept} already had one (kept)` : '') +
-    (count.missing.length ? `; ${count.missing.length} not found:\n  ${count.missing.join('\n  ')}` : '.'),
+    (count.missing.length ? `; ${count.missing.length} lines need fixing:\n  ${count.missing.join('\n  ')}` : '.'),
 )

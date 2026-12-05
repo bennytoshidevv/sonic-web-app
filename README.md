@@ -161,6 +161,48 @@ start, loaded by `backend/scripts/seed-start.js`) and `frontend/src/mock/mock.js
 | Check frontend code | `npm run lint` | `frontend/` |
 | Build the frontend | `npm run build` | project folder |
 
+## Add menu photos (groupmates)
+
+Everyone's database is on their own computer, so photos are not shared through the database. They are shared through
+GitHub: you add lines to the photo list `backend/db/menus/sipocot-photos.txt`, and whoever runs the app imports them
+with `npm run import:photos`. That adds photos only to items that have none; nothing else in their database changes.
+
+1. **Get the restaurants and menus once** (start the backend first), in `backend/`. This **erases** your database
+   (add `-- --force` to the reset if it refuses because you have orders):
+   ```
+   npm run db:reset
+   npm run import:menus
+   npm run import:photos
+   ```
+   Log in as `admin@sonic.ph` and open **Menus** to see each restaurant's items; those without a photo show a
+   fork-and-knife picture on the customer's restaurant page.
+2. **Upload the photos to the team's Google Drive folder**
+   (https://drive.google.com/drive/folders/1buGCbSJNatIB3eh40Q7KzRIvzmRotTuf), in the restaurant's folder, one subfolder
+   per category. JPG, PNG or WEBP, at most 2 MB each. The folder is shared "Anyone with the link", so its photos are too.
+3. **Make a branch:** `git checkout -b photos-<restaurant>` (e.g. `photos-tako-bites`).
+4. **Add one line per photo** to `backend/db/menus/sipocot-photos.txt`, under the restaurant and category
+   (add `# Restaurant` and `## Category` lines at the end of the file if they are not there yet):
+   ```
+   # Tako Bites
+   ## Takoyaki
+   Plain Takoyaki | https://drive.google.com/file/d/1jiJw.../view?usp=sharing
+   ```
+   - The link: right-click the photo in Drive → **Share → Copy link**, and paste it as is.
+   - The names must be spelled as on the **Menus** page (upper/lower case doesn't matter). One line covers every size
+     of an item: `Plain Takoyaki` gives the photo to `Plain Takoyaki (4 pcs)` and `Plain Takoyaki (8 pcs)`.
+5. **Check your lines**, with the backend running, in `backend/`: `npm run import:photos -- --dry-run`.
+   It reports a misspelled name ("check the spelling") and a photo it can't download ("is it shared Anyone with the
+   link?"). Fix those until it says `would add a photo to N items` with no lines to fix. Then run
+   `npm run import:photos` to see the photos in your own app.
+6. **Send it:** `git add backend/db/menus/sipocot-photos.txt`, `git commit -m "Photos: Tako Bites"`,
+   `git push -u origin photos-tako-bites`, then open a **pull request** on GitHub.
+
+**The project owner** reviews and merges the pull request, then runs `git pull` and `npm run import:photos` (backend
+running). Their users, orders and existing photos stay as they are.
+
+Once the app is deployed (one shared database, see `backend/README.md`), operators and admins can simply add photos
+on the **Menus** page instead.
+
 ## Troubleshooting
 
 | Problem | Fix |

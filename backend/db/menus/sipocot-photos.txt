@@ -1,8 +1,10 @@
 // Menu item photos from the team's Google Drive (the same folder as sipocot-menus.txt), matched to items by
 // looking at each photo (the Drive file names are only numbers). Used by: npm run import:photos
 //
-// Format:  # Restaurant   ## Category   Item name | Google Drive file id
+// Format:  # Restaurant   ## Category   Item name | Google Drive link (or just the file id)
+// Names must match the database (the Menus page) exactly; upper/lower case doesn't matter.
 // "Item name" also covers its size variants: "Avocado Milk Tea" = "Avocado Milk Tea (16oz)", "(22oz)", ...
+// Adding photos: see "Add menu photos" in the main README.md. New restaurants go at the end of the file.
 // Photos that were unclear (look-alike variants, mislabeled folders) were left out on purpose: staff can add them
 // on the Menus page. https://drive.google.com/drive/folders/1buGCbSJNatIB3eh40Q7KzRIvzmRotTuf
 

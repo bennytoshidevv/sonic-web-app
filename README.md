@@ -257,6 +257,9 @@ Each laptop: website (5173) -> API (4000) --> Supabase database  (the same for e
 
 ### Rules while sharing
 
+- The shared admin `admin@sonic.ph` uses the team password `sonic1234` for now (the site is not on the internet:
+  only people with the Supabase address can reach it). ⚠️ **Change it before the Google Cloud deployment**, where the
+  site is public and this README is readable by anyone: key icon → Change password.
 - ⛔ **Never run `db:reset`, `db:reset:demo`, `db:restore` or `npm test` while `DATABASE_URL` is the Supabase address**:
   they erase everyone's data. Switch `DATABASE_URL` back to your local database for those.
 - The free plan **pauses the project after 7 days without use**: the owner presses **Restore** in the Supabase

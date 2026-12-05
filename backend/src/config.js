@@ -21,8 +21,12 @@ export const config = {
   paymongoWebhookSecret: process.env.PAYMONGO_WEBHOOK_SECRET || '',
   paymongoApiUrl: 'https://api.paymongo.com', // the tests point this at a fake server
   // Photo uploads: 'local' saves to backend/uploads (development),
-  // 'gcs' saves to a Google Cloud Storage bucket (production).
+  // 'gcs' saves to a Google Cloud Storage bucket (production),
+  // 'supabase' saves to a Supabase Storage bucket (the team's shared setup until Google Cloud).
   uploadDriver: process.env.UPLOAD_DRIVER || 'local',
   gcsBucket: process.env.GCS_BUCKET || '',
+  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
+  supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || '',
+  supabaseBucket: process.env.SUPABASE_BUCKET || 'photos',
   publicUrl: process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 4000}`,
 }

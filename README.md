@@ -200,8 +200,70 @@ with `npm run import:photos`. That adds photos only to items that have none; not
 **The project owner** reviews and merges the pull request, then runs `git pull` and `npm run import:photos` (backend
 running). Their users, orders and existing photos stay as they are.
 
-Once the app is deployed (one shared database, see `backend/README.md`), operators and admins can simply add photos
+Once the team shares one database (Supabase below, or Google Cloud later), operators and admins can simply add photos
 on the **Menus** page instead.
+
+## Shared database on Supabase (until Google Cloud)
+
+The final deployment is Google Cloud (`backend/README.md`, D0–D7). Until then the team shares **one** online
+database on Supabase (free), so everyone sees the same restaurants, menus, users, orders and photos right away.
+Each groupmate still runs the backend and frontend on their own laptop; only the data is shared.
+
+```
+Each laptop: website (5173) -> API (4000) --> Supabase database  (the same for everyone)
+                                          \-> Supabase Storage   (the photos, public)
+```
+
+### Project owner, once
+
+1. https://supabase.com → **New project**: region **Southeast Asia (Singapore)**, **Generate a password** and save it.
+2. **Project Settings → Data API**: turn **Enable Data API** off. Otherwise anyone with the project's public key could
+   read our tables (password hashes included); our own API is the only way in.
+3. The certificate is already in the project: `backend/certs/supabase-ca.crt` (Supabase's public "Root 2021 CA", the
+   same for every project; it has no secret). It lets our app check that it is really talking to Supabase.
+4. **Connect → Session pooler** (not Direct: that needs IPv6): copy the address. In `backend/.env`, with your password
+   in it and the certificate at the end (a path inside `backend/`, so it is the same on every laptop):
+   ```
+   SUPABASE_DATABASE_URL=postgresql://postgres.<ref>:<password>@aws-....pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=certs/supabase-ca.crt
+   SUPABASE_URL=https://<ref>.supabase.co
+   SUPABASE_SECRET_KEY=<Project Settings → API Keys → secret key>
+   ```
+   The secret key may upload photos: backend `.env` only, never the frontend, GitHub or a group chat screenshot.
+5. In `backend/`: `npm run supabase:check`. It checks the connection, encryption and Data API, and creates the public
+   `photos` bucket. Fix every `FIX` line until it says `All good.`
+6. Build the tables once (the blank start), with a real admin password (8+ characters), in PowerShell in `backend/`:
+   ```powershell
+   $env:DATABASE_URL = "<the SUPABASE_DATABASE_URL value>"; $env:ADMIN_PASSWORD = Read-Host "Admin password"
+   npm run db:reset; Remove-Item Env:DATABASE_URL, Env:ADMIN_PASSWORD
+   ```
+7. Switch your own backend to it in `backend/.env`: put the Supabase address in `DATABASE_URL` (keep the old local one
+   as a `#` comment, to switch back) and set `UPLOAD_DRIVER=supabase`. Start the backend.
+8. Fill it with the restaurants, menus and photos, in a second window in `backend/` (the imports log in as the admin):
+   ```powershell
+   $env:IMPORT_PASSWORD = Read-Host "Admin password"
+   npm run import:menus; npm run import:photos; Remove-Item Env:IMPORT_PASSWORD
+   ```
+   Then log in as the admin, change the password (key icon), and create the operator and rider accounts
+   ("First-time setup" above).
+
+### Each groupmate
+
+1. `git pull` and `npm run install:all` (this also brings the certificate, `backend/certs/supabase-ca.crt`).
+2. Get from the owner, **privately** (not in GitHub, not in a public chat): the `DATABASE_URL` line, and the
+   `SUPABASE_URL` + `SUPABASE_SECRET_KEY` lines if you will upload photos. Paste them into your `backend/.env`
+   unchanged, and set `UPLOAD_DRIVER=supabase`.
+3. `npm run supabase:check` in `backend/` → `All good.` Then start the backend and frontend as usual and log in with
+   the account the admin created for you.
+
+### Rules while sharing
+
+- ⛔ **Never run `db:reset`, `db:reset:demo`, `db:restore` or `npm test` while `DATABASE_URL` is the Supabase address**:
+  they erase everyone's data. Switch `DATABASE_URL` back to your local database for those.
+- The free plan **pauses the project after 7 days without use**: the owner presses **Restore** in the Supabase
+  dashboard (data is kept). Open the app the day before a presentation.
+- No automatic backups on the free plan. `npm run db:backup` needs PostgreSQL tools at least as new as Supabase's
+  (`supabase:check` shows the version).
+- Moving to Google Cloud later: back up Supabase, restore into Cloud SQL (or rebuild with `db:reset` + the imports).
 
 ## Troubleshooting
 

@@ -59,7 +59,9 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   (`requireAuth`, `requireRole`), errors via `middleware/errors.js`, audit/notification helpers in `src/utils/`.
 - Payments: PayMongo checkout redirect + signed webhook (`modules/payments`); online orders can be confirmed
   only after payment. Photos (`modules/uploads`): `UPLOAD_DRIVER=local` (default) saves to `backend/uploads/` and serves
-  them at `/uploads/...`; `UPLOAD_DRIVER=gcs` uses Google Cloud Storage (`GCS_BUCKET`) when deployed. The page uploads
+  them at `/uploads/...`; `UPLOAD_DRIVER=gcs` uses Google Cloud Storage (`GCS_BUCKET`) when deployed;
+  `UPLOAD_DRIVER=supabase` uses Supabase Storage (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`). Supabase is the team's temporary
+  shared database until the required Google Cloud deployment (root README "Shared database on Supabase"); keep both working. The page uploads
   the photo first, then saves the returned URL on the restaurant or menu item.
 - "To buy" / "to pickup" stores (decision: `docs/Decision To buy and To pickup stores.md`): each restaurant has a
   `fulfillment_type`, copied into `order_restaurants` at checkout. An order is `to_pickup` if any store is (calculated,

@@ -34,6 +34,7 @@ Express 5 + PostgreSQL. Plain parameterized SQL through `pg` (no ORM), bcrypt pa
 | `node scripts/backup.js auto` | A backup named `auto-<time>.dump`; keeps only the newest 30 auto backups. Run by an optional Claude Code hook on every prompt (personal `.claude/settings.local.json`, not committed). |
 | `npm run import:menus` | Adds the Sipocot restaurants and menus of `db/menus/sipocot-menus.txt` (+ logos in `db/menus/logos/`) through the staff API, like the Restaurants and Menus pages (audit-logged). The backend must be running. Skips anything that already exists; never changes or deletes. `-- --dry-run` only reads the file. Another server: `IMPORT_API_URL` + `IMPORT_PASSWORD`. New restaurants start closed, address "Sipocot, Camarines Sur", no hours. |
 | `npm run import:photos` | Adds the menu item photos of `db/menus/sipocot-photos.txt` (317 photos, 321 items of 8 chains, matched by eye to the Drive folder's photos): downloads each from the public Drive folder, uploads it and saves it on the item through the staff API (audit-logged). Run after `import:menus`, with the backend running. Never replaces a photo an item already has. Lines take a Drive share link or file id. `-- --dry-run` checks the file against the database and that each new photo can be downloaded, without changing anything. How groupmates add photos: "Add menu photos" in the main README. |
+| `npm run supabase:check` | Checks the shared Supabase project (`SUPABASE_*` in `.env`): connection, encryption, PostgreSQL version, Data API off; creates the public `photos` bucket and tests an upload. Changes no data. Setup: "Shared database on Supabase" in the main README. |
 | `npm run db:restore` | Puts back the newest backup (or `npm run db:restore -- backups/<file>.dump`). **Replaces** everything; first saves the current data as `backups/before-restore-<time>.dump`. All or nothing (`--single-transaction`). |
 | `npm test` | The tests, on their own database (above). Local only, never Cloud SQL. |
 
@@ -414,6 +415,8 @@ node_modules/
 uploads/
 test/
 cloudrun-env.yaml
+backups/
+db/menus/
 ```
 
 `backend/cloudrun-env.yaml` (plain settings only, no secrets):

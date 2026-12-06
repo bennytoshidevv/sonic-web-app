@@ -5,6 +5,7 @@ import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
 import SearchBox from '@customer/components/SearchBox'
 import CuisineTabs from '@customer/components/CuisineTabs'
+import TopRestaurants from '@customer/components/TopRestaurants'
 import { ALL_CUISINES as ALL, sortCuisines } from '@shared/utils/cuisines'
 import RestaurantCard from '@customer/components/RestaurantCard'
 import { getCuisineTypes, getFavoriteRestaurants, getRestaurants, searchMenuItems } from '@api'
@@ -111,6 +112,10 @@ export default function Home() {
         value={cuisine}
         onChange={setCuisine}
       />
+
+      {/* Top restaurants: same tiles as the categories, each opens the restaurant. Hidden while searching or
+          filtering, so the results come right under the tabs. */}
+      {!query && cuisine === ALL && !loading && <TopRestaurants restaurants={restaurants} />}
 
       {/* Section header */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

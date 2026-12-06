@@ -97,6 +97,9 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   The point is looked up with OpenStreetMap Nominatim (free, from the browser) to fill in barangay / town / street: a
   price-list match gets its fee, otherwise the form switches to "not listed" (staff set the fee).
   Existing DB: `npm run db:migrate:location`.
+- Receiver: at checkout the customer may name someone else who receives the order (`customer_orders.receiver_name`,
+  `receiver_contact`, both or none; `orderReceiver()` in format.js). Rider and operator pages call / text the receiver.
+  Existing DB: `npm run db:migrate:receiver`.
 - Addresses: `zone` (zone / purok) is required by the API, `sitio` and `street_address` (house no.) are optional; checkout copies "street, zone, sitio" into `dropoff_street`
   (`formatStreetLine()` in format.js shows the same line for saved addresses). Existing DB: `npm run db:migrate:zone`.
 

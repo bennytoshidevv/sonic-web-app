@@ -111,6 +111,17 @@ describe('placing an order', () => {
     assert.equal((await place({ address_id: 1 })).body.error, 'invalid_address') // Maria's address
   })
 
+  test('someone else can receive the order: their name and mobile number are saved (both or none)', async () => {
+    const res = await place({ receiver_name: 'Juan Dela Cruz', receiver_contact: '0917 123 4567' })
+    assert.equal(res.status, 201)
+    assert.equal(res.body.order.receiver_name, 'Juan Dela Cruz')
+    assert.equal(res.body.order.receiver_contact, '09171234567')
+    const mine = await place({})
+    assert.equal(mine.body.order.receiver_name, null) // the customer receives it
+    assert.equal((await place({ receiver_name: 'Juan' })).body.error, 'receiver_incomplete')
+    assert.equal((await place({ receiver_name: 'Juan', receiver_contact: '12345' })).body.error, 'invalid_contact_number')
+  })
+
   test('customers only', async () => {
     assert.equal((await place({}, null)).status, 401) // no login
     assert.equal((await place({}, await loginAs('rider@sonic.ph'))).status, 403)

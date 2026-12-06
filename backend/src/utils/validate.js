@@ -23,6 +23,16 @@ export function checkContactNumber(number) {
   return value
 }
 
+// "Who will receive the order?": { receiver_name, receiver_contact } of someone else, or both empty (the customer
+// receives it). Returns { name, contact } (both null when empty); 400 when only one is given or the number is wrong.
+export function checkReceiver(body) {
+  const name = optionalText(body?.receiver_name, 'Receiver name', 100)
+  const rawContact = body?.receiver_contact === null || body?.receiver_contact === undefined ? '' : String(body.receiver_contact).trim()
+  if (!name && !rawContact) return { name: null, contact: null }
+  if (!name || !rawContact) throw badRequest('receiver_incomplete', "Give the receiver's name and mobile number")
+  return { name, contact: checkContactNumber(rawContact) }
+}
+
 export function checkPassword(password) {
   if (typeof password !== 'string' || password.length < 8) {
     throw badRequest('weak_password', 'Password must be at least 8 characters')

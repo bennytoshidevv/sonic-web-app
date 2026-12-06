@@ -68,6 +68,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run tag:cuisines` previews, `npm run tag:cuisines -- --apply` saves (replaces every restaurant's tags and deletes categories not in its list; done on Supabase).
 - `db/migrations/address-zone-sitio.sql` – the address's `zone` (zone / purok) and `sitio`, street now optional: `npm run db:migrate:zone`
   (run once; done on Supabase). Checkout copies "street, zone, sitio" into the order's `dropoff_street`.
+- `db/migrations/order-receiver.sql` – "Who will receive the order?": `receiver_name` / `receiver_contact` on orders:
+  `npm run db:migrate:receiver` (done on Supabase).
 - `db/migrations/address-location.sql` – the exact GPS point ("Use my current location"): `latitude`/`longitude` on addresses and
   `dropoff_latitude`/`dropoff_longitude` on orders, plus `house_description` / `dropoff_house_description`:
   `npm run db:migrate:location` (done on Supabase)
@@ -115,7 +117,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/addresses/:id/default` | customer | → `{ ok }` (`setDefaultAddress`) |
 | DELETE | `/api/addresses/:id` | customer | → `{ ok }`; soft delete, the oldest remaining address becomes default (`deleteCustomerAddress`) |
 | **Customer orders + reviews** (module 3) | | | Own orders only; someone else's order → 404 `not_found` |
-| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity }], payment_method, order_notes }` → `{ order }`. Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item`, `invalid_payment_method`, `invalid_address`, 400 `cod_only` (an unlisted barangay: the order starts with `unlisted_area`, a ₱0.00 fee to be set by staff, COD only) (`placeOrder`) |
+| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity }], payment_method, order_notes, receiver_name?, receiver_contact? }` → `{ order }`. `receiver_*`: someone else receives it (both or none; 400 `receiver_incomplete` / `invalid_contact_number`). Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item`, `invalid_payment_method`, `invalid_address`, 400 `cod_only` (an unlisted barangay: the order starts with `unlisted_area`, a ₱0.00 fee to be set by staff, COD only) (`placeOrder`) |
 | GET | `/api/orders` | customer | → my orders, newest first: `[{ order, stores, history, payment, rider, reviews }]` (`getCustomerOrders`) |
 | GET | `/api/orders/:id` | customer | → `{ order, stores, history, payment, rider }` (`getOrderDetails`) |
 | POST | `/api/orders/:id/cancel` | customer | `{ reason }` → `{ order }`; only while `pending`, else 409 `not_cancellable`. A paid online payment gets a pending `refunds` row (`cancelOrder`) |

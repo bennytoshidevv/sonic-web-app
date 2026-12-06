@@ -10,7 +10,7 @@ import Toast from '@shared/components/Toast'
 import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
-import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink } from '@shared/utils/format'
+import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import AssignRiderSheet from '@operator/components/AssignRiderSheet'
 import FulfillmentBadge from '@operator/components/FulfillmentBadge'
@@ -184,6 +184,7 @@ export default function OrderDetails() {
     const lines = [
       `Order #${order.order_number} (${ORDER_STATUS_LABELS[status]})`,
       `${customer.full_name} · ${formatPhoneNumber(customer.contact_number)}`,
+      ...(order.receiver_name ? [`Receiver: ${order.receiver_name} · ${formatPhoneNumber(order.receiver_contact)}`] : []),
       `${order.dropoff_street}, ${order.dropoff_barangay}, ${order.dropoff_city}`,
       ...stores.flatMap((s) => [`${s.name}:`, ...s.items.map((i) => `  ${i.quantity}× ${i.item_name}`)]),
       `Total: ${formatMoney(total)} (${PAYMENT_METHOD_LABELS[payment?.payment_method] || '—'})`,
@@ -471,6 +472,31 @@ export default function OrderDetails() {
                 </a>
               </div>
             </div>
+            {orderReceiver(order, customer).someoneElse && (
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-sonic-violet/10 p-3">
+                <div className="min-w-0">
+                  <p className="text-caption font-semibold text-sonic-violet">Receiver (someone else)</p>
+                  <p className="font-semibold">{order.receiver_name}</p>
+                  <p className="text-small text-sonic-muted">{formatPhoneNumber(order.receiver_contact)}</p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <a
+                    href={`sms:${order.receiver_contact}`}
+                    aria-label={`Text ${order.receiver_name}`}
+                    className="flex size-10 items-center justify-center rounded-full bg-white text-sonic-blue transition hover:bg-sonic-blue hover:text-white"
+                  >
+                    <MessageSquareText className="size-4" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={`tel:${order.receiver_contact}`}
+                    aria-label={`Call ${order.receiver_name}`}
+                    className="flex size-10 items-center justify-center rounded-full bg-white text-sonic-blue transition hover:bg-sonic-blue hover:text-white"
+                  >
+                    <Phone className="size-4" aria-hidden="true" />
+                  </a>
+                </div>
+              </div>
+            )}
             <p className="mt-3 flex items-start gap-2 text-small">
               <MapPin className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
               {order.dropoff_street}, {order.dropoff_barangay}, {order.dropoff_city}

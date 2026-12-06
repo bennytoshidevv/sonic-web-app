@@ -229,11 +229,14 @@ CREATE TABLE customer_orders (
   dropoff_house_description varchar(255),  -- NEW: copy of the address's house description
   dropoff_latitude    numeric(9,6),  -- NEW: copy of the address's GPS point (null = not pinned)
   dropoff_longitude   numeric(9,6),
+  receiver_name       varchar(100),  -- NEW: someone else receives the order (null = the customer themself)
+  receiver_contact    varchar(20),   -- NEW: that person's mobile number, for the rider
   cancellation_reason text,
   placed_at           timestamptz NOT NULL DEFAULT now(),
   received_at         timestamptz,  -- NEW: the customer confirmed they got it (after delivered)
   unlisted_area       boolean NOT NULL DEFAULT false,  -- NEW: the address's barangay is not on the price list
-  fee_set_at          timestamptz   -- NEW: when staff set the fee of an unlisted area (null = still to be confirmed)
+  fee_set_at          timestamptz,  -- NEW: when staff set the fee of an unlisted area (null = still to be confirmed)
+  CONSTRAINT customer_orders_receiver_check CHECK ((receiver_name IS NULL) = (receiver_contact IS NULL))
 );
 
 CREATE TABLE order_restaurants (

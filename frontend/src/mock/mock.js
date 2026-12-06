@@ -730,7 +730,9 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
 // (setFeeRequest); the customer sees the fee first. Older orders may still have unlisted_area = true, with the fee set
 // while pending (setDeliveryFee); confirming them adds the place to the list.
 // Returns { order } or { error: 'unavailable' | 'fee_not_set' }.
-export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount }) {
+// receiver_name / receiver_contact: someone else receives the order (both or none; none = the customer).
+export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount, receiver_name = null, receiver_contact = null }) {
+  if (Boolean(receiver_name) !== Boolean(receiver_contact)) return { error: 'receiver_incomplete' }
   // A place that is not on the list has no fee yet: staff set it first (setFeeRequest), and the customer sees it.
   if (address.unlisted) return { error: 'fee_not_set' }
   for (const line of lines) {
@@ -760,6 +762,8 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     dropoff_city: address.city_municipality,
     dropoff_landmark: address.landmark || null,
     dropoff_house_description: address.house_description || null,
+    receiver_name: receiver_name || null,
+    receiver_contact: receiver_contact || null,
     dropoff_latitude: address.latitude ?? null, // copy of the address's GPS point
     dropoff_longitude: address.longitude ?? null,
     cancellation_reason: null,

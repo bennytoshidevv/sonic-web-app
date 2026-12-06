@@ -361,6 +361,11 @@ export default function OrderTracking() {
                 </p>
                 {order.dropoff_landmark && <p className="text-small text-sonic-muted">Near {order.dropoff_landmark}</p>}
                 {order.dropoff_house_description && <p className="text-small text-sonic-muted">House: {order.dropoff_house_description}</p>}
+                {order.receiver_name && (
+                  <p className="text-small text-sonic-muted">
+                    Receiver: <span className="font-semibold text-sonic-ink">{order.receiver_name}</span> · {order.receiver_contact}
+                  </p>
+                )}
                 {mapsLink(order.dropoff_latitude, order.dropoff_longitude) && (
                   <a
                     href={mapsLink(order.dropoff_latitude, order.dropoff_longitude)}

@@ -23,7 +23,7 @@ import {
   pettyCashOnHand,
   sumAmounts,
 } from '@shared/utils/calc'
-import { formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink } from '@shared/utils/format'
+import { formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 
 // "Liza Bautista" → "LB"
@@ -90,6 +90,7 @@ export default function DeliveryDetails() {
   }
 
   const { order, stores, history, payment, customer, assignment, earning, shiftPettyCash, orderPurchases, shiftIsOpen, tiers, rate } = data
+  const receiver = orderReceiver(order, customer) // the person at the drop-off: someone else the customer named, or the customer
   const status = order.order_status
   const isPending = assignment.response_status === 'pending'
   const isDelivered = status === 'delivered'
@@ -450,18 +451,27 @@ export default function DeliveryDetails() {
             <div className="flex items-center justify-between gap-3 rounded-lg bg-sonic-bg p-3">
               <div className="flex min-w-0 items-center gap-3">
                 <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sonic-blue font-display font-bold text-white">
-                  {initials(customer.full_name)}
+                  {initials(receiver.full_name)}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-display text-small font-semibold">{customer.full_name}</p>
-                  <p className="text-small text-sonic-muted">{formatPhoneNumber(customer.contact_number)}</p>
+                  {receiver.someoneElse && <p className="text-caption font-semibold text-sonic-violet">Receiver</p>}
+                  <p className="truncate font-display text-small font-semibold">{receiver.full_name}</p>
+                  <p className="text-small text-sonic-muted">{formatPhoneNumber(receiver.contact_number)}</p>
+                  {receiver.someoneElse && (
+                    <p className="text-caption text-sonic-muted">
+                      Ordered by {customer.full_name} ·{' '}
+                      <a href={`tel:${customer.contact_number}`} className="font-semibold text-sonic-blue hover:underline">
+                        {formatPhoneNumber(customer.contact_number)}
+                      </a>
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">
-                <a href={`sms:${customer.contact_number}`} aria-label={`Text ${customer.full_name}`} className={callButton}>
+                <a href={`sms:${receiver.contact_number}`} aria-label={`Text ${receiver.full_name}`} className={callButton}>
                   <MessageSquareText className="size-5" aria-hidden="true" />
                 </a>
-                <a href={`tel:${customer.contact_number}`} aria-label={`Call ${customer.full_name}`} className={callButton}>
+                <a href={`tel:${receiver.contact_number}`} aria-label={`Call ${receiver.full_name}`} className={callButton}>
                   <Phone className="size-5" aria-hidden="true" />
                 </a>
               </div>

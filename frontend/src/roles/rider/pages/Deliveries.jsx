@@ -17,7 +17,7 @@ import {
   orderItemsSubtotal,
   orderTotal,
 } from '@shared/utils/calc'
-import { formatMoney, formatTimestampTime } from '@shared/utils/format'
+import { formatMoney, formatTimestampTime, orderReceiver } from '@shared/utils/format'
 import { riderNextAction } from '@shared/utils/labels'
 
 const PROGRESS = ['picked_up', 'on_the_way', 'delivered']
@@ -166,6 +166,7 @@ function ActiveDeliveryCard({ entry, onAdvance, busy }) {
   const action = riderNextAction(entry.order) // to buy: "Bought and picked up" right after confirmation
   const reached = PROGRESS.indexOf(status)
   const nextStop = ['picked_up', 'on_the_way'].includes(status) ? 'Drop-off' : 'Pickup'
+  const receiver = orderReceiver(entry.order, entry.customer) // someone else may receive it
 
   return (
     <article className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-card md:p-5">
@@ -190,21 +191,23 @@ function ActiveDeliveryCard({ entry, onAdvance, busy }) {
             <User className="size-5" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block truncate font-display text-small font-semibold">{entry.customer.full_name}</span>
-            <span className="block text-caption text-sonic-muted">Customer</span>
+            <span className="block truncate font-display text-small font-semibold">{receiver.full_name}</span>
+            <span className="block truncate text-caption text-sonic-muted">
+              {receiver.someoneElse ? `Receiver · ordered by ${entry.customer.full_name}` : 'Customer'}
+            </span>
           </span>
         </span>
         <span className="flex shrink-0 gap-2">
           <a
-            href={`sms:${entry.customer.contact_number}`}
-            aria-label={`Text ${entry.customer.full_name}`}
+            href={`sms:${receiver.contact_number}`}
+            aria-label={`Text ${receiver.full_name}`}
             className="flex size-11 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue transition hover:bg-sonic-blue hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
           >
             <MessageSquareText className="size-5" aria-hidden="true" />
           </a>
           <a
-            href={`tel:${entry.customer.contact_number}`}
-            aria-label={`Call ${entry.customer.full_name}`}
+            href={`tel:${receiver.contact_number}`}
+            aria-label={`Call ${receiver.full_name}`}
             className="flex size-11 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
           >
             <Phone className="size-5 fill-white" aria-hidden="true" />

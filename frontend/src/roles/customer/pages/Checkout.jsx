@@ -20,6 +20,9 @@ import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import ContactSonic from '@customer/components/ContactSonic'
 import ReadyToOrder from '@customer/components/ReadyToOrder'
+import ReceiverPicker from '@customer/components/ReceiverPicker'
+import { useAuth } from '@shared/auth/AuthContext'
+import { isValidPhMobile } from '@shared/utils/validate'
 import { useCart } from '@customer/context/CartContext'
 import { getBarangays, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
@@ -47,6 +50,10 @@ export default function Checkout() {
 
   const [paymentMethod, setPaymentMethod] = useState('cod')
   const [notes, setNotes] = useState('')
+  const { user } = useAuth()
+  // Who receives the order: the customer, or someone else (name + the 10 digits after +63)
+  const [receiver, setReceiver] = useState({ someoneElse: false, name: '', digits: '' })
+  const [receiverErrors, setReceiverErrors] = useState({})
   const [choosingAddress, setChoosingAddress] = useState(false)
   const [addingAddress, setAddingAddress] = useState(false)
   const [barangays, setBarangays] = useState([])
@@ -96,6 +103,13 @@ export default function Checkout() {
 
   async function handlePlaceOrder() {
     setOrderError('')
+    if (receiver.someoneElse) {
+      const found = {}
+      if (!receiver.name.trim()) found.name = "Please enter the receiver's name."
+      if (!isValidPhMobile(receiver.digits)) found.digits = 'Enter 10 digits after +63, e.g. 9171234567.'
+      setReceiverErrors(found)
+      if (Object.keys(found).length > 0) return document.getElementById('receiver-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
     setPlacing(true)
     const result = await placeOrder({
       address,
@@ -104,6 +118,8 @@ export default function Checkout() {
       payment_method: chosenMethod,
       order_notes: notes.trim(),
       amount: total,
+      receiver_name: receiver.someoneElse ? receiver.name.trim() : null,
+      receiver_contact: receiver.someoneElse ? `0${receiver.digits}` : null,
     })
 
     if (result.error) {
@@ -287,6 +303,16 @@ export default function Checkout() {
           {feePending && (
             <ContactSonic title="In a hurry? Call or text Sonic" smsText={`I'm ready to order to ${address.barangay_name}, ${address.city_municipality}. What is the delivery fee? `} />
           )}
+
+          <ReceiverPicker
+            user={user}
+            value={receiver}
+            onChange={(next) => {
+              setReceiver(next)
+              setReceiverErrors({})
+            }}
+            errors={receiverErrors}
+          />
 
           {/* Payment method */}
           <section aria-labelledby="payment-title" className={cardClass}>

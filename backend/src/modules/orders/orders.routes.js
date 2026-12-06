@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/notify.js'
-import { optionalText, toId } from '../../utils/validate.js'
+import { checkReceiver, optionalText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
 
@@ -26,7 +26,8 @@ async function lockOwnOrder(db, orderId, customerId) {
   return rows[0]
 }
 
-// POST /api/orders  { address_id, lines: [{ item_id, quantity }], payment_method, order_notes } -> { order } (placeOrder)
+// POST /api/orders  { address_id, lines: [{ item_id, quantity }], payment_method, order_notes, receiver_name, receiver_contact }
+//   -> { order } (placeOrder). receiver_*: someone else receives the order (both or none; none = the customer).
 // The browser sends only ids and quantities: prices, fees and the total are computed here from the
 // database, so a changed price in the browser can't change what the customer pays.
 router.post('/orders', ...customerOnly, async (req, res) => {
@@ -38,6 +39,7 @@ router.post('/orders', ...customerOnly, async (req, res) => {
     lines: readLines(req.body?.lines),
     paymentMethod,
     orderNotes: optionalText(req.body?.order_notes, 'Order notes', 300),
+    receiver: checkReceiver(req.body),
   })
   res.status(201).json({ order })
 })

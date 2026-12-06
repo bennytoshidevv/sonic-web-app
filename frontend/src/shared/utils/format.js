@@ -5,6 +5,13 @@ export function formatMoney(amount) {
   return '₱' + Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+// Who receives an order: someone else the customer named at checkout (order.receiver_name / receiver_contact),
+// or the customer themself. Returns { full_name, contact_number, someoneElse }.
+export function orderReceiver(order, customer) {
+  if (order?.receiver_name) return { full_name: order.receiver_name, contact_number: order.receiver_contact, someoneElse: true }
+  return { full_name: customer?.full_name, contact_number: customer?.contact_number, someoneElse: false }
+}
+
 // Google Maps link for a GPS point ("Use my current location"), or null when the address has no point.
 // directions = true opens turn-by-turn directions to it (for the rider); otherwise it just shows the pin.
 export function mapsLink(latitude, longitude, { directions = false } = {}) {

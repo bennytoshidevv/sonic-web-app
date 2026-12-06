@@ -105,7 +105,8 @@ export const deleteCustomerAddress = (address_id) => api.delete(`/addresses/${ad
 // prices and fees from the database. The cart's first store is the primary store, so the lines are sent
 // grouped in store order (the API takes the store of the first line as the primary store).
 // Returns { order } or { error: 'unavailable' | 'cod_only', ... } (cod_only: unlisted barangay, pay cash on delivery).
-export function placeOrder({ address, lines, stores, payment_method, order_notes }) {
+// receiver_name / receiver_contact: someone else receives the order (both or none)
+export function placeOrder({ address, lines, stores, payment_method, order_notes, receiver_name = null, receiver_contact = null }) {
   const storeOrder = stores.map((s) => s.restaurant_id)
   const sorted = [...lines].sort((a, b) => storeOrder.indexOf(a.restaurant_id) - storeOrder.indexOf(b.restaurant_id))
   return api.post('/orders', {
@@ -113,6 +114,8 @@ export function placeOrder({ address, lines, stores, payment_method, order_notes
     lines: sorted.map((line) => ({ item_id: line.item_id, quantity: line.quantity })),
     payment_method,
     order_notes,
+    receiver_name,
+    receiver_contact,
   })
 }
 

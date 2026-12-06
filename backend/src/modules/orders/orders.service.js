@@ -191,7 +191,8 @@ export function readLines(lines) {
 //   the first order_status_history row, and a pending payment.
 // The store of the first cart line is the primary store (the cart lists stores in the order they were added).
 // Returns the new customer_orders row, or throws 409 'unavailable' when an item can no longer be ordered.
-export async function placeOrder({ customerId, addressId, lines, paymentMethod, orderNotes }) {
+// receiver: { name, contact } of someone else who receives the order, or both null (the customer receives it).
+export async function placeOrder({ customerId, addressId, lines, paymentMethod, orderNotes, receiver = { name: null, contact: null } }) {
   return withTransaction(async (db) => {
     // 1. The delivery address must be one of the customer's own saved addresses.
     //    A barangay typed by the customer (not on the list) has no fee yet, so it can't be ordered to (409 fee_not_set):
@@ -258,12 +259,12 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const { rows: orderRows } = await db.query(
       `INSERT INTO customer_orders (order_id, order_number, customer_id, base_delivery_fee, order_notes,
                                     dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark, unlisted_area,
-                                    dropoff_latitude, dropoff_longitude, dropoff_house_description)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                                    dropoff_latitude, dropoff_longitude, dropoff_house_description, receiver_name, receiver_contact)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
       [orderId, orderNumber, customerId, address.delivery_fee, orderNotes, address.street_address, address.barangay_name,
         address.city_municipality, address.landmark, address.unlisted, address.latitude, address.longitude,
-        address.house_description],
+        address.house_description, receiver.name, receiver.contact],
     )
 
     // Each store's fulfillment_type is copied (snapshot), so changing the store's type later never

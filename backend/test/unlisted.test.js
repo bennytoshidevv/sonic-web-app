@@ -120,6 +120,25 @@ describe('order to an unlisted barangay', () => {
     assert.equal(order.body.order.dropoff_street, 'Purok 5')
   })
 
+  test('the GPS point ("Use my current location") is saved, checked and copied into the order', async () => {
+    const pinned = await asCustomer('POST', '/addresses', { barangay_id: 5, zone: 'Zone 2', latitude: 13.7712345678, longitude: 122.9876543, house_description: 'Pink roof, orange gate' })
+    assert.equal(pinned.status, 201)
+    assert.equal(pinned.body.latitude, 13.771235) // rounded to 6 decimals
+    assert.equal(pinned.body.longitude, 122.987654)
+    const order = await asCustomer('POST', '/orders', { address_id: pinned.body.address_id, payment_method: 'cod', lines: LINES })
+    assert.equal(order.body.order.dropoff_latitude, 13.771235)
+    assert.equal(order.body.order.dropoff_longitude, 122.987654)
+    assert.equal(order.body.order.dropoff_house_description, 'Pink roof, orange gate')
+
+    // both or none, and inside the world
+    assert.equal((await asCustomer('POST', '/addresses', { barangay_id: 5, zone: 'Zone 2', latitude: 13.7 })).body.error, 'invalid_location')
+    assert.equal((await asCustomer('POST', '/addresses', { barangay_id: 5, zone: 'Zone 2', latitude: 95, longitude: 10 })).body.error, 'invalid_location')
+    // removing the pin
+    assert.deepEqual((await asCustomer('PUT', `/addresses/${pinned.body.address_id}`, { barangay_id: 5, zone: 'Zone 2', latitude: null, longitude: null })).body, { ok: true })
+    const list = (await asCustomer('GET', '/addresses')).body
+    assert.equal(list.find((x) => x.address_id === pinned.body.address_id).latitude, null)
+  })
+
   test('a listed barangay has no fee to set', async () => {
     const listed = await asCustomer('POST', '/addresses', { zone: 'Zone 1', barangay_id: 5, street_address: 'Zone 3' })
     const placed = await asCustomer('POST', '/orders', { address_id: listed.body.address_id, payment_method: 'cod', lines: LINES })

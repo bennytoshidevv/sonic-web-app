@@ -1,23 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  AlertTriangle,
-  Banknote,
-  Bike,
-  Check,
-  Clock,
-  Flag,
-  Info,
-  MapPin,
-  MessageSquareText,
-  Navigation,
-  Phone,
-  StickyNote,
-  Store,
-  User,
-  X,
-  Zap,
-} from 'lucide-react'
+import { AlertTriangle, Banknote, Bike, Check, Clock, Flag, Info, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, StickyNote, Store, User, X, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
@@ -87,7 +70,13 @@ function RouteSteps({ entry }) {
           {entry.order.dropoff_landmark && (
             <p className="mt-0.5 flex items-center gap-1 text-caption text-sonic-muted">
               <Flag className="size-3.5 shrink-0" aria-hidden="true" />
-              Landmark: {entry.order.dropoff_landmark}
+              Nearest landmark: {entry.order.dropoff_landmark}
+            </p>
+          )}
+          {entry.order.dropoff_house_description && (
+            <p className="mt-0.5 flex items-center gap-1 text-caption text-sonic-muted">
+              <Paintbrush className="size-3.5 shrink-0" aria-hidden="true" />
+              House: {entry.order.dropoff_house_description}
             </p>
           )}
         </div>
@@ -251,7 +240,7 @@ function ActiveDeliveryCard({ entry, onAdvance, busy }) {
               <p className="font-display text-small font-semibold">
                 {entry.order.dropoff_street}, {entry.order.dropoff_barangay}, {entry.order.dropoff_city}
               </p>
-              {entry.order.dropoff_landmark && <p className="text-caption text-sonic-muted">Landmark: {entry.order.dropoff_landmark}</p>}
+              {entry.order.dropoff_landmark && <p className="text-caption text-sonic-muted">Nearest landmark: {entry.order.dropoff_landmark}</p>}
             </>
           ) : (
             entry.stores.map((s) => (

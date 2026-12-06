@@ -1,23 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertCircle,
-  ArrowLeft,
-  Banknote,
-  Bike,
-  MapPin,
-  MessageSquareText,
-  PackageCheck,
-  Phone,
-  ReceiptText,
-  RefreshCw,
-  Star,
-  StickyNote,
-  Store,
-  Wallet,
-  XCircle,
-  Zap,
-} from 'lucide-react'
+import { AlertCircle, ArrowLeft, Banknote, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import ContactSonic from '@customer/components/ContactSonic'
 import Button from '@shared/components/Button'
@@ -28,7 +11,7 @@ import { useAuth } from '@shared/auth/AuthContext'
 import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
-import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
+import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 
 // "09181234567" → "0918 123 4567"
@@ -365,7 +348,19 @@ export default function OrderTracking() {
                 <p className="font-display text-small font-semibold">
                   {order.dropoff_street}, {order.dropoff_barangay}, {order.dropoff_city}
                 </p>
-                {order.dropoff_landmark && <p className="text-small text-sonic-muted">{order.dropoff_landmark}</p>}
+                {order.dropoff_landmark && <p className="text-small text-sonic-muted">Near {order.dropoff_landmark}</p>}
+                {order.dropoff_house_description && <p className="text-small text-sonic-muted">House: {order.dropoff_house_description}</p>}
+                {mapsLink(order.dropoff_latitude, order.dropoff_longitude) && (
+                  <a
+                    href={mapsLink(order.dropoff_latitude, order.dropoff_longitude)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-small font-semibold text-sonic-blue hover:underline"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    Pinned location: view on map
+                  </a>
+                )}
               </div>
             </div>
             {order.order_notes && (

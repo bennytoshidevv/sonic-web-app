@@ -87,13 +87,19 @@ CREATE TABLE customer_addresses (
   street_address varchar(255),  -- house no. / street (optional: many homes have none), e.g. "Blk 3 Lot 7"
   zone           varchar(50),   -- NEW: zone / purok, e.g. "Zone 3" (the form requires it; old addresses may have none)
   sitio          varchar(100),  -- NEW: sitio, e.g. "Sitio Malinao" (optional)
-  landmark       varchar(255),
+  landmark       varchar(255),  -- the nearest landmark (e.g. "across the church")
+  house_description varchar(255),  -- NEW: how the house looks (e.g. "pink roof, orange gate, mango tree"), optional
+  latitude       numeric(9,6),  -- NEW: exact GPS point from "Use my current location" (optional, both or none)
+  longitude      numeric(9,6),
   is_default     boolean NOT NULL DEFAULT false,
   is_active      boolean NOT NULL DEFAULT true,
   -- Either a barangay from the price list, or a typed one (with its town), never both.
   CONSTRAINT customer_addresses_area_check
   CHECK ((barangay_id IS NOT NULL AND other_barangay IS NULL AND other_city IS NULL)
-      OR (barangay_id IS NULL AND other_barangay IS NOT NULL AND other_city IS NOT NULL))
+      OR (barangay_id IS NULL AND other_barangay IS NOT NULL AND other_city IS NOT NULL)),
+  CONSTRAINT customer_addresses_location_check
+  CHECK ((latitude IS NULL) = (longitude IS NULL)
+     AND (latitude IS NULL OR (latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)))
 );
 -- A customer has at most one default address (among active ones).
 CREATE UNIQUE INDEX one_default_address ON customer_addresses (user_id)
@@ -220,6 +226,9 @@ CREATE TABLE customer_orders (
   dropoff_barangay    varchar(100) NOT NULL,
   dropoff_city        varchar(100) NOT NULL,
   dropoff_landmark    varchar(255),
+  dropoff_house_description varchar(255),  -- NEW: copy of the address's house description
+  dropoff_latitude    numeric(9,6),  -- NEW: copy of the address's GPS point (null = not pinned)
+  dropoff_longitude   numeric(9,6),
   cancellation_reason text,
   placed_at           timestamptz NOT NULL DEFAULT now(),
   received_at         timestamptz,  -- NEW: the customer confirmed they got it (after delivered)

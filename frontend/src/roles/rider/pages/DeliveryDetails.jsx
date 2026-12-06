@@ -1,27 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Banknote,
-  BellRing,
-  Bike,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  Copy,
-  Flag,
-  Info,
-  MapPin,
-  MessageSquareText,
-  Phone,
-  Receipt,
-  Store,
-  Undo2,
-  Wallet,
-  Zap,
-} from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, BellRing, Bike, Check, CheckCircle2, ChevronDown, Circle, Copy, Flag, Info, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, Receipt, Store, Undo2, Wallet, Zap } from 'lucide-react'
 import Alert from '@shared/components/Alert'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -44,7 +23,7 @@ import {
   pettyCashOnHand,
   sumAmounts,
 } from '@shared/utils/calc'
-import { formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
+import { formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 
 // "Liza Bautista" → "LB"
@@ -499,8 +478,25 @@ export default function DeliveryDetails() {
                 {order.dropoff_landmark && (
                   <p className="mt-0.5 flex items-center gap-1 text-small text-sonic-muted">
                     <Flag className="size-3.5 shrink-0" aria-hidden="true" />
-                    Landmark: {order.dropoff_landmark}
+                    Nearest landmark: {order.dropoff_landmark}
                   </p>
+                )}
+                {order.dropoff_house_description && (
+                  <p className="mt-0.5 flex items-center gap-1 text-small text-sonic-muted">
+                    <Paintbrush className="size-3.5 shrink-0" aria-hidden="true" />
+                    House: {order.dropoff_house_description}
+                  </p>
+                )}
+                {mapsLink(order.dropoff_latitude, order.dropoff_longitude) && (
+                  <a
+                    href={mapsLink(order.dropoff_latitude, order.dropoff_longitude, { directions: true })}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                  >
+                    <Navigation className="size-4" aria-hidden="true" />
+                    Open in Google Maps
+                  </a>
                 )}
               </div>
             </div>

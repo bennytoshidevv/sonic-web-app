@@ -25,8 +25,11 @@ This folder (`frontend/`) is the React app. The Express + PostgreSQL API lives i
 - Yellow (`sonic-bolt`) is only a background or icon color, never text on white. At most one gradient per screen.
 - Use the logo image `src/shared/assets/logo.jpg`. Never redraw the logo in text or SVG.
 - Money: `₱1,250.00` (peso sign, two decimals). Time: 12-hour (`7:30 AM`). Use the helpers in `src/shared/utils/format.js`.
-- No dark mode, no maps, no chat, no vouchers, no push notifications in this version. Notifications are in-app only:
+- No dark mode, no maps drawn in the app, no chat, no vouchers, no push notifications in this version. Notifications are in-app only:
   the bell in each top bar, the Notifications page, and reminder banners (Live Orders, rider Dashboard).
+- Exact location: "Use my current location" in the address form (`LocateMe`, browser GPS) saves `latitude`/`longitude`;
+  pages only link to Google Maps (`mapsLink()` in format.js: the rider gets directions). No map library. The point fills in
+  the form (OpenStreetMap Nominatim reverse lookup; listed barangay → its fee, otherwise "not listed").
 
 ## Converting Stitch exports
 - Stitch HTML is a **reference**, not code to paste. Rebuild it as React components.

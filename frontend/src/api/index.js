@@ -88,12 +88,12 @@ export const getCustomerAddresses = () => api.get('/addresses')
 // Returns the new address (with barangay name, city and delivery fee), like the mock.
 // barangay_id = null with other_barangay + other_city: a barangay that is not on the price list (delivery_fee null,
 // unlisted true; staff set the fee of each order).
-export function addCustomerAddress({ barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, is_default = false }) {
-  return api.post('/addresses', { barangay_id, other_barangay, other_city, label, street_address, zone, sitio, landmark, is_default })
+export function addCustomerAddress({ barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, house_description = null, latitude = null, longitude = null, is_default = false }) {
+  return api.post('/addresses', { barangay_id, other_barangay, other_city, label, street_address, zone, sitio, landmark, house_description, latitude, longitude, is_default })
 }
 
-export function updateCustomerAddress(address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, is_default }) {
-  return api.put(`/addresses/${address_id}`, { label, barangay_id, other_barangay, other_city, street_address, zone, sitio, landmark, is_default })
+export function updateCustomerAddress(address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, house_description = null, latitude = null, longitude = null, is_default }) {
+  return api.put(`/addresses/${address_id}`, { label, barangay_id, other_barangay, other_city, street_address, zone, sitio, landmark, house_description, latitude, longitude, is_default })
 }
 
 export const setDefaultAddress = (address_id) => api.put(`/addresses/${address_id}/default`)

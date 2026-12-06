@@ -68,6 +68,9 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run tag:cuisines` previews, `npm run tag:cuisines -- --apply` saves (replaces every restaurant's tags and deletes categories not in its list; done on Supabase).
 - `db/migrations/address-zone-sitio.sql` – the address's `zone` (zone / purok) and `sitio`, street now optional: `npm run db:migrate:zone`
   (run once; done on Supabase). Checkout copies "street, zone, sitio" into the order's `dropoff_street`.
+- `db/migrations/address-location.sql` – the exact GPS point ("Use my current location"): `latitude`/`longitude` on addresses and
+  `dropoff_latitude`/`dropoff_longitude` on orders, plus `house_description` / `dropoff_house_description`:
+  `npm run db:migrate:location` (done on Supabase)
 - `db/start-data.js` + `scripts/seed-start.js` – the blank start (real starting data, ids from SERIAL, one transaction).
 - `scripts/reset.js` – schema + seed with the safety check; `scripts/test.js` – `npm test` on the test database.
 - `scripts/seed.js` – the **demo and test** data only, loaded straight from the frontend's `frontend/src/mock/mock.js`,
@@ -107,7 +110,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/restaurants/:id/favorite` | customer | `{ liked: true|false }` → `{ ok }`; errors `invalid_liked`, 404 for a disabled restaurant (`setFavoriteRestaurant`) |
 | **Customer addresses** (module 2) | | | Own addresses only; someone else's address → 404 `not_found` |
 | GET | `/api/addresses` | customer | → my active addresses with `barangay_name`, `city_municipality`, `delivery_fee`, `unlisted` (a typed barangay: `delivery_fee` null) (`getCustomerAddresses`) |
-| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }`, or `barangay_id: null` with `other_barangay` + `other_city` when the barangay is not on the price list; `zone` (zone / purok) is required, `street_address` (house no. / street) and `sitio` are optional → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `too_long` (`addCustomerAddress`) |
+| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }`, or `barangay_id: null` with `other_barangay` + `other_city` when the barangay is not on the price list; `zone` (zone / purok) is required, `street_address` (house no. / street) and `sitio` are optional; optional `house_description` ("pink roof, orange gate") and `latitude` + `longitude` ("Use my current location", both or none) → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `invalid_location`, `too_long` (`addCustomerAddress`) |
 | PUT | `/api/addresses/:id` | customer | same body → `{ ok }` (`updateCustomerAddress`) |
 | PUT | `/api/addresses/:id/default` | customer | → `{ ok }` (`setDefaultAddress`) |
 | DELETE | `/api/addresses/:id` | customer | → `{ ok }`; soft delete, the oldest remaining address becomes default (`deleteCustomerAddress`) |

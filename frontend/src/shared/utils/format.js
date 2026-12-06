@@ -5,6 +5,16 @@ export function formatMoney(amount) {
   return '₱' + Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+// Google Maps link for a GPS point ("Use my current location"), or null when the address has no point.
+// directions = true opens turn-by-turn directions to it (for the rider); otherwise it just shows the pin.
+export function mapsLink(latitude, longitude, { directions = false } = {}) {
+  if (latitude === null || latitude === undefined || longitude === null || longitude === undefined) return null
+  const point = `${latitude},${longitude}`
+  return directions
+    ? `https://www.google.com/maps/dir/?api=1&destination=${point}`
+    : `https://www.google.com/maps/search/?api=1&query=${point}`
+}
+
 // A saved address's first line: house no. / street, zone / purok and sitio (only the zone is required).
 // "12 Rizal St., Zone 3, Sitio Malinao". Orders already keep this line in dropoff_street.
 export function formatStreetLine(address) {

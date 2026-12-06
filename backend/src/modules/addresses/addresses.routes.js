@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
-import { optionalText, requiredText, toId } from '../../utils/validate.js'
+import { checkLocation, optionalText, requiredText, toId } from '../../utils/validate.js'
 
 // Customer addresses (module 2): list, add, edit, set default, delete. Mounted at /api/addresses.
 // Every route works on the logged-in customer's own addresses only: the user id always comes from
@@ -22,7 +22,8 @@ const ADDRESS_WITH_BARANGAY = `
     FROM customer_addresses a
     LEFT JOIN barangays b ON b.barangay_id = a.barangay_id`
 
-// Checks the form fields: { label, barangay_id, other_barangay, other_city, street_address, zone, sitio, landmark, is_default }.
+// Checks the form fields: { label, barangay_id, other_barangay, other_city, street_address, zone, sitio, landmark,
+// house_description, latitude, longitude, is_default }. house_description: how the house looks, for the rider. latitude/longitude: the exact point from "Use my current location" (optional).
 // The zone / purok is required; the sitio and the house no. / street are optional (many homes have no street name).
 // Either barangay_id (from the price list; the city comes from it), or, when the customer's barangay is not
 // listed, barangay_id = null with the typed other_barangay and other_city.
@@ -36,7 +37,9 @@ function readAddressBody(body) {
     street_address: optionalText(body?.street_address, 'House no. / street', 150),
     zone: requiredText(body?.zone, 'Zone / purok', 50),
     sitio: optionalText(body?.sitio, 'Sitio', 100),
-    landmark: optionalText(body?.landmark, 'Landmark', 255),
+    landmark: optionalText(body?.landmark, 'Nearest landmark', 255),
+    house_description: optionalText(body?.house_description, 'House description', 255),
+    ...checkLocation(body?.latitude, body?.longitude),
     is_default: body?.is_default === true,
   }
 }
@@ -91,10 +94,11 @@ router.post('/', async (req, res) => {
     const isFirst = rows.length === 0
     if (data.is_default) await clearDefault(db, userId)
     const inserted = await db.query(
-      `INSERT INTO customer_addresses (user_id, barangay_id, other_barangay, other_city, label, street_address, zone, sitio, landmark, is_default)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING address_id`,
+      `INSERT INTO customer_addresses (user_id, barangay_id, other_barangay, other_city, label, street_address, zone, sitio, landmark,
+                                      house_description, latitude, longitude, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING address_id`,
       [userId, data.barangay_id, data.other_barangay, data.other_city, data.label, data.street_address, data.zone, data.sitio,
-        data.landmark, isFirst || data.is_default],
+        data.landmark, data.house_description, data.latitude, data.longitude, isFirst || data.is_default],
     )
     return inserted.rows[0].address_id
   })
@@ -120,10 +124,10 @@ router.put('/:id', async (req, res) => {
     await db.query(
       `UPDATE customer_addresses
           SET label = $1, barangay_id = $2, other_barangay = $3, other_city = $4, street_address = $5, zone = $6, sitio = $7,
-              landmark = $8, is_default = $9
-        WHERE address_id = $10`,
+              landmark = $8, house_description = $9, latitude = $10, longitude = $11, is_default = $12
+        WHERE address_id = $13`,
       [data.label, data.barangay_id, data.other_barangay, data.other_city, data.street_address, data.zone, data.sitio,
-        data.landmark, data.is_default || address.is_default, addressId],
+        data.landmark, data.house_description, data.latitude, data.longitude, data.is_default || address.is_default, addressId],
     )
   })
   res.json({ ok: true })

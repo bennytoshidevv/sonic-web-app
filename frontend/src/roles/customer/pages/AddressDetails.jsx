@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowLeft, Bike, Briefcase, CheckCircle2, House, Landmark, MapPin, MapPinned, Pencil, Signpost, Trash2, Trees } from 'lucide-react'
+import { ArrowLeft, Bike, Briefcase, CheckCircle2, ExternalLink, House, Landmark, LocateFixed, MapPin, MapPinned, Paintbrush, Pencil, Signpost, Trash2, Trees } from 'lucide-react'
 import AddressForm from '@customer/components/AddressForm'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -8,7 +8,7 @@ import EmptyState from '@shared/components/EmptyState'
 import Toast from '@shared/components/Toast'
 import { deleteCustomerAddress, getBarangays, setDefaultAddress, updateCustomerAddress } from '@api'
 import { errorText } from '@shared/utils/errors'
-import { formatDeliveryFee } from '@shared/utils/format'
+import { formatDeliveryFee, mapsLink } from '@shared/utils/format'
 
 const LABEL_ICONS = { Home: House, Work: Briefcase }
 
@@ -134,7 +134,27 @@ export default function AddressDetails() {
             label={address.unlisted ? 'Barangay (not on the price list)' : 'Barangay'}
             value={`${address.barangay_name}, ${address.city_municipality}, Camarines Sur`}
           />
-          <Detail icon={Landmark} label="Landmark" value={address.landmark} />
+          <Detail icon={Landmark} label="Nearest landmark" value={address.landmark} />
+          <Detail icon={Paintbrush} label="What the house looks like" value={address.house_description} />
+          <div className="flex items-start gap-3 py-3">
+            <LocateFixed className="mt-0.5 size-5 shrink-0 text-sonic-blue" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-caption font-medium text-sonic-muted">Exact location</p>
+              {mapsLink(address.latitude, address.longitude) ? (
+                <a
+                  href={mapsLink(address.latitude, address.longitude)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-body font-semibold text-sonic-blue hover:underline"
+                >
+                  Pinned · View on map
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                </a>
+              ) : (
+                <p className="text-body text-sonic-muted italic">Not pinned. Edit the address and tap "Use my current location".</p>
+              )}
+            </div>
+          </div>
           <div className="flex items-start gap-3 py-3">
             <Bike className="mt-0.5 size-5 shrink-0 text-sonic-blue" aria-hidden="true" />
             <div>

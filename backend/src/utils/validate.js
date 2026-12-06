@@ -59,6 +59,19 @@ export function requiredText(value, name, maxLength) {
   return text
 }
 
+// A GPS point from the phone ("Use my current location"): { latitude, longitude } as numbers, or both null/left out.
+// Returns { latitude, longitude } rounded to 6 decimals (about 10 cm), or both null.
+export function checkLocation(latitude, longitude) {
+  const empty = (v) => v === null || v === undefined || v === ''
+  if (empty(latitude) && empty(longitude)) return { latitude: null, longitude: null }
+  const lat = Number(latitude)
+  const lng = Number(longitude)
+  if (empty(latitude) || empty(longitude) || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    throw badRequest('invalid_location', 'The pinned location is not valid. Try "Use my current location" again.')
+  }
+  return { latitude: Math.round(lat * 1e6) / 1e6, longitude: Math.round(lng * 1e6) / 1e6 }
+}
+
 // Money typed in a form: a number of at most 2 decimals, at least `min`. Returns it rounded to centavos.
 export function checkMoney(value, name, { min = 0 } = {}) {
   const amount = Math.round(Number(value) * 100) / 100

@@ -200,7 +200,7 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     //    The order keeps its own copy of the address: street, zone / purok and sitio in one line ("12 Rizal St., Zone 3,
     //    Sitio Malinao"), so the rider and staff pages show them without extra columns.
     const { rows: addressRows } = await db.query(
-      `SELECT left(concat_ws(', ', a.street_address, a.zone, a.sitio), 255) AS street_address, a.landmark, a.barangay_id IS NULL AS unlisted,
+      `SELECT left(concat_ws(', ', a.street_address, a.zone, a.sitio), 255) AS street_address, a.landmark, a.house_description, a.latitude, a.longitude, a.barangay_id IS NULL AS unlisted,
               COALESCE(b.barangay_name, a.other_barangay) AS barangay_name,
               COALESCE(b.city_municipality, a.other_city) AS city_municipality,
               COALESCE(b.delivery_fee, 0) AS delivery_fee, COALESCE(b.is_active, true) AS barangay_active
@@ -256,11 +256,13 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const orderNumber = `SSD-${idRows[0].day}-${orderId}`
     const { rows: orderRows } = await db.query(
       `INSERT INTO customer_orders (order_id, order_number, customer_id, base_delivery_fee, order_notes,
-                                    dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark, unlisted_area)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                                    dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark, unlisted_area,
+                                    dropoff_latitude, dropoff_longitude, dropoff_house_description)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
       [orderId, orderNumber, customerId, address.delivery_fee, orderNotes, address.street_address, address.barangay_name,
-        address.city_municipality, address.landmark, address.unlisted],
+        address.city_municipality, address.landmark, address.unlisted, address.latitude, address.longitude,
+        address.house_description],
     )
 
     // Each store's fulfillment_type is copied (snapshot), so changing the store's type later never

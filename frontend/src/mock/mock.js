@@ -696,7 +696,8 @@ export async function getBarangays() {
 // Returns the address with its barangay name, city and delivery fee (like getCustomerAddresses).
 // Either barangay_id (from the price list), or barangay_id = null with the typed other_barangay and other_city.
 // zone (zone / purok) is required by the form; sitio and street_address (house no. / street) are optional.
-export async function addCustomerAddress({ user_id, barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, is_default = false }) {
+// latitude / longitude: the exact point from "Use my current location" (optional, both or none).
+export async function addCustomerAddress({ user_id, barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, house_description = null, latitude = null, longitude = null, is_default = false }) {
   const isFirst = !customer_addresses.some((a) => a.user_id === user_id && a.is_active)
   if (is_default) clearDefaultAddress(user_id)
   const address = {
@@ -710,6 +711,9 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
     zone,
     sitio,
     landmark,
+    house_description, // how the house looks: "pink roof, orange gate"
+    latitude,
+    longitude,
     is_default: isFirst || is_default,
     is_active: true,
   }
@@ -754,6 +758,9 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     dropoff_barangay: address.barangay_name,
     dropoff_city: address.city_municipality,
     dropoff_landmark: address.landmark || null,
+    dropoff_house_description: address.house_description || null,
+    dropoff_latitude: address.latitude ?? null, // copy of the address's GPS point
+    dropoff_longitude: address.longitude ?? null,
     cancellation_reason: null,
     placed_at: now.toISOString(),
     received_at: null,
@@ -1029,7 +1036,7 @@ function findOwnAddress(user_id, address_id) {
   return customer_addresses.find((a) => a.address_id === address_id && a.user_id === user_id && a.is_active)
 }
 
-export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, is_default }) {
+export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, house_description = null, latitude = null, longitude = null, is_default }) {
   const address = findOwnAddress(user_id, address_id)
   if (!address) return { error: 'not_found' }
   if (is_default) clearDefaultAddress(user_id)
@@ -1042,6 +1049,9 @@ export async function updateCustomerAddress(user_id, address_id, { label, barang
     zone,
     sitio,
     landmark,
+    house_description,
+    latitude,
+    longitude,
     is_default: is_default || address.is_default,
   })
   return { ok: true }

@@ -1,28 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Banknote,
-  Bike,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Flag,
-  History,
-  MapPin,
-  MessageSquareText,
-  Phone,
-  Printer,
-  Receipt,
-  StickyNote,
-  Store,
-  Undo2,
-  UserPlus,
-  Wallet,
-  XCircle,
-  Zap,
-} from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, Bike, CheckCircle2, Clock, Copy, ExternalLink, Flag, History, MapPin, MessageSquareText, Paintbrush, Phone, Printer, Receipt, StickyNote, Store, Undo2, UserPlus, Wallet, XCircle, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import Input from '@shared/components/Input'
@@ -32,7 +10,7 @@ import Toast from '@shared/components/Toast'
 import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
-import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
+import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import AssignRiderSheet from '@operator/components/AssignRiderSheet'
 import FulfillmentBadge from '@operator/components/FulfillmentBadge'
@@ -500,9 +478,26 @@ export default function OrderDetails() {
             {order.dropoff_landmark && (
               <p className="mt-1 flex items-start gap-2 text-small text-sonic-muted">
                 <Flag className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                Landmark: {order.dropoff_landmark}
+                Nearest landmark: {order.dropoff_landmark}
               </p>
             )}
+            {order.dropoff_house_description && (
+              <p className="mt-1 flex items-start gap-2 text-small text-sonic-muted">
+                <Paintbrush className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                House: {order.dropoff_house_description}
+              </p>
+            )}
+            {mapsLink(order.dropoff_latitude, order.dropoff_longitude) && (
+                  <a
+                    href={mapsLink(order.dropoff_latitude, order.dropoff_longitude)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-small font-semibold text-sonic-blue hover:underline"
+                  >
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    Pinned location: view on map
+                  </a>
+                )}
             {order.order_notes && (
               <p className="mt-3 flex items-start gap-2 rounded-lg bg-sonic-bolt/20 p-3 text-small">
                 <StickyNote className="mt-0.5 size-4 shrink-0" aria-hidden="true" />“{order.order_notes}”

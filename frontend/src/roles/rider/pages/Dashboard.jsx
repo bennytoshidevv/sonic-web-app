@@ -263,7 +263,10 @@ export default function Dashboard() {
                         {activeDelivery.order.dropoff_street}, {activeDelivery.order.dropoff_barangay}, {activeDelivery.order.dropoff_city}
                       </p>
                       {activeDelivery.order.dropoff_landmark && (
-                        <p className="text-caption text-sonic-muted">Landmark: {activeDelivery.order.dropoff_landmark}</p>
+                        <p className="text-caption text-sonic-muted">Nearest landmark: {activeDelivery.order.dropoff_landmark}</p>
+                      )}
+                      {activeDelivery.order.dropoff_house_description && (
+                        <p className="text-caption text-sonic-muted">House: {activeDelivery.order.dropoff_house_description}</p>
                       )}
                     </div>
                   </li>

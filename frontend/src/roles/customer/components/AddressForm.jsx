@@ -1,39 +1,80 @@
 import { useState } from 'react'
-import { Building2, Home, Info, Landmark, MapPin, Save, Signpost, Trees } from 'lucide-react'
+import { Building2, CheckCircle2, Home, Info, Landmark, MapPin, Paintbrush, Save, Signpost, Trees } from 'lucide-react'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import Input from '@shared/components/Input'
 import Select from '@shared/components/Select'
+import LocateMe from '@customer/components/LocateMe'
 import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 
 const LABELS = ['Home', 'Work', 'Other']
-const NOT_LISTED = 'other' // the barangay select's value for "My barangay isn't listed"
 
-// Form for adding or editing a customer_addresses row. The barangay decides the delivery fee,
-// so it is shown as soon as one is picked. A customer whose barangay is not on the price list picks
-// "My barangay isn't listed" and types it (with the town): Sonic then sets the fee of each order to it.
+// "North Centro", "Brgy. North Centro" and "north centro" are the same barangay: compare names without these differences.
+function sameName(a, b) {
+  const clean = (s) => String(s || '').toLowerCase().replace(/\b(barangay|brgy|bgy)\b\.?/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim()
+  return clean(a) !== '' && clean(a) === clean(b)
+}
+
+// The place on Sonic's list (a barangay with a set delivery fee) with this barangay and town name, or undefined.
+function findListed(barangays, barangayName, town) {
+  return barangays.find((b) => sameName(b.barangay_name, barangayName) && sameName(b.city_municipality, town))
+}
+
+// Form for adding or editing a customer_addresses row. The place (barangay + town) can be given two ways:
+//   1. the dropdown of places on Sonic's list (barangays with a set delivery fee), or
+//   2. typing the barangay and town by hand.
+// Both stay in step: picking from the list fills the typed fields, and typed names that match a listed place pick it
+// in the list (so its fee applies). A typed place that is not on the list is saved as "unlisted": Sonic's staff set the
+// fee of each order to it, and it is cash on delivery. "Use my current location" fills the typed fields the same way.
 //   initial:     values of the address being edited (leave out to add a new one)
 //   showDefault: show the "Set as default address" switch
-// onSave receives { label, barangay_id (null when typed), other_barangay, other_city, street_address, zone, sitio,
-// landmark, is_default }, and returns { error } when it was not saved.
+// onSave receives { label, barangay_id (null when unlisted), other_barangay, other_city, street_address, zone, sitio,
+// landmark (the nearest one), house_description (how the house looks), latitude, longitude, is_default }, and returns { error } when it was not saved.
 export default function AddressForm({ barangays, initial, showDefault = false, onSave, onCancel }) {
   const [form, setForm] = useState({
     label: initial?.label || 'Home',
-    barangay_id: initial ? (initial.barangay_id ? String(initial.barangay_id) : NOT_LISTED) : '',
-    other_barangay: initial?.other_barangay || '',
-    other_city: initial?.other_city || 'Sipocot',
+    barangay_id: initial?.barangay_id ? String(initial.barangay_id) : '', // the listed place ('' = none)
+    // the typed barangay and town (for a listed place: its names, so both ways show the same place)
+    other_barangay: (initial?.barangay_id ? initial.barangay_name : initial?.other_barangay) || '',
+    other_city: (initial?.barangay_id ? initial.city_municipality : initial?.other_city) || '',
     street_address: initial?.street_address || '',
     zone: initial?.zone || '',
     sitio: initial?.sitio || '',
     landmark: initial?.landmark || '',
+    house_description: initial?.house_description || '',
+    latitude: initial?.latitude ?? null,
+    longitude: initial?.longitude ?? null,
     is_default: initial?.is_default || false,
   })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const [locateNote, setLocateNote] = useState(null) // { text, fee } after "Use my current location" filled the form
 
-  const barangay = barangays.find((b) => b.barangay_id === Number(form.barangay_id))
-  const notListed = form.barangay_id === NOT_LISTED
+  const barangay = barangays.find((b) => b.barangay_id === Number(form.barangay_id)) // the listed place, if any
+  const typed = form.other_barangay.trim() !== '' && form.other_city.trim() !== ''
+  const unlisted = !barangay && typed // a typed place that is not on the list: staff set the fee
+
+  // Picking a place from the list fills the typed barangay and town with its names; picking none empties them.
+  function handlePlaceChange(e) {
+    const picked = barangays.find((b) => b.barangay_id === Number(e.target.value))
+    setForm({
+      ...form,
+      barangay_id: e.target.value,
+      other_barangay: picked ? picked.barangay_name : '',
+      other_city: picked ? picked.city_municipality : '',
+    })
+    setErrors({ ...errors, place: '' })
+  }
+
+  // Typing the barangay or town: when both match a place on the list, that place is picked; otherwise none is.
+  function handleTypedPlace(e) {
+    const next = { ...form, [e.target.name]: e.target.value }
+    const match = findListed(barangays, next.other_barangay, next.other_city)
+    next.barangay_id = match ? String(match.barangay_id) : ''
+    setForm(next)
+    setErrors({ ...errors, place: '' })
+  }
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -41,12 +82,35 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     setErrors({ ...errors, [name]: '' })
   }
 
+  // "Use my current location" found the house: save the point and fill in the barangay, town, street and sitio.
+  // A barangay on the price list is picked (its fee shows right away); one that is not becomes "My barangay isn't listed"
+  // with the name and town typed in, so Sonic's staff set the fee after the order (as when the customer types it).
+  // Street and sitio are filled only when still empty, so nothing the customer typed is lost.
+  function handleLocated(point, place) {
+    // the first name found there that is a listed place in that town (OpenStreetMap may give a few)
+    const found = place && place.barangays.map((name) => findListed(barangays, name, place.city)).find(Boolean)
+    const name = place?.barangays[0]
+    setForm((current) => {
+      const next = { ...current, ...point }
+      if (!place) return next
+      if (found) Object.assign(next, { barangay_id: String(found.barangay_id), other_barangay: found.barangay_name, other_city: found.city_municipality })
+      else if (name && place.city) Object.assign(next, { barangay_id: '', other_barangay: name, other_city: place.city })
+      if (!current.street_address.trim() && place.road) next.street_address = place.road.slice(0, 150)
+      if (!current.sitio.trim() && place.hamlet) next.sitio = place.hamlet.slice(0, 100)
+      return next
+    })
+    setErrors({})
+    if (point.latitude === null) return setLocateNote(null) // pin removed
+    if (found) setLocateNote({ text: `Filled in: ${found.barangay_name}, ${found.city_municipality}. Delivery fee`, fee: found.delivery_fee })
+    else if (name && place.city) {
+      setLocateNote({ text: `Filled in: ${name}, ${place.city}. It is not on our list yet, so Sonic sets the delivery fee after you order (cash on delivery). Check the details below and add your zone / purok.` })
+    } else setLocateNote({ text: 'Your location is pinned, but we could not read the barangay name. Please choose or type it below.' })
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     const found = {}
-    if (!form.barangay_id) found.barangay_id = 'Please choose your barangay.'
-    if (notListed && !form.other_barangay.trim()) found.other_barangay = 'Please type your barangay.'
-    if (notListed && !form.other_city.trim()) found.other_city = 'Please type your town or city.'
+    if (!barangay && !typed) found.place = 'Choose your place from the list, or type your barangay and town.'
     if (!form.zone.trim()) found.zone = 'Please enter your zone or purok.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -54,13 +118,16 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     setSaving(true)
     const result = await onSave({
       label: form.label,
-      barangay_id: notListed ? null : Number(form.barangay_id),
-      other_barangay: notListed ? form.other_barangay.trim() : null,
-      other_city: notListed ? form.other_city.trim() : null,
+      barangay_id: barangay ? barangay.barangay_id : null,
+      other_barangay: barangay ? null : form.other_barangay.trim(),
+      other_city: barangay ? null : form.other_city.trim(),
       street_address: form.street_address.trim() || null,
       zone: form.zone.trim() || null,
       sitio: form.sitio.trim() || null,
       landmark: form.landmark.trim() || null,
+      house_description: form.house_description.trim() || null,
+      latitude: form.latitude,
+      longitude: form.longitude,
       is_default: form.is_default,
     })
     setSaving(false)
@@ -82,64 +149,77 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         </div>
       </div>
 
+      <LocateMe value={{ latitude: form.latitude, longitude: form.longitude }} onChange={handleLocated} />
+      {locateNote && (
+        <p role="status" className="-mt-2 text-small text-sonic-muted">
+          {locateNote.text}
+          {locateNote.fee !== undefined && (
+            <>
+              {' '}
+              <span className="font-display font-bold text-sonic-blue">{formatMoney(locateNote.fee)}</span>. Check the details below and add
+              your zone / purok.
+            </>
+          )}
+        </p>
+      )}
+
       <Select
-        label="Barangay"
+        label="Place with a set delivery fee"
         id="barangay_id"
         icon={MapPin}
-        required
         value={form.barangay_id}
-        onChange={handleChange}
-        error={errors.barangay_id}
+        onChange={handlePlaceChange}
+        error={errors.place}
       >
-        <option value="">Choose your barangay</option>
+        <option value="">{typed ? 'Not on the list (typed below)' : 'Choose your barangay'}</option>
         {barangays.map((b) => (
           <option key={b.barangay_id} value={b.barangay_id}>
             {b.barangay_name}, {b.city_municipality} — {formatMoney(b.delivery_fee)} fee
           </option>
         ))}
-        <option value={NOT_LISTED}>My barangay isn't listed — type it below</option>
       </Select>
+
+      <fieldset className="flex flex-col gap-3 rounded-xl border border-sonic-border p-3">
+        <legend className="px-1 text-small font-medium text-sonic-muted">Or type your barangay and town</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Barangay"
+            id="other_barangay"
+            icon={MapPin}
+            placeholder="e.g. North Centro"
+            maxLength={100}
+            value={form.other_barangay}
+            onChange={handleTypedPlace}
+          />
+          <Input
+            label="Town / municipality"
+            id="other_city"
+            icon={Building2}
+            placeholder="e.g. Sipocot"
+            maxLength={100}
+            value={form.other_city}
+            onChange={handleTypedPlace}
+          />
+        </div>
+      </fieldset>
+
       {barangay && (
-        <p className="-mt-2 text-small text-sonic-muted">
-          Delivery fee to {barangay.barangay_name}:{' '}
-          <span className="font-display font-bold text-sonic-blue">{formatMoney(barangay.delivery_fee)}</span>
+        <p className="-mt-2 flex items-start gap-2 text-small text-sonic-muted">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-green-700" aria-hidden="true" />
+          <span>
+            {barangay.barangay_name}, {barangay.city_municipality} is on our list. Delivery fee:{' '}
+            <span className="font-display font-bold text-sonic-blue">{formatMoney(barangay.delivery_fee)}</span>
+          </span>
         </p>
       )}
-
-      {notListed && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Your barangay"
-              id="other_barangay"
-              icon={MapPin}
-              placeholder="e.g. Barangay Tara"
-              required
-              maxLength={100}
-              value={form.other_barangay}
-              onChange={handleChange}
-              error={errors.other_barangay}
-            />
-            <Input
-              label="Town / city"
-              id="other_city"
-              icon={Building2}
-              placeholder="e.g. Sipocot"
-              required
-              maxLength={100}
-              value={form.other_city}
-              onChange={handleChange}
-              error={errors.other_city}
-            />
-          </div>
-          <p className="-mt-2 flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">
-            <Info className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
-            <span>
-              Sonic will tell you the delivery fee before your order is confirmed. Orders to this address are paid with cash
-              on delivery.
-            </span>
-          </p>
-        </>
+      {unlisted && (
+        <p className="-mt-2 flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">
+          <Info className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
+          <span>
+            This place is not on our list yet. Sonic will tell you the delivery fee before your order is confirmed. Orders to
+            this address are paid with cash on delivery.
+          </span>
+        </p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -177,12 +257,23 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         onChange={handleChange}
       />
       <Input
-        label="Landmark"
+        label="Nearest landmark"
         id="landmark"
         icon={Landmark}
         placeholder="e.g. Across the church, beside the 7-Eleven"
-        hint="A well-known place or establishment near you, so the rider finds you faster. Optional."
+        hint="The well-known place or store closest to you, so the rider finds you faster. Optional."
+        maxLength={255}
         value={form.landmark}
+        onChange={handleChange}
+      />
+      <Input
+        label="What your house looks like"
+        id="house_description"
+        icon={Paintbrush}
+        placeholder="e.g. Pink roof, orange gate, mango tree in front"
+        hint="Colors, gate, trees or a sign, so the rider knows which house is yours. Optional."
+        maxLength={255}
+        value={form.house_description}
         onChange={handleChange}
       />
 

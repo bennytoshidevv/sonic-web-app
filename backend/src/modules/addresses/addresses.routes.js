@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
-import { badRequest, notFound } from '../../middleware/errors.js'
-import { checkLocation, optionalText, requiredText, toId } from '../../utils/validate.js'
+import { badRequest, conflict, notFound, tooManyRequests } from '../../middleware/errors.js'
+import { audit } from '../../utils/audit.js'
+import { firstName, formatMoney, notifyStaff } from '../../utils/notify.js'
+import { checkMoney, checkLocation, optionalText, requiredText, toId } from '../../utils/validate.js'
 
 // Customer addresses (module 2): list, add, edit, set default, delete. Mounted at /api/addresses.
 // Every route works on the logged-in customer's own addresses only: the user id always comes from
@@ -52,6 +54,33 @@ async function checkBarangay(db, barangayId, currentBarangayId = null) {
   if (!rows[0]) throw badRequest('invalid_barangay', 'Choose a barangay from the list')
 }
 
+// A typed barangay + town that IS on the list (same names, any upper/lower case) is saved as that listed barangay,
+// so it gets its fee right away. A typed place that is not on the list stays "unlisted": the customer can't order to it
+// until staff set its fee in Live orders ("Places waiting for a delivery fee", /api/staff/fee-requests), which adds the
+// place to the list. The customer then sees the fee on the address and decides whether to order.
+async function matchListed(db, data) {
+  if (data.barangay_id !== null) return
+  const { rows } = await db.query(
+    `SELECT barangay_id FROM barangays
+      WHERE is_active AND lower(barangay_name) = lower(trim($1)) AND lower(city_municipality) = lower(trim($2))`,
+    [data.other_barangay, data.other_city],
+  )
+  if (rows[0]) Object.assign(data, { barangay_id: rows[0].barangay_id, other_barangay: null, other_city: null })
+}
+
+// Tells the staff that a customer saved a place that needs a delivery fee.
+function askStaffForFee(db, user, data) {
+  return notifyStaff(db, {
+    type: 'general',
+    message: `${firstName(user.full_name)} saved an address in ${data.other_barangay}, ${data.other_city}, which is not on the list: set its delivery fee in Live orders.`,
+  })
+}
+
+const samePlace = (a, b) =>
+  a.barangay_id === null && b.barangay_id === null &&
+  a.other_barangay?.trim().toLowerCase() === b.other_barangay?.trim().toLowerCase() &&
+  a.other_city?.trim().toLowerCase() === b.other_city?.trim().toLowerCase()
+
 // Address changes of one customer run one at a time: locking the customer's users row makes a
 // second request wait, so two "set default" clicks can't leave two default addresses.
 async function lockCustomer(db, userId) {
@@ -89,7 +118,9 @@ router.post('/', async (req, res) => {
 
   const addressId = await withTransaction(async (db) => {
     await lockCustomer(db, userId)
+    await matchListed(db, data)
     await checkBarangay(db, data.barangay_id)
+    if (data.barangay_id === null) await askStaffForFee(db, req.user, data)
     const { rows } = await db.query('SELECT 1 FROM customer_addresses WHERE user_id = $1 AND is_active LIMIT 1', [userId])
     const isFirst = rows.length === 0
     if (data.is_default) await clearDefault(db, userId)
@@ -119,7 +150,9 @@ router.put('/:id', async (req, res) => {
   await withTransaction(async (db) => {
     await lockCustomer(db, userId)
     const address = await findOwnAddress(db, userId, addressId)
+    await matchListed(db, data)
     await checkBarangay(db, data.barangay_id, address.barangay_id)
+    if (data.barangay_id === null && !samePlace(data, address)) await askStaffForFee(db, req.user, data)
     if (data.is_default) await clearDefault(db, userId)
     await db.query(
       `UPDATE customer_addresses
@@ -129,6 +162,42 @@ router.put('/:id', async (req, res) => {
       [data.label, data.barangay_id, data.other_barangay, data.other_city, data.street_address, data.zone, data.sitio,
         data.landmark, data.house_description, data.latitude, data.longitude, data.is_default || address.is_default, addressId],
     )
+  })
+  res.json({ ok: true })
+})
+
+// POST /api/addresses/:id/ready-to-order  { item_count, total } -> { ok } (notifyReadyToOrder)
+// "Tell Sonic I'm ready to order": the customer's cart is ready but this address is waiting for its delivery fee
+// (not on the list), so checkout is blocked. Tells the operators and admin, and logs it (audit_logs
+// 'ready_to_order') so Live orders shows "Customer waiting" on that place. At most once every 5 minutes per address,
+// so a customer can't flood the staff: 429 'too_soon'. 409 'not_waiting' when the address already has a fee.
+// item_count / total are only for the message (the real total is calculated at checkout).
+const READY_AGAIN_MINUTES = 5
+
+router.post('/:id/ready-to-order', async (req, res) => {
+  const addressId = toId(req.params.id, 'address id')
+  const itemCount = Math.trunc(Number(req.body?.item_count))
+  if (!(itemCount >= 1 && itemCount <= 999)) throw badRequest('invalid', 'Send the number of items in the cart')
+  const total = checkMoney(req.body?.total, 'Total')
+
+  await withTransaction(async (db) => {
+    await lockCustomer(db, req.user.user_id)
+    const address = await findOwnAddress(db, req.user.user_id, addressId)
+    if (address.barangay_id !== null) throw conflict('not_waiting', 'This address already has a delivery fee: you can order now')
+    const { rows: recent } = await db.query(
+      `SELECT 1 FROM audit_logs WHERE action = 'ready_to_order' AND target_entity = 'customer_addresses' AND target_id = $1
+          AND created_at > now() - make_interval(mins => $2)`,
+      [addressId, READY_AGAIN_MINUTES],
+    )
+    if (recent[0]) throw tooManyRequests('too_soon', 'Sonic was told a moment ago. We will notify you when the fee is set.')
+    await audit(db, {
+      user_id: req.user.user_id, action: 'ready_to_order', target_entity: 'customer_addresses', target_id: addressId,
+      new_value: { item_count: itemCount, total },
+    })
+    await notifyStaff(db, {
+      type: 'general',
+      message: `${firstName(req.user.full_name)} is waiting to order (${itemCount} ${itemCount === 1 ? 'item' : 'items'}, ${formatMoney(total)}) to ${address.other_barangay}, ${address.other_city}: set the delivery fee in Live orders.`,
+    })
   })
   res.json({ ok: true })
 })

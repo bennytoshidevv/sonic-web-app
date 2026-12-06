@@ -131,7 +131,7 @@ export default function AddressDetails() {
           <Detail icon={Trees} label="Sitio" value={address.sitio} />
           <Detail
             icon={MapPinned}
-            label={address.unlisted ? 'Barangay (not on the price list)' : 'Barangay'}
+            label={address.unlisted ? 'Barangay (not on our list yet)' : 'Barangay'}
             value={`${address.barangay_name}, ${address.city_municipality}, Camarines Sur`}
           />
           <Detail icon={Landmark} label="Nearest landmark" value={address.landmark} />
@@ -161,7 +161,7 @@ export default function AddressDetails() {
               <p className="text-caption font-medium text-sonic-muted">Delivery fee</p>
               <p className="font-display text-h3 font-bold text-sonic-blue">{formatDeliveryFee(address.delivery_fee)}</p>
               {address.unlisted && (
-                <p className="text-small text-sonic-muted">Our staff set the fee after you order. Cash on delivery only.</p>
+                <p className="text-small text-sonic-muted">This place is not on our list yet. Sonic is setting its delivery fee and will notify you. Then you see the fee here and decide whether to order.</p>
               )}
             </div>
           </div>

@@ -6,10 +6,12 @@ import { formatPhoneNumber } from '@shared/utils/format'
 // without touching the code. Not set → the card is not shown.
 const HOTLINE = (import.meta.env.VITE_SONIC_HOTLINE || '').replace(/\D/g, '')
 
-export default function ContactSonic({ orderNumber }) {
+//   title: the card's heading; smsText: how a text starts (default: the order number, when given)
+export default function ContactSonic({ orderNumber, title = 'Need help with your order?', smsText }) {
   if (!HOTLINE) return null
   // A text starts with the order number, so the staff know which order it is about.
-  const smsBody = orderNumber ? `?body=${encodeURIComponent(`Order ${orderNumber}: `)}` : ''
+  const start = smsText || (orderNumber ? `Order ${orderNumber}: ` : '')
+  const smsBody = start ? `?body=${encodeURIComponent(start)}` : ''
 
   return (
     <section aria-labelledby="contact-sonic" className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-card">
@@ -19,7 +21,7 @@ export default function ContactSonic({ orderNumber }) {
         </span>
         <div className="min-w-0">
           <h2 id="contact-sonic" className="font-display text-base font-semibold">
-            Need help with your order?
+            {title}
           </h2>
           <p className="text-small text-sonic-muted">Contact Sonic: {formatPhoneNumber(HOTLINE)}</p>
         </div>

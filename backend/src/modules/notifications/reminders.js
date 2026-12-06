@@ -37,7 +37,7 @@ async function staffReminders(user) {
   const L = REMINDER_LIMITS
   const base = staffBase(user.role)
   const orderPath = (id) => `${base}/orders/${id}`
-  const [pending, paidPending, noRider, unanswered, notSent, unsettled, applications, refunds] = await Promise.all([
+  const [pending, paidPending, noRider, unanswered, notSent, unsettled, applications, refunds, feeRequests] = await Promise.all([
     // COD orders nobody confirmed yet. Unpaid online orders are left out: they wait for the customer, not staff.
     query(
       `SELECT o.order_id, o.placed_at < now() - make_interval(mins => $2) AS urgent
@@ -101,6 +101,12 @@ async function staffReminders(user) {
       `SELECT p.order_id FROM refunds r JOIN payments p ON p.payment_id = r.payment_id
         WHERE r.refund_status = 'pending' ORDER BY r.created_at`,
     ),
+    // Places customers saved that are not on the list: they can't order until staff set the fee (one row per place)
+    query(
+      `SELECT 1 FROM customer_addresses a JOIN users u ON u.user_id = a.user_id
+        WHERE a.barangay_id IS NULL AND a.is_active AND u.account_status = 'active'
+        GROUP BY lower(trim(a.other_barangay)), lower(trim(a.other_city))`,
+    ),
   ])
 
   const reminders = []
@@ -156,6 +162,13 @@ async function staffReminders(user) {
     'warning',
     `${n(applications.rows)} ${plural(n(applications.rows), 'application', 'applications')} waiting for approval`,
     `${base}/users`,
+  )
+  add(
+    'fee_requests',
+    feeRequests.rows,
+    'warning',
+    `${n(feeRequests.rows)} ${plural(n(feeRequests.rows), 'place is', 'places are')} waiting for a delivery fee`,
+    liveOrdersPath(user.role),
   )
   // There is no refunds page yet, so the link opens the order (one refund) or Live orders.
   add(

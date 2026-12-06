@@ -213,6 +213,9 @@ export const saveRestaurant = ({ restaurant_id, ...data }) => save('/staff/resta
 
 // Food categories (the Home page tabs): operators and the admin add, edit (name, photo) and delete them.
 export const getCuisineTypesForStaff = () => api.get('/staff/cuisine-types')
+export const getFeeRequests = () => api.get('/staff/fee-requests')
+export const notifyReadyToOrder = (address_id, { item_count, total }) => api.post(`/addresses/${address_id}/ready-to-order`, { item_count, total })
+export const setFeeRequest = (body) => api.post('/staff/fee-requests', body)
 export const addCuisineType = ({ cuisine_name, image_url = null }) => api.post('/staff/cuisine-types', { cuisine_name, image_url })
 export const updateCuisineType = (cuisine_id, { cuisine_name, image_url }) =>
   api.put(`/staff/cuisine-types/${cuisine_id}`, { cuisine_name, image_url })

@@ -25,8 +25,8 @@ function findListed(barangays, barangayName, town) {
 //   1. the dropdown of places on Sonic's list (barangays with a set delivery fee), or
 //   2. typing the barangay and town by hand.
 // Both stay in step: picking from the list fills the typed fields, and typed names that match a listed place pick it
-// in the list (so its fee applies). A typed place that is not on the list is saved as "unlisted": Sonic's staff set the
-// fee of each order to it, and it is cash on delivery. "Use my current location" fills the typed fields the same way.
+// in the list (so its fee applies). A typed place that is not on the list is saved as "unlisted": staff set its fee
+// (which adds it to the list), and the customer sees it before they can order there. "Use my current location" fills the typed fields the same way.
 //   initial:     values of the address being edited (leave out to add a new one)
 //   showDefault: show the "Set as default address" switch
 // onSave receives { label, barangay_id (null when unlisted), other_barangay, other_city, street_address, zone, sitio,
@@ -103,7 +103,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     if (point.latitude === null) return setLocateNote(null) // pin removed
     if (found) setLocateNote({ text: `Filled in: ${found.barangay_name}, ${found.city_municipality}. Delivery fee`, fee: found.delivery_fee })
     else if (name && place.city) {
-      setLocateNote({ text: `Filled in: ${name}, ${place.city}. It is not on our list yet, so Sonic sets the delivery fee after you order (cash on delivery). Check the details below and add your zone / purok.` })
+      setLocateNote({ text: `Filled in: ${name}, ${place.city}. It is not on our list yet: Sonic sets its delivery fee after you save and notifies you, then you decide whether to order. Check the details below and add your zone / purok.` })
     } else setLocateNote({ text: 'Your location is pinned, but we could not read the barangay name. Please choose or type it below.' })
   }
 
@@ -216,8 +216,8 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         <p className="-mt-2 flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">
           <Info className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
           <span>
-            This place is not on our list yet. Sonic will tell you the delivery fee before your order is confirmed. Orders to
-            this address are paid with cash on delivery.
+            This place is not on our list yet. After you save it, Sonic sets its delivery fee and notifies you. You see the fee
+            on your address first, then decide whether to order.
           </span>
         </p>
       )}

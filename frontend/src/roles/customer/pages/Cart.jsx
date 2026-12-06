@@ -40,7 +40,7 @@ export default function Cart() {
   // Totals (calc.js): subtotal + barangay delivery fee + extra-store fees
   const itemCount = cartItemCount(cartLines)
   const subtotal = cartSubtotal(cartLines)
-  // An unlisted barangay has no fee yet (null): Sonic sets it before confirming, so the total is "+ fee".
+  // An unlisted barangay has no fee yet (null): Sonic sets it, then the customer sees it and may order ("+ fee" until then).
   const feePending = Boolean(address?.unlisted)
   const deliveryFee = address?.delivery_fee ?? 0
   const extraFees = extraStoreFees(stores.length, rates.extra_store_fee)
@@ -257,7 +257,7 @@ export default function Cart() {
               <span className="font-display text-h1 font-extrabold text-sonic-blue">{formatMoney(total)}</span>
             </div>
             {feePending && (
-              <p className="mt-1 text-right text-small text-sonic-muted">+ delivery fee: Sonic confirms it before your order is confirmed</p>
+              <p className="mt-1 text-right text-small text-sonic-muted">+ delivery fee: Sonic is setting it for your barangay. You can order once it is set.</p>
             )}
 
             {/* Desktop: checkout button inside the summary */}

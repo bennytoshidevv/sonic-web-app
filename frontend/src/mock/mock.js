@@ -726,12 +726,13 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
 // fulfillment_type), the order_items with
 // frozen name and price, the first order_status_history row and a pending payment.
 // Like the real API, it checks again that every item can still be ordered.
-// An address whose barangay is not on the price list (address.unlisted): the order starts with a ₱0.00 delivery fee
-// and unlisted_area = true; staff set the fee before confirming (setDeliveryFee). Cash on delivery only, because
-// online payment needs the exact amount first.
-// Returns { order } or { error: 'unavailable' | 'cod_only' }.
+// An address whose barangay is not on the list (address.unlisted) can't be ordered to until staff set its fee
+// (setFeeRequest); the customer sees the fee first. Older orders may still have unlisted_area = true, with the fee set
+// while pending (setDeliveryFee); confirming them adds the place to the list.
+// Returns { order } or { error: 'unavailable' | 'fee_not_set' }.
 export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount }) {
-  if (address.unlisted && payment_method !== 'cod') return { error: 'cod_only' }
+  // A place that is not on the list has no fee yet: staff set it first (setFeeRequest), and the customer sees it.
+  if (address.unlisted) return { error: 'fee_not_set' }
   for (const line of lines) {
     const item = menu_items.find((i) => i.item_id === line.item_id)
     const category = item && menu_categories.find((c) => c.menu_category_id === item.menu_category_id)
@@ -2004,6 +2005,12 @@ export async function advanceOrderByStaff(staff_id, order_id) {
     return { error: 'not_sent_to_store' }
   }
   order.order_status = next
+  // Confirming an order to a place that is not on the list makes its fee final and adds the place to the list
+  // (like the API, utils/places.js), so the next orders there get the fee straight away.
+  if (next === 'confirmed' && order.unlisted_area) {
+    const place = { other_barangay: order.dropoff_barangay, other_city: order.dropoff_city }
+    await setFeeRequest(staff_id, { ...place, barangay_name: order.dropoff_barangay, city_municipality: order.dropoff_city, delivery_fee: order.base_delivery_fee })
+  }
   addHistory(order_id, next, staff_id)
   return { order: { ...order } }
 }
@@ -2012,6 +2019,74 @@ export async function advanceOrderByStaff(staff_id, order_id) {
 // pending (it may be changed again until confirmed). The COD payment amount follows the new total, and the customer
 // is told the fee and the new total. If Sonic doesn't deliver there, staff reject the order instead.
 // Returns { order } or { error: 'not_allowed' | 'invalid' }.
+// ---------- Places waiting for a delivery fee (fee requests) ----------
+// An address in a barangay that is not on the list (barangay_id null, typed other_barangay + other_city) can't be
+// ordered to until staff set the fee here, which ADDS the place to the barangays list (team decision, Dec 7, 2026);
+// the customer sees the fee on the address and decides whether to order.
+// A request is not stored: it is "the unlisted addresses with the same names", calculated.
+const placeKey = (barangay, city) => `${String(barangay).trim().toLowerCase()}|${String(city).trim().toLowerCase()}`
+
+// Returns [{ other_barangay, other_city, address_count, customers: [first names], hidden_barangay_id, waiting_since }]:
+// waiting_since = the last "Tell Sonic I'm ready to order" there (null if none); those come first.
+export async function getFeeRequests() {
+  const groups = new Map()
+  for (const a of customer_addresses) {
+    const user = users.find((u) => u.user_id === a.user_id)
+    if (a.barangay_id || !a.is_active || user?.account_status !== 'active') continue
+    const key = placeKey(a.other_barangay, a.other_city)
+    if (!groups.has(key)) {
+      const hidden = barangays.find((b) => placeKey(b.barangay_name, b.city_municipality) === key)
+      groups.set(key, { other_barangay: a.other_barangay, other_city: a.other_city, address_count: 0, customers: [], hidden_barangay_id: hidden?.barangay_id ?? null, waiting_since: null })
+    }
+    const group = groups.get(key)
+    group.address_count += 1
+    const name = user.full_name.split(' ')[0]
+    if (!group.customers.includes(name)) group.customers.push(name)
+    // the last "ready to order" tap of an address there (notifyReadyToOrder)
+    for (const l of audit_logs.filter((x) => x.action === 'ready_to_order' && x.target_id === a.address_id)) {
+      if (!group.waiting_since || l.created_at > group.waiting_since) group.waiting_since = l.created_at
+    }
+  }
+  // waiting customers first (latest first), then the oldest place
+  return [...groups.values()].sort((x, y) => (y.waiting_since || '').localeCompare(x.waiting_since || ''))
+}
+
+// "Tell Sonic I'm ready to order" (checkout blocked: the address is waiting for its fee): tells the staff and logs it
+// (audit 'ready_to_order'), so getFeeRequests shows waiting_since. Once every 5 minutes per address.
+// Returns { ok: true } or { error: 'not_found' | 'not_waiting' | 'too_soon' | 'invalid' }.
+export async function notifyReadyToOrder(user_id, address_id, { item_count, total }) {
+  if (!(item_count >= 1) || !(total >= 0)) return { error: 'invalid' }
+  const address = customer_addresses.find((a) => a.address_id === address_id && a.user_id === user_id && a.is_active)
+  if (!address) return { error: 'not_found' }
+  if (address.barangay_id) return { error: 'not_waiting' }
+  const fiveMinutesAgo = Date.now() - 5 * 60 * 1000
+  const recent = audit_logs.some((l) => l.action === 'ready_to_order' && l.target_id === address_id && new Date(l.created_at).getTime() > fiveMinutesAgo)
+  if (recent) return { error: 'too_soon' }
+  audit(user_id, 'ready_to_order', 'customer_addresses', address_id, null, { item_count, total })
+  return { ok: true }
+}
+
+// Staff set the fee of a waiting place: { other_barangay, other_city } = the place as typed, { barangay_name,
+// city_municipality } = how it is listed (spelling may be fixed), delivery_fee = its fee. Adds the barangay (a hidden one
+// with that name is shown again with this fee; an active one keeps its fee) and links every waiting address to it.
+// Each customer is told. Returns { barangay, address_count } or { error: 'not_found' | 'invalid' }.
+export async function setFeeRequest(staff_id, { other_barangay, other_city, barangay_name, city_municipality, delivery_fee }) {
+  if (!(delivery_fee >= 0) || !barangay_name?.trim() || !city_municipality?.trim()) return { error: 'invalid' }
+  const key = placeKey(other_barangay, other_city)
+  const waiting = customer_addresses.filter((a) => !a.barangay_id && placeKey(a.other_barangay, a.other_city) === key)
+  if (!waiting.length) return { error: 'not_found' }
+  let barangay = barangays.find((b) => placeKey(b.barangay_name, b.city_municipality) === placeKey(barangay_name, city_municipality))
+  if (!barangay) {
+    barangay = { barangay_id: barangays.length + 1, barangay_name: barangay_name.trim(), city_municipality: city_municipality.trim(), delivery_fee, is_active: true }
+    barangays.push(barangay)
+    audit(staff_id, 'create_barangay', 'barangays', barangay.barangay_id, null, barangay)
+  } else if (!barangay.is_active) {
+    Object.assign(barangay, { delivery_fee, is_active: true })
+  }
+  for (const a of waiting) Object.assign(a, { barangay_id: barangay.barangay_id, other_barangay: null, other_city: null })
+  return { barangay: { ...barangay }, address_count: waiting.length }
+}
+
 export async function setDeliveryFee(staff_id, order_id, delivery_fee) {
   const order = customer_orders.find((o) => o.order_id === order_id)
   if (!order || !order.unlisted_area || order.order_status !== 'pending') return { error: 'not_allowed' }

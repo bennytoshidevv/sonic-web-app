@@ -24,7 +24,7 @@ export function formatStreetLine(address) {
 // An address's delivery fee: "₱60.00", or "To be confirmed" for a barangay that is not on the price list
 // (delivery_fee null: Sonic sets the fee of the order before confirming it).
 export function formatDeliveryFee(fee) {
-  return fee === null || fee === undefined ? 'To be confirmed' : formatMoney(fee)
+  return fee === null || fee === undefined ? 'Waiting for Sonic' : formatMoney(fee)
 }
 
 // "07:30:00" (MySQL TIME) → "7:30 AM"

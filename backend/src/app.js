@@ -12,6 +12,7 @@ import menuRoutes from './modules/management/menus.routes.js'
 import staffRestaurantRoutes from './modules/management/restaurants.routes.js'
 import staffUserRoutes from './modules/management/users.routes.js'
 import staffCuisineRoutes from './modules/management/cuisines.routes.js'
+import feeRequestRoutes from './modules/management/fee-requests.routes.js'
 import notificationRoutes from './modules/notifications/notifications.routes.js'
 import orderRoutes from './modules/orders/orders.routes.js'
 import paymentRoutes from './modules/payments/payments.routes.js'
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api/staff/menus', menuRoutes)
   app.use('/api/staff/users', staffUserRoutes)
   app.use('/api/staff/cuisine-types', staffCuisineRoutes)
+  app.use('/api/staff/fee-requests', feeRequestRoutes)
   app.use('/api/staff/shifts', settlementRoutes)
   app.use('/api/staff', dispatchRoutes) // orders and riders
   app.use('/api/rider', riderRoutes) // the rider app

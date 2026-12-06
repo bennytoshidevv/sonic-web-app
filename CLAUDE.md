@@ -78,10 +78,15 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   ready and delivered (`backend/src/modules/rider/undo.service.js`). Delivered can be undone only until the customer
   confirms receipt (`customer_orders.received_at`, set by "Yes, I got it" or by rating) and while the rider's shift is open;
   undoing it puts back the COD payment, the pay snapshot and per-delivery deductions. Existing DB: `npm run db:migrate:received`.
-- Unlisted barangays: a customer may type a barangay that is not on the price list (`customer_addresses.other_barangay`,
-  `other_city`, `barangay_id` null; the API returns `unlisted: true`, `delivery_fee: null`). Its orders are COD only, start
-  with a ₱0.00 fee and `unlisted_area`; staff set the fee while pending (`/staff/orders/:id/delivery-fee`, `fee_set_at`)
-  and can't confirm before. Existing DB: `npm run db:migrate:unlisted`.
+- Unlisted barangays: a customer may type a barangay that is not on the list (`customer_addresses.other_barangay`,
+  `other_city`, `barangay_id` null; the API returns `unlisted: true`, `delivery_fee: null`; typed names of a listed
+  barangay are saved as that one). Fee first: they can't order to it (409 `fee_not_set`) until staff set its fee on Live
+  orders ("Places waiting for a delivery fee", `/api/staff/fee-requests`, calculated from the unlisted addresses), which
+  ADDS the barangay to the list (`backend/src/utils/places.js`, decision Dec 7, 2026). The customer is notified, sees the
+  fee on the address and decides whether to order. The blocked checkout has "Tell Sonic I'm ready to order"
+  (`/api/addresses/:id/ready-to-order`, once per 5 min, audit `ready_to_order` → "Customer waiting" on Live orders) and
+  Call / Text Sonic. Older orders may still have `unlisted_area` with a fee set while pending (`/staff/orders/:id/delivery-fee`,
+  `fee_set_at`, Confirm needs it: 409 `fee_required`; confirming adds the place to the list). Existing DB: `npm run db:migrate:unlisted`.
 - Food categories (= `cuisine_types`, the Home tabs; `image_url` = a photo staff upload, no emoji; tab order in
   `frontend/src/shared/utils/cuisines.js`). Existing DB: `npm run db:migrate:cuisine-image`.
   `npm run tag:cuisines` in `backend/` tags restaurants from their menus (preview; `-- --apply` saves). Tabs with no restaurant are hidden.

@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { formatMoney, markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
+import { addPlaceToList, notifyPlaceListed } from '../../utils/places.js'
 import { checkMoney, optionalText, toId } from '../../utils/validate.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
@@ -84,6 +85,8 @@ async function checkOnlinePaid(db, orderId) {
 // To buy:    staff only confirm (409 not_allowed after that). Confirming auto-assigns a free rider in the same
 //            transaction (autoAssign.js); if nobody is free the order waits for the next free rider.
 // To pickup: preparing only after every to-pickup store was sent the order (409 not_sent_to_store).
+// A barangay not on the list (unlisted_area): Confirm needs the fee first (409 fee_required). Confirming makes that fee
+// final and adds the place to the list with it (utils/places.js), so the next orders there get it straight away.
 router.post('/orders/:id/advance', async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
   const order = await withTransaction(async (db) => {
@@ -104,6 +107,13 @@ router.post('/orders/:id/advance', async (req, res) => {
     }
     const { rows } = await db.query('UPDATE customer_orders SET order_status = $2 WHERE order_id = $1 RETURNING *', [orderId, next])
     await addHistory(db, orderId, next, req.user.user_id)
+    if (next === 'confirmed' && current.unlisted_area) {
+      const { barangay, waiting } = await addPlaceToList(db, req.user.user_id, {
+        typedBarangay: current.dropoff_barangay, typedCity: current.dropoff_city,
+        name: current.dropoff_barangay, city: current.dropoff_city, fee: current.base_delivery_fee,
+      })
+      await notifyPlaceListed(db, barangay, waiting, current.customer_id) // this customer was already told the fee
+    }
     await notifyOrderStatus(db, rows[0], next)
     if (next === 'confirmed' && type === 'to_buy') {
       await autoAssignOrder(db, orderId, { assignedBy: req.user.user_id, notifyIfWaiting: true, excludeStaffId: req.user.user_id })

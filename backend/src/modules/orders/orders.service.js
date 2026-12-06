@@ -194,9 +194,10 @@ export function readLines(lines) {
 export async function placeOrder({ customerId, addressId, lines, paymentMethod, orderNotes }) {
   return withTransaction(async (db) => {
     // 1. The delivery address must be one of the customer's own saved addresses.
-    //    A barangay typed by the customer (not on the price list) has no fee yet: the order starts with a ₱0.00
-    //    delivery fee and unlisted_area = true, and staff set the fee before confirming (POST /staff/orders/:id/delivery-fee).
-    //    Online payment needs the exact amount up front, so these orders are cash on delivery only.
+    //    A barangay typed by the customer (not on the list) has no fee yet, so it can't be ordered to (409 fee_not_set):
+    //    staff first set its fee (Live orders, POST /staff/fee-requests), which adds the place to the list. The customer
+    //    sees that fee on their address and decides whether to order. (Older orders placed before this rule may have
+    //    unlisted_area = true, a ₱0.00 fee that staff set while pending, and confirming adds the place to the list.)
     //    The order keeps its own copy of the address: street, zone / purok and sitio in one line ("12 Rizal St., Zone 3,
     //    Sitio Malinao"), so the rider and staff pages show them without extra columns.
     const { rows: addressRows } = await db.query(
@@ -211,8 +212,8 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const address = addressRows[0]
     if (!address) throw badRequest('invalid_address', 'Choose one of your saved addresses')
     if (!address.barangay_active) throw badRequest('invalid_address', 'Sonic does not deliver to this barangay right now')
-    if (address.unlisted && paymentMethod !== 'cod') {
-      throw badRequest('cod_only', 'Your barangay is not on our price list yet, so pay cash on delivery: Sonic confirms the delivery fee first')
+    if (address.unlisted) {
+      throw conflict('fee_not_set', 'Sonic has not set the delivery fee to your barangay yet. We will notify you when it is set.')
     }
 
     // 2. Check every item again right now (the cart page may be old): it must exist, be active and not

@@ -26,6 +26,7 @@ import AssignRiderSheet from '@operator/components/AssignRiderSheet'
 import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 import ReminderBanner from '@shared/notifications/ReminderBanner'
+import FeeRequests from '@operator/components/FeeRequests'
 
 const ACTIVE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way']
 const ASSIGNABLE = ['confirmed', 'preparing', 'ready_for_pickup']
@@ -171,6 +172,14 @@ export default function LiveOrders() {
           Refresh
         </button>
       </div>
+
+      <FeeRequests
+        refreshKey={refreshKey}
+        onDone={(message) => {
+          showToast(message)
+          reload()
+        }}
+      />
 
       {/* Command banner: the page's only gradient */}
       <section className="relative overflow-hidden rounded-xl bg-linear-135 from-sonic-blue to-sonic-violet p-5 text-white shadow-card">

@@ -13,6 +13,7 @@ export const unauthorized = (code = 'unauthorized', message) => new HttpError(40
 export const forbidden = (code = 'forbidden', message) => new HttpError(403, code, message)
 export const notFound = (code = 'not_found', message) => new HttpError(404, code, message)
 export const conflict = (code = 'conflict', message) => new HttpError(409, code, message)
+export const tooManyRequests = (code = 'too_soon', message) => new HttpError(429, code, message)
 
 export function notFoundHandler(req, res) {
   res.status(404).json({ error: 'not_found', message: `No route for ${req.method} ${req.path}` })

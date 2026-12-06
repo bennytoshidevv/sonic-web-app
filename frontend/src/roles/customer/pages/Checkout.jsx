@@ -18,6 +18,8 @@ import Alert from '@shared/components/Alert'
 import AddressForm from '@customer/components/AddressForm'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
+import ContactSonic from '@customer/components/ContactSonic'
+import ReadyToOrder from '@customer/components/ReadyToOrder'
 import { useCart } from '@customer/context/CartContext'
 import { getBarangays, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
@@ -69,8 +71,9 @@ export default function Checkout() {
   // Totals (calc.js): subtotal + barangay delivery fee + extra-store fees
   const itemCount = cartItemCount(cartLines)
   const subtotal = cartSubtotal(cartLines)
-  // An unlisted barangay (typed by the customer) has no fee yet: Sonic sets it before confirming the order,
-  // so the total shown is "+ fee" and only cash on delivery is possible (online payment needs the exact amount).
+  // A barangay that is not on Sonic's list (typed by the customer) has no fee yet, so the order can't be placed:
+  // staff set the fee first (it adds the place to the list) and the customer is notified, sees the fee on the address
+  // and decides whether to order. Meanwhile "Tell Sonic I'm ready to order" (ReadyToOrder) hurries the staff.
   const feePending = Boolean(address?.unlisted)
   const deliveryFee = address?.delivery_fee ?? 0
   const extraFees = extraStoreFees(stores.length, rates.extra_store_fee)
@@ -79,8 +82,9 @@ export default function Checkout() {
   let blockMessage = null
   if (problemLines.length > 0) blockMessage = 'Some items are no longer available'
   else if (!address) blockMessage = 'Add a delivery address to place your order'
+  else if (feePending) blockMessage = `Waiting for Sonic to set the delivery fee to ${address.barangay_name}`
   const canPlaceOrder = blockMessage === null && !placing
-  const chosenMethod = feePending ? 'cod' : paymentMethod
+  const chosenMethod = paymentMethod
 
   async function handleSaveAddress(newAddress) {
     const result = await addAddress(newAddress)
@@ -273,11 +277,16 @@ export default function Checkout() {
               <p className="mt-3 flex items-center gap-1.5 text-small text-sonic-muted">
                 <Info className="size-4 shrink-0" aria-hidden="true" />
                 {feePending
-                  ? `${address.barangay_name} is not on our price list yet: Sonic tells you the delivery fee before confirming your order.`
+                  ? `${address.barangay_name} is not on our list yet. Sonic is setting its delivery fee: we will notify you, then you decide whether to order. Or choose another address.`
                   : 'Delivery fee is based on your barangay.'}
               </p>
             )}
+            {feePending && <ReadyToOrder key={address.address_id} addressId={address.address_id} itemCount={itemCount} total={total} />}
           </section>
+
+          {feePending && (
+            <ContactSonic title="In a hurry? Call or text Sonic" smsText={`I'm ready to order to ${address.barangay_name}, ${address.city_municipality}. What is the delivery fee? `} />
+          )}
 
           {/* Payment method */}
           <section aria-labelledby="payment-title" className={cardClass}>
@@ -285,10 +294,7 @@ export default function Checkout() {
               Payment method
             </h2>
             <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-labelledby="payment-title">
-              {feePending && (
-                <p className="text-small text-sonic-muted">Cash on delivery only, because the delivery fee is confirmed later.</p>
-              )}
-              {PAYMENT_OPTIONS.filter(({ value }) => !feePending || value === 'cod').map(({ value, Icon, note }) => {
+              {PAYMENT_OPTIONS.map(({ value, Icon, note }) => {
                 const selected = chosenMethod === value
                 return (
                   <label

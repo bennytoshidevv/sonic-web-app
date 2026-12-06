@@ -11,6 +11,7 @@
 // The time limits are here at the top, easy to change for the demo.
 
 import { query } from '../../db.js'
+import { audit } from '../../utils/audit.js'
 
 export const REMINDER_LIMITS = {
   pendingMinutes: 5, // a COD order nobody confirmed
@@ -248,6 +249,32 @@ async function riderReminders(user) {
   return reminders
 }
 
+// My newest delivered order of the last few days without any review (at most one reminder).
+// "Not now" (ignoreReminder) saves a skip_rating audit row: every order delivered BEFORE that tap is no longer
+// reminded, so an older unrated order doesn't pop up in its place. A later delivery reminds again.
+// The customer can still rate those orders from their order page.
+function unratedOrder(userId) {
+  return query(
+    `SELECT o.order_id, o.order_number FROM customer_orders o JOIN deliveries d ON d.order_id = o.order_id
+      WHERE o.customer_id = $1 AND o.order_status = 'delivered' AND d.delivered_at > now() - make_interval(days => $2)
+        AND NOT EXISTS (SELECT 1 FROM restaurant_reviews r WHERE r.order_id = o.order_id)
+        AND NOT EXISTS (SELECT 1 FROM rider_reviews r WHERE r.order_id = o.order_id)
+        AND NOT EXISTS (SELECT 1 FROM audit_logs l WHERE l.user_id = $1 AND l.action = 'skip_rating' AND l.created_at >= d.delivered_at)
+      ORDER BY d.delivered_at DESC LIMIT 1`,
+    [userId, REMINDER_LIMITS.rateWithinDays],
+  )
+}
+
+// "Not now" on a reminder. Only the customer's rating reminder can be ignored: the others (pay now, staff and rider
+// reminders) are work that must be done. Returns false when there is nothing to ignore.
+export async function ignoreReminder(user, key) {
+  if (user.role !== 'customer' || key !== 'rate_order') return null
+  const { rows } = await unratedOrder(user.user_id)
+  if (!rows[0]) return false
+  await audit({ query }, { user_id: user.user_id, action: 'skip_rating', target_entity: 'customer_orders', target_id: rows[0].order_id })
+  return true
+}
+
 async function customerReminders(user) {
   const [unpaid, unrated] = await Promise.all([
     // My online orders that are still unpaid (and not cancelled)
@@ -258,15 +285,7 @@ async function customerReminders(user) {
         ORDER BY o.placed_at DESC`,
       [user.user_id],
     ),
-    // My newest delivered order of the last few days without any review (at most one reminder)
-    query(
-      `SELECT o.order_id, o.order_number FROM customer_orders o JOIN deliveries d ON d.order_id = o.order_id
-        WHERE o.customer_id = $1 AND o.order_status = 'delivered' AND d.delivered_at > now() - make_interval(days => $2)
-          AND NOT EXISTS (SELECT 1 FROM restaurant_reviews r WHERE r.order_id = o.order_id)
-          AND NOT EXISTS (SELECT 1 FROM rider_reviews r WHERE r.order_id = o.order_id)
-        ORDER BY d.delivered_at DESC LIMIT 1`,
-      [user.user_id, REMINDER_LIMITS.rateWithinDays],
-    ),
+    unratedOrder(user.user_id),
   ])
   const reminders = []
   if (unpaid.rows.length) {
@@ -285,6 +304,7 @@ async function customerReminders(user) {
       message: `How was ${unrated.rows[0].order_number}? Rate your order and rider`,
       count: 1,
       link: `/customer/orders/${unrated.rows[0].order_id}/rate`,
+      ignorable: true, // the customer may tap "Not now" (ignoreReminder)
     })
   }
   return reminders

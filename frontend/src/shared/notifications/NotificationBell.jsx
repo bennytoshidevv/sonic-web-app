@@ -11,6 +11,8 @@ const PANEL_SIZE = 8 // newest notifications in the panel; the rest are on the N
 
 // The panel: reminders first, then the newest notifications, "Mark all as read" and a link to the full page.
 // Riders and staff also get the sound on/off switch.
+// The panel has its own height limit: the reminders (top) and the buttons (bottom) stay in place, and only the
+// notification list in the middle scrolls, so "Mark all as read" and "See all" are always visible.
 function NotificationPanel({ onClose }) {
   const { user } = useAuth()
   const { reminders, unread, latest_id, markAllRead, soundOn, setSoundOn } = useNotifications()
@@ -22,18 +24,27 @@ function NotificationPanel({ onClose }) {
   }, [latest_id, unread])
 
   return (
-    <div className="flex flex-col gap-4">
-      {reminders.length > 0 && <ReminderList reminders={reminders} onOpen={onClose} />}
-
-      {items === null ? (
-        <p className="py-6 text-center text-small text-sonic-muted">Loading…</p>
-      ) : items.length === 0 ? (
-        <p className="py-6 text-center text-small text-sonic-muted">No notifications yet.</p>
-      ) : (
-        <NotificationList items={items} onOpen={onClose} />
+    <div className="flex max-h-[62vh] flex-col gap-3">
+      {/* Top, fixed: the reminders (many → they scroll inside their own box) */}
+      {reminders.length > 0 && (
+        <div className="max-h-[24vh] shrink-0 overflow-y-auto">
+          <ReminderList reminders={reminders} onOpen={onClose} />
+        </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sonic-border pt-3">
+      {/* Middle: the only part that scrolls */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {items === null ? (
+          <p className="py-6 text-center text-small text-sonic-muted">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="py-6 text-center text-small text-sonic-muted">No notifications yet.</p>
+        ) : (
+          <NotificationList items={items} onOpen={onClose} />
+        )}
+      </div>
+
+      {/* Bottom, fixed: the buttons */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-sonic-border pt-3">
         <button
           type="button"
           onClick={markAllRead}
@@ -123,7 +134,7 @@ export default function NotificationBell() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute top-full right-0 z-50 mt-2 max-h-[75vh] w-[26rem] overflow-y-auto rounded-xl bg-white p-4 text-sonic-ink shadow-card ring-1 ring-sonic-border"
+          className="absolute top-full right-0 z-50 mt-2 w-[26rem] rounded-xl bg-white p-4 text-sonic-ink shadow-card ring-1 ring-sonic-border"
         >
           <h2 className="mb-3 font-display text-h3 font-semibold">Notifications</h2>
           <NotificationPanel onClose={() => setOpen(false)} />

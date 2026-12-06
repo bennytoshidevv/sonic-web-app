@@ -339,6 +339,16 @@ describe('events: riders and delivery', () => {
     const r = await reminder(me.token, 'rate_order')
     assert.equal(r.link, `/customer/orders/${ev.pickup.order_id}/rate`)
     assert.equal(await reminder(other.token, 'rate_order'), undefined)
+    assert.equal(r.ignorable, true)
+  })
+
+  test('"Not now" hides the rating reminder (the order can still be rated); other reminders cannot be ignored', async () => {
+    assert.equal((await call('POST', '/notifications/reminders/pay_now/ignore', {}, me.token)).body.error, 'not_ignorable')
+    assert.equal((await call('POST', '/notifications/reminders/rate_order/ignore', {}, ev.r1.token)).body.error, 'not_ignorable')
+    const res = await call('POST', '/notifications/reminders/rate_order/ignore', {}, me.token)
+    assert.equal(res.status, 200)
+    assert.equal(await reminder(me.token, 'rate_order'), undefined)
+    assert.equal((await call('POST', '/notifications/reminders/rate_order/ignore', {}, me.token)).status, 200) // twice is fine
   })
 
   test('12: only low ratings (2 stars or less) reach staff', async () => {

@@ -268,7 +268,7 @@ export const recordSavingsWithdrawal = (rider_id, amount, note) => api.post(`/ad
 
 // ---------- Notifications (every role, always my own) ----------
 
-// { unread, latest_id, reminders: [{ key, level, message, count, link }], order_counts: { total, needs_action } | null }
+// { unread, latest_id, reminders: [{ key, level, message, count, link, ignorable? }], order_counts: { total, needs_action } | null }
 // in one request: the bell and the menu badges poll this (order_counts: staff live orders / rider deliveries).
 // Not loaded with api.get: a failed poll must not show the "Can't reach the server" screen, it just tries again later.
 export const getNotificationSummary = () => request('GET', '/notifications/summary')
@@ -276,3 +276,5 @@ export const getNotificationSummary = () => request('GET', '/notifications/summa
 export const getNotifications = (unreadOnly = false) => request('GET', `/notifications${unreadOnly ? '?unread=true' : ''}`)
 export const markNotificationRead = (notification_id) => api.put(`/notifications/${notification_id}/read`)
 export const markAllNotificationsRead = () => api.put('/notifications/read-all')
+// "Not now" on a reminder that has ignorable: true (the customer's "rate your order")
+export const ignoreReminder = (key) => api.post(`/notifications/reminders/${key}/ignore`)

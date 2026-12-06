@@ -3,7 +3,7 @@ import { query } from '../../db.js'
 import { requireAuth } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { toId } from '../../utils/validate.js'
-import { notificationLink, remindersFor } from './reminders.js'
+import { ignoreReminder, notificationLink, remindersFor } from './reminders.js'
 
 // My notifications: list, count unread, mark as read. Mounted at /api/notifications.
 // The rows are created by utils/notify.js in the same transaction as the change (see the event table in README.md).
@@ -42,6 +42,15 @@ router.get('/', async (req, res) => {
 // GET /api/notifications/reminders -> [{ key, level: warning|urgent, message, count, link }] for my role
 router.get('/reminders', async (req, res) => {
   res.json(await remindersFor(req.user))
+})
+
+// POST /api/notifications/reminders/:key/ignore -> { ok }   ("Not now" on a reminder)
+// Only the customer's "rate your order" reminder (key rate_order) can be ignored: 400 not_ignorable for the others.
+// Nothing left to ignore (already rated or ignored) is still { ok: true }, so a double tap is harmless.
+router.post('/reminders/:key/ignore', async (req, res) => {
+  const result = await ignoreReminder(req.user, req.params.key)
+  if (result === null) throw badRequest('not_ignorable', 'This reminder goes away once it is done')
+  res.json({ ok: true })
 })
 
 // The numbers on the menu badges: how many orders are on my plate right now, and how many of them wait for me.

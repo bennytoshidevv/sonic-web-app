@@ -196,6 +196,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/notifications/unread-count` | logged in | → `{ count }` |
 | PUT | `/api/notifications/:id/read` | logged in | → `{ ok }`; repeating it keeps the first `read_at` |
 | PUT | `/api/notifications/read-all` | logged in | → `{ ok, updated }` |
+| POST | `/api/notifications/reminders/:key/ignore` | logged in | "Not now" → `{ ok }`. Only the customer's `rate_order` (`ignorable: true`); others 400 `not_ignorable` |
 | GET | `/api/notifications/reminders` | logged in | → `[{ key, level: warning\|urgent, message, count, link }]` for my role, calculated (see below) |
 | GET | `/api/notifications/summary` | logged in | → `{ unread, latest_id, reminders, order_counts }` in one request: the bell polls this every 15 s. `order_counts` = `{ total, needs_action }` for the menu badges: staff = orders not delivered/cancelled (needs_action = pending), rider = my current assignments (needs_action = not answered yet), customer = `null` |
 | **Online payments** (module 10) | | | Off (503 `payments_unavailable`) while the PayMongo keys are empty; COD is not affected |
@@ -319,7 +320,7 @@ follows our rule "store facts, calculate everything else". The limits are consta
 |---|---|
 | Staff | COD orders pending over 5 min (urgent after 10) · paid online orders still pending · confirmed orders with no rider over 5 min · dispatches not answered for 3 min · to-pickup orders not sent to the store · closed shifts not settled · applications nobody acted on (operator applications: admin only) · refunds to pay back · places waiting for a delivery fee |
 | Rider | a dispatch to answer · an accepted delivery not moved for 20 min · shift open but set to offline · still on shift after 8:30 PM: "Remember to end your shift and return the petty cash" |
-| Customer | an online order not paid yet ("Pay now") · the newest delivered order of the last 3 days not rated yet |
+| Customer | an online order not paid yet ("Pay now") · the newest delivered order of the last 3 days not rated yet ("Not now" hides it: audit `skip_rating`, orders delivered before that tap are not reminded again) |
 
 The frontend polls `GET /api/notifications/summary` every 15 seconds while the tab is visible (one request per poll), and
 shows a toast, a short sound and a vibration (riders: new delivery, staff: new order) when `latest_id` grows.

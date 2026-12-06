@@ -85,18 +85,20 @@ export function NotificationList({ items, onOpen }) {
 }
 
 // Calculated reminders ("2 orders pending for more than 5 minutes"). They disappear once fixed.
+// An ignorable one (the customer's "rate your order") also has a "Not now" button that hides it.
 export function ReminderList({ reminders, onOpen }) {
+  const { ignoreReminder } = useNotifications()
   return (
     <ul className="flex flex-col gap-2">
       {reminders.map((r) => {
         const urgent = r.level === 'urgent'
         const Icon = urgent ? AlertTriangle : Clock
         return (
-          <li key={r.key}>
+          <li key={r.key} className="flex items-stretch gap-1.5">
             <Link
               to={r.link}
               onClick={onOpen}
-              className={`flex items-center gap-2 rounded-lg p-3 text-small font-medium transition focus-visible:outline-2 focus-visible:outline-sonic-blue ${
+              className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg p-3 text-small font-medium transition focus-visible:outline-2 focus-visible:outline-sonic-blue ${
                 urgent ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20'
               }`}
             >
@@ -107,6 +109,16 @@ export function ReminderList({ reminders, onOpen }) {
                 <ChevronRight className="size-4" aria-hidden="true" />
               </span>
             </Link>
+            {r.ignorable && (
+              <button
+                type="button"
+                onClick={() => ignoreReminder(r.key)}
+                aria-label={`Not now: ${r.message}`}
+                className="flex shrink-0 items-center rounded-lg bg-sonic-bg px-3 font-display text-small font-semibold text-sonic-muted transition hover:bg-sonic-border hover:text-sonic-ink focus-visible:outline-2 focus-visible:outline-sonic-blue"
+              >
+                Not now
+              </button>
+            )}
           </li>
         )
       })}

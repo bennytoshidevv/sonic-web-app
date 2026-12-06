@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useLocation } from 'react-router-dom'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
-import { getNotificationSummary, getNotifications, markAllNotificationsRead, markNotificationRead } from '@api'
+import { getNotificationSummary, getNotifications, ignoreReminder, markAllNotificationsRead, markNotificationRead } from '@api'
 import { playAlert, saveSoundEnabled, soundEnabled, unlockSound } from './sound'
 
 // One place that knows "how many unread notifications and which reminders" for the logged-in user.
@@ -115,6 +115,13 @@ export function NotificationsProvider({ children }) {
     refresh()
   }
 
+  // "Not now" on a reminder: it disappears right away, then the server saves it.
+  async function ignore(key) {
+    setLoaded((prev) => prev && { ...prev, reminders: prev.reminders.filter((r) => r.key !== key) })
+    await ignoreReminder(key)
+    refresh()
+  }
+
   function changeSound(on) {
     saveSoundEnabled(on)
     setSoundOn(on)
@@ -125,7 +132,7 @@ export function NotificationsProvider({ children }) {
   }
 
   return (
-    <NotificationsContext.Provider value={{ ...summary, refresh, markRead, markAllRead, soundOn, setSoundOn: changeSound }}>
+    <NotificationsContext.Provider value={{ ...summary, refresh, markRead, markAllRead, ignoreReminder: ignore, soundOn, setSoundOn: changeSound }}>
       {children}
       <Toast message={toast} />
     </NotificationsContext.Provider>

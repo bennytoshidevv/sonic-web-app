@@ -212,7 +212,8 @@ CREATE TABLE customer_orders (
   dropoff_city        varchar(100) NOT NULL,
   dropoff_landmark    varchar(255),
   cancellation_reason text,
-  placed_at           timestamptz NOT NULL DEFAULT now()
+  placed_at           timestamptz NOT NULL DEFAULT now(),
+  received_at         timestamptz  -- NEW: the customer confirmed they got it (after delivered)
 );
 
 CREATE TABLE order_restaurants (
@@ -459,7 +460,7 @@ COMMENT ON TABLE cart_items IS 'Customer cart. Primary store = restaurant of the
 COMMENT ON TABLE rate_settings IS 'Configurable rates with history. The latest effective row applies to new orders and deliveries.';
 COMMENT ON TABLE gas_allowance_tiers IS 'Gas allowance by barangay delivery fee range (extra-store fees excluded).';
 COMMENT ON TABLE deduction_types IS 'Rider deductions: Operator fee (per delivery), Box rent (per shift), Rider savings (per shift).';
-COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants.';
+COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants. received_at: the customer confirmed receipt; until then the rider (or staff) may undo delivered.';
 COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores. fulfillment_type is copied from the store at checkout; sent_to_store_at/_by record the Messenger hand-off (to_pickup only). Order type is calculated: any to_pickup store makes the whole order to_pickup.';
 COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price.';
 COMMENT ON TABLE order_status_history IS 'Every status change: which status, when, and who.';

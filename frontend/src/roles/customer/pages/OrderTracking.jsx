@@ -6,6 +6,7 @@ import {
   Banknote,
   Bike,
   MapPin,
+  PackageCheck,
   Phone,
   ReceiptText,
   RefreshCw,
@@ -22,7 +23,7 @@ import EmptyState from '@shared/components/EmptyState'
 import OrderStepper from '@customer/components/OrderStepper'
 import StatusBadge from '@shared/components/StatusBadge'
 import { useAuth } from '@shared/auth/AuthContext'
-import { cancelOrder, getOrderDetails, startOnlinePayment } from '@api'
+import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
@@ -53,6 +54,11 @@ export default function OrderTracking() {
   const [cancelError, setCancelError] = useState('')
   const [cancelling, setCancelling] = useState(false)
 
+  // "Did you get your order?" after the rider marks it delivered
+  const [receiving, setReceiving] = useState('') // 'yes' | 'no' while saving
+  const [receiveError, setReceiveError] = useState('')
+  const [reported, setReported] = useState(false) // "Not yet" was sent
+
   useEffect(() => {
     getOrderDetails(orderId).then((result) => {
       setData(result)
@@ -82,6 +88,7 @@ export default function OrderTracking() {
   const { order, stores, history, payment, rider } = data
   const status = order.order_status
   const isCancelled = status === 'cancelled'
+  const waitingForReceipt = status === 'delivered' && !order.received_at
 
   // Totals from the frozen order data (calc.js)
   const allItems = stores.flatMap((store) => store.items)
@@ -135,6 +142,30 @@ export default function OrderTracking() {
     refresh()
   }
 
+  async function handleReceived() {
+    setReceiveError('')
+    setReceiving('yes')
+    const result = await confirmOrderReceived(order.order_id)
+    setReceiving('')
+    if (result.error) {
+      setReceiveError(errorText(result, 'This order is no longer marked delivered. Press Refresh.'))
+      return
+    }
+    refresh()
+  }
+
+  async function handleNotReceived() {
+    setReceiveError('')
+    setReceiving('no')
+    const result = await reportNotReceived(order.order_id)
+    setReceiving('')
+    if (result.error) {
+      setReceiveError(errorText(result, 'This order changed meanwhile. Press Refresh.'))
+      return
+    }
+    setReported(true)
+  }
+
   function openCancel() {
     setCancelReason('')
     setCancelError('')
@@ -168,9 +199,53 @@ export default function OrderTracking() {
               </span>
               <div className="min-w-0">
                 <p className="font-display text-h3 font-bold">Order delivered!</p>
-                <p className="text-small text-white/90">Enjoy your meal from {storeNames}.</p>
+                <p className="text-small text-white/90">
+                  {order.received_at
+                    ? `Received ${formatTimestampTime(order.received_at)}. Enjoy your meal from ${storeNames}.`
+                    : `Your rider marked it delivered ${formatTimestampTime(lastChange?.changed_at)}.`}
+                </p>
               </div>
             </div>
+          )}
+          {/* The rider's "Delivered" may be a misclick: the customer confirms or reports it */}
+          {waitingForReceipt && (
+            <section aria-labelledby="receipt-title" className={`${cardClass} flex flex-col gap-3`}>
+              <div className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sonic-blue-50">
+                  <PackageCheck className="size-5 text-sonic-blue" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="receipt-title" className="font-display text-h3 font-semibold">
+                    Did you get your order?
+                  </h2>
+                  <p className="text-small text-sonic-muted">
+                    Let us know, so we can fix it right away if it was marked delivered by mistake.
+                  </p>
+                </div>
+              </div>
+              {reported && (
+                <p role="status" className="rounded-lg bg-sonic-blue-50 px-3 py-2 text-small text-sonic-ink">
+                  We told your rider and the Sonic team. They will check it and update your order.
+                </p>
+              )}
+              {receiveError && (
+                <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-small text-red-700">
+                  <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
+                  {receiveError}
+                </p>
+              )}
+              <div className="flex flex-col gap-2 md:flex-row">
+                <Button fullWidth disabled={Boolean(receiving)} onClick={handleReceived}>
+                  <PackageCheck className="size-5" aria-hidden="true" />
+                  {receiving === 'yes' ? 'Saving…' : 'Yes, I got it'}
+                </Button>
+                {!reported && (
+                  <Button variant="secondary" fullWidth disabled={Boolean(receiving)} onClick={handleNotReceived}>
+                    {receiving === 'no' ? 'Sending…' : 'Not yet'}
+                  </Button>
+                )}
+              </div>
+            </section>
           )}
           {isCancelled && (
             <div role="status" className="flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-700 shadow-card">
@@ -367,14 +442,14 @@ export default function OrderTracking() {
             </div>
           )}
 
-          {/* Actions: cancel only while pending, rate only after delivered */}
+          {/* Actions: cancel only while pending, rate once the customer confirmed they got it */}
           {status === 'pending' && (
             <Button variant="danger" fullWidth onClick={openCancel}>
               <XCircle className="size-5" aria-hidden="true" />
               Cancel order
             </Button>
           )}
-          {status === 'delivered' && (
+          {status === 'delivered' && order.received_at && (
             <Button fullWidth onClick={() => navigate(`/customer/orders/${order.order_id}/rate`)}>
               <Star className="size-5 fill-sonic-bolt text-sonic-bolt" aria-hidden="true" />
               Rate your order

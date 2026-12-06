@@ -17,6 +17,7 @@ import {
   Phone,
   Receipt,
   Store,
+  Undo2,
   Wallet,
   Zap,
 } from 'lucide-react'
@@ -28,7 +29,7 @@ import Input from '@shared/components/Input'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
-import { advanceDelivery, getRiderDeliveryDetails, recordPettyPurchase } from '@api'
+import { advanceDelivery, getRiderDeliveryDetails, recordPettyPurchase, undoDelivery } from '@api'
 import { errorText } from '@shared/utils/errors'
 import {
   cashOptions,
@@ -43,7 +44,7 @@ import {
   sumAmounts,
 } from '@shared/utils/calc'
 import { formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
-import { PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
+import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 
 // "Liza Bautista" → "LB"
 function initials(name) {
@@ -127,10 +128,17 @@ export default function DeliveryDetails() {
   const pettyOnHand = pettyCashOnHand(shiftPettyCash)
   const advancedForOrder = sumAmounts(orderPurchases)
 
-  const pickedUpRow = history.find((h) => h.status === 'picked_up')
-  const deliveredRow = history.find((h) => h.status === 'delivered')
+  // The latest rows: after an undo, a step can appear twice in the history.
+  const pickedUpRow = history.findLast((h) => h.status === 'picked_up')
+  const deliveredRow = history.findLast((h) => h.status === 'delivered')
   const pickedUp = stepsDone(status) >= 1
   const done = stepsDone(status)
+
+  // Undo my latest step after a misclick. Delivered: only until the customer confirms they got it, and while
+  // my shift is open (a closed shift may already be settled). The server checks the same rules.
+  const canUndo =
+    (inProgress && (status === 'picked_up' || status === 'on_the_way')) ||
+    (isDelivered && assignment.end_reason === 'completed' && !order.received_at && shiftIsOpen)
 
   // ---- Actions ----
   async function advance() {
@@ -149,6 +157,31 @@ export default function DeliveryDetails() {
     }
     setRefreshKey(refreshKey + 1)
   }
+
+  async function undo() {
+    setError('')
+    setBusy(true)
+    const result = await undoDelivery(order.order_id)
+    setBusy(false)
+    if (result.error) {
+      const messages = {
+        already_received: 'The customer already confirmed they got this order, so it stays delivered.',
+        shift_closed: 'Your shift has ended, so this delivery is already in your settlement. Ask the operator.',
+      }
+      setError(messages[result.error] ?? errorText(result, 'This step can no longer be undone.'))
+    } else {
+      setJustDelivered(false)
+      showToast(`Undone. Back to "${ORDER_STATUS_LABELS[result.order.order_status]}"`)
+    }
+    setRefreshKey(refreshKey + 1)
+  }
+
+  const undoButton = canUndo && (
+    <Button variant="secondary" size="sm" onClick={undo} disabled={busy}>
+      <Undo2 className="size-4" aria-hidden="true" />
+      Undo "{ORDER_STATUS_LABELS[status]}"
+    </Button>
+  )
 
   function handleMainAction() {
     if (status === 'on_the_way') {
@@ -241,6 +274,12 @@ export default function DeliveryDetails() {
             Back to dashboard
           </Button>
         </div>
+        {canUndo && (
+          <div className="flex flex-col items-center gap-2 border-t border-sonic-border pt-4">
+            <p className="text-small text-sonic-muted">Tapped "Delivered" by mistake?</p>
+            {undoButton}
+          </div>
+        )}
       </div>
     )
   }
@@ -333,6 +372,14 @@ export default function DeliveryDetails() {
             <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
             Delivered at {formatTimestampTime(deliveredRow.changed_at)} · You earned {formatMoney(riderEarning)}
           </p>
+        )}
+        {canUndo && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 shadow-card">
+            <p className="text-small text-sonic-muted">
+              {isDelivered ? 'Not delivered yet? Until the customer confirms, you can undo it.' : 'Tapped the last step by mistake?'}
+            </p>
+            {undoButton}
+          </div>
         )}
         {error && (
           <p role="alert" className="flex items-center gap-2 rounded-xl bg-red-50 p-3 text-small text-red-700">

@@ -58,6 +58,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   To view it in dbdiagram.io: **Import → PostgreSQL** and paste the file.
 - `db/migrations/v8-to-buy-to-pickup.sql` – upgrades a v7 database that already has data, without erasing it:
   `npm run db:migrate:v8` (run once). A reset instead rebuilds everything and erases the data.
+- `db/migrations/order-received.sql` – adds `customer_orders.received_at` (the customer's "Yes, I got it", used by
+  undo) to a database with data: `npm run db:migrate:received` (run once; already done on the team's Supabase).
 - `db/start-data.js` + `scripts/seed-start.js` – the blank start (real starting data, ids from SERIAL, one transaction).
 - `scripts/reset.js` – schema + seed with the safety check; `scripts/test.js` – `npm test` on the test database.
 - `scripts/seed.js` – the **demo and test** data only, loaded straight from the frontend's `frontend/src/mock/mock.js`,
@@ -105,14 +107,17 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/orders` | customer | → my orders, newest first: `[{ order, stores, history, payment, rider, reviews }]` (`getCustomerOrders`) |
 | GET | `/api/orders/:id` | customer | → `{ order, stores, history, payment, rider }` (`getOrderDetails`) |
 | POST | `/api/orders/:id/cancel` | customer | `{ reason }` → `{ order }`; only while `pending`, else 409 `not_cancellable`. A paid online payment gets a pending `refunds` row (`cancelOrder`) |
+| POST | `/api/orders/:id/received` | customer | → `{ order }` with `received_at`: "Yes, I got it" after delivered (409 `not_delivered`); twice keeps the first time. Delivered can no longer be undone; tells the rider (`confirmOrderReceived`) |
+| POST | `/api/orders/:id/not-received` | customer | → `{ ok }`: "Not yet" after delivered; nothing changes, the rider and staff are told so whoever misclicked undoes it. 409 `not_delivered`, `already_received` (`reportNotReceived`) |
 | GET | `/api/orders/:id/reviews` | customer | → `{ restaurantReviews, riderReview }` (`getOrderReviews`) |
-| POST | `/api/orders/:id/reviews` | customer | `{ restaurantRatings: [{ restaurant_id, rating, comment }], riderRating }` → `{ ok }`; errors 409 `not_delivered`, 409 `already_rated`, 400 `invalid` (`submitOrderReviews`) |
+| POST | `/api/orders/:id/reviews` | customer | `{ restaurantRatings: [{ restaurant_id, rating, comment }], riderRating }` → `{ ok }`; errors 409 `not_delivered`, 409 `already_rated`, 400 `invalid`. Rating also counts as received (`received_at`) (`submitOrderReviews`) |
 | GET | `/api/riders/:id/reviews` | logged in | → reviews of the rider's completed deliveries (`getRiderReviews`) |
 | **Operator orders + riders** (module 4) | | | Operator and admin only |
 | GET | `/api/staff/orders` | operator, admin | → every order, newest first: `{ order (+ fulfillment_type, waiting_for_rider), stores (+ address, contact_number, messenger_link, sent_by_name), history (+ changed_by_name), payment, rider, customer, delivery, assignments, currentAssignment }` (`getLiveOrders`) |
 | GET | `/api/staff/orders/:id` | operator, admin | → one order, same shape; 404 `not_found` (`getOrderForStaff`) |
 | POST | `/api/staff/orders/:id/advance` | operator, admin | → `{ order }`: pending → confirmed → preparing → ready_for_pickup; else 409 `not_allowed`, or 409 `payment_required` when confirming an unpaid online order. **To buy:** staff only confirm (later steps 409 `not_allowed`); confirming auto-assigns a free rider in the same transaction. **To pickup:** preparing only after every to-pickup store is marked sent, else 409 `not_sent_to_store` ("Send the order to <store> first"). Notifies the customer (`advanceOrderByStaff`) |
 | POST | `/api/staff/orders/:id/reject` | operator, admin | `{ reason }` → `{ order }`; until ready_for_pickup (409 `not_allowed`), 400 `reason_required`. Ends the assignment (rider freed), pending refund if paid online, notifies customer + rider (`rejectOrderByStaff`) |
+| POST | `/api/staff/orders/:id/undo` | operator, admin | → `{ order }`: steps back after a misclick: preparing → confirmed, ready_for_pickup → preparing, delivered → on_the_way (puts back COD payment, the rider's pay and per-delivery deductions; the rider is busy again). Confirmed can't be undone. 409 `nothing_to_undo`, `already_received` (customer confirmed), `shift_closed` (the rider's shift ended). History remark `Undo: <step>` (`undoOrderByStaff`) |
 | POST | `/api/staff/orders/:id/assign` | operator, admin | `{ rider_id }` → `{ ok }`; 409 `not_assignable` (not confirmed yet / picked up), 409 `rider_unavailable`. Reassigning ends the old assignment. Notifies the rider. Works for to-buy and to-pickup orders (`assignRider`) |
 | GET | `/api/staff/orders/:id/store-messages` | operator, admin | → `[{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }]`, one per to-pickup store; `message` is the text to paste in Messenger (that store's items, notes, rider or "to follow"; no customer phone or address); 404 `not_found` (`getStoreMessages`) |
 | POST | `/api/staff/orders/:id/stores/:restaurantId/sent` | operator, admin | → `{ ok }`; records who and when, history remark "Sent to <store> via Messenger", audit row `send_to_store`. Sending twice keeps the first time. 409 `not_allowed` (not confirmed / picked up / cancelled, or a to-buy store), 404 `not_found` (`markSentToStore`) |
@@ -126,6 +131,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | POST | `/api/rider/assignments/:id/accept` | rider | → `{ ok }`; rider busy; 404 `not_found`, 409 `no_open_shift` (`acceptAssignment`) |
 | POST | `/api/rider/assignments/:id/reject` | rider | → `{ ok }`; assignment ends as rejected; a to-buy order goes to the next free rider (never back to anyone who rejected it) or waits; 404 `not_found` (`rejectAssignment`) |
 | POST | `/api/rider/deliveries/:orderId/advance` | rider | → `{ order }`: ready_for_pickup → picked_up → on_the_way → delivered; a to-buy order may go from confirmed / preparing straight to picked_up ("Bought and picked up"). Delivered = COD paid + pay snapshot + per-delivery deductions + assignment completed + rider free (and may get a waiting to-buy order). 404 `not_assigned`, 409 `not_ready`, `no_open_shift` (`advanceDelivery`) |
+| POST | `/api/rider/deliveries/:orderId/undo` | rider | → `{ order }`: undoes my latest step: on_the_way → picked_up, picked_up → the status before pickup, delivered → on_the_way (same reversal as the staff undo), only until the customer confirms receipt and while my shift is open. 404 `not_assigned`, 409 `nothing_to_undo`, `already_received`, `shift_closed`, `not_allowed` (`undoDelivery`) |
 | GET | `/api/rider/deliveries/:orderId` | rider | → order + `{ assignment, earning, shiftPettyCash, orderPurchases, shiftIsOpen, tiers, rate }` (`getRiderDeliveryDetails`) |
 | POST | `/api/rider/deliveries/:orderId/purchases` | rider | `{ amount }` → `{ ok }`; 404 `not_assigned`, 409 `no_open_shift`, 400 `invalid_amount`, 409 `not_enough` (`recordPettyPurchase`) |
 | GET | `/api/rider/history` | rider | → `[{ shift, runs, deductions, settlement, pettyCash }]`, newest first (`getRiderHistory`) |
@@ -271,6 +277,9 @@ Opening an order (customer, staff or rider details page) marks my notifications 
 | 20 | New rate settings | Every active rider | New rates from Dec 10: rider share 70%, extra store ₱10.00. |
 | 21 | To-buy order, no free rider (at confirm) | Staff | SSD-… is waiting for a free rider. |
 | 22 | To-pickup order confirmed | Staff | Send SSD-… to Golden Roast Express on Messenger. |
+| 23 | Customer: "not received yet" | The delivering rider + staff | SSD-…: The customer says they have NOT received it yet. If "Delivered" was a mistake, undo it. |
+| 24 | Customer: received | The delivering rider | SSD-…: The customer confirmed they received it. |
+| 25 | Undo of a step | Customer (the status again); staff when the rider undoes delivered; the rider when staff undo it | SSD-…: staff undid "Delivered". It is your delivery again (on the way). |
 
 The customer hears about the rider on **accept**, not on assignment, so a dispatch that is rejected (or auto-assigned to
 someone else) never tells the customer a wrong name. A rider account created by staff gets no notification (the staff

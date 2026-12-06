@@ -17,6 +17,7 @@ import {
   getShiftViews,
   recordEarning,
 } from './rider.service.js'
+import { addUndoHistory, reopenDelivery, undoRiderStep } from './undo.service.js'
 
 // Rider app (module 5): dashboard, shifts, availability, deliveries, petty cash, history and wallet.
 // Mounted at /api/rider. Riders only, and always the logged-in rider (from the login token):
@@ -340,6 +341,46 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
       await notifyStaff(db, { order_id: orderId, type: 'order_status', message: `${rows[0].order_number} was delivered by ${rider.full_name}.` })
       await notify(db, { user_id: rows[0].customer_id, order_id: orderId, type: 'order_status', message: `${rows[0].order_number}: Enjoy! Rate your order and rider.` })
       await assignWaitingOrders(db)
+    }
+    return rows[0]
+  })
+  res.json({ order })
+})
+
+// POST /api/rider/deliveries/:orderId/undo -> { order } (undoDelivery)
+// Undoes the rider's latest step after a misclick: on_the_way → picked_up, picked_up → back to before pickup,
+// delivered → on_the_way. Delivered can be undone only until the customer confirms they received it, and only
+// during the same open shift (undo.service.js, reopenDelivery, puts back the pay, deductions and COD payment).
+router.post('/deliveries/:orderId/undo', async (req, res) => {
+  const orderId = toId(req.params.orderId, 'order id')
+  const riderId = req.user.user_id
+  const order = await withTransaction(async (db) => {
+    const { rows: orderRows } = await db.query('SELECT * FROM customer_orders WHERE order_id = $1 FOR UPDATE', [orderId])
+    const current = orderRows[0]
+    if (!current) throw notFound('not_assigned', 'This delivery is not assigned to you')
+    const undone = current.order_status
+
+    let previous
+    if (undone === 'delivered') {
+      await reopenDelivery(db, current, { riderId })
+      previous = 'on_the_way'
+    } else if (undone === 'picked_up' || undone === 'on_the_way') {
+      await lockAcceptedAssignment(db, riderId, orderId)
+      previous = await undoRiderStep(db, current)
+    } else {
+      throw conflict('nothing_to_undo', 'There is no rider step to undo on this order')
+    }
+
+    const { rows } = await db.query('UPDATE customer_orders SET order_status = $2 WHERE order_id = $1 RETURNING *', [orderId, previous])
+    await addUndoHistory(db, orderId, previous, undone, riderId)
+    await notifyOrderStatus(db, rows[0], previous)
+    if (undone === 'delivered') {
+      const rider = await riderInfo(db, riderId)
+      await notifyStaff(db, {
+        order_id: orderId,
+        type: 'order_status',
+        message: `${current.order_number}: ${rider.full_name} undid "Delivered". The order is on the way again.`,
+      })
     }
     return rows[0]
   })

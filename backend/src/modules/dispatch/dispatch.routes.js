@@ -8,6 +8,7 @@ import { optionalText, toId } from '../../utils/validate.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { getRidersOverview } from '../rider/rider.service.js'
+import { addUndoHistory, reopenDelivery } from '../rider/undo.service.js'
 import { ASSIGNABLE, assignWaitingOrders, autoAssignOrder, createAssignment, endActiveAssignments } from './autoAssign.js'
 
 // Operator orders and riders (module 4): live orders, order details, moving an order forward,
@@ -108,6 +109,45 @@ router.post('/orders/:id/advance', async (req, res) => {
       // Event 22: the other staff know the order still has to go to the store by Messenger.
       const unsent = await unsentStores(db, orderId)
       await notifyStaff(db, { order_id: orderId, type: 'store', message: `Send ${rows[0].order_number} to ${unsent.join(' and ')} on Messenger.`, excludeUserId: req.user.user_id })
+    }
+    return rows[0]
+  })
+  res.json({ order })
+})
+
+// The staff steps that can be undone, and the status they go back to.
+// Confirmed is not in it: confirming may already have auto-assigned a rider (to buy) or sent the order to the store.
+const STAFF_UNDO_STATUS = { preparing: 'confirmed', ready_for_pickup: 'preparing', delivered: 'on_the_way' }
+
+// POST /api/staff/orders/:id/undo -> { order } (undoOrderByStaff)
+// Steps an order back after a misclick: preparing → confirmed, ready_for_pickup → preparing, and the rider's
+// delivered → on_the_way (e.g. the customer reported "not received"). Delivered: only until the customer confirms
+// receipt and while the rider's shift is open (undo.service.js, reopenDelivery).
+router.post('/orders/:id/undo', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const order = await withTransaction(async (db) => {
+    const current = await lockOrder(db, orderId)
+    const undone = current.order_status
+    const previous = STAFF_UNDO_STATUS[undone]
+    if (!previous) throw conflict('nothing_to_undo', `An order that is ${undone} can't be stepped back`)
+    const riderId = undone === 'delivered' ? await reopenDelivery(db, current) : null
+
+    const { rows } = await db.query('UPDATE customer_orders SET order_status = $2 WHERE order_id = $1 RETURNING *', [orderId, previous])
+    await addUndoHistory(db, orderId, previous, undone, req.user.user_id)
+    await notifyOrderStatus(db, rows[0], previous)
+    if (riderId) {
+      await notify(db, {
+        user_id: riderId,
+        order_id: orderId,
+        type: 'order_status',
+        message: `${current.order_number}: staff undid "Delivered". It is your delivery again (on the way).`,
+      })
+      await notifyStaff(db, {
+        order_id: orderId,
+        type: 'order_status',
+        message: `${current.order_number}: "Delivered" was undone. The order is on the way again.`,
+        excludeUserId: req.user.user_id,
+      })
     }
     return rows[0]
   })

@@ -10,6 +10,7 @@ import {
   settlementAmounts,
   sumAmounts,
 } from '@shared/utils/calc.js'
+import { ORDER_STATUS_LABELS } from '@shared/utils/labels.js'
 import { tierRangeProblem } from '@shared/utils/validate.js'
 
 // Mock data shaped like the ERD tables (backend/db/schema.sql, ERD v7).
@@ -603,10 +604,10 @@ function demoOrder(order_id, order_status, base_delivery_fee, placed_at, extra =
 
 export const customer_orders = [
   demoOrder(1001, 'on_the_way', 40.0, todayAt('10:05'), { order_notes: 'Extra rice, please call when outside.' }),
-  demoOrder(1002, 'delivered', 40.0, '2026-11-20T18:02:00'),
+  demoOrder(1002, 'delivered', 40.0, '2026-11-20T18:02:00', { received_at: '2026-11-20T18:51:00' }),
   demoOrder(1003, 'cancelled', 40.0, '2026-11-19T12:15:00', { cancellation_reason: 'Ordered by mistake.' }),
   demoOrder(1004, 'pending', 40.0, todayAt('11:20')),
-  demoOrder(1005, 'delivered', 40.0, '2026-11-15T15:30:00'),
+  demoOrder(1005, 'delivered', 40.0, '2026-11-15T15:30:00'), // received_at null: shows "Did you get your order?"
 ]
 
 export const order_restaurants = [
@@ -870,6 +871,25 @@ export async function cancelOrder(order_id, customer_id, reason) {
   return { order: { ...order } }
 }
 
+// "Yes, I got it" on a delivered order: saves received_at (once). After that "Delivered" can no longer be undone.
+// The rider is told. Returns { order } or { error: 'not_delivered' }.
+export async function confirmOrderReceived(order_id, customer_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
+  if (!order || order.order_status !== 'delivered') return { error: 'not_delivered' }
+  order.received_at ??= localDateTime(new Date())
+  return { order: { ...order } }
+}
+
+// "Not yet": the rider marked it delivered but the customer has nothing. The order doesn't change: the rider and
+// staff are notified, and whoever tapped "Delivered" by mistake undoes it (undoDelivery / undoOrderByStaff).
+// Returns { ok: true } or { error: 'not_delivered' | 'already_received' }.
+export async function reportNotReceived(order_id, customer_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
+  if (!order || order.order_status !== 'delivered') return { error: 'not_delivered' }
+  if (order.received_at) return { error: 'already_received' }
+  return { ok: true }
+}
+
 // All orders of a customer, newest first. Each entry is getOrderDetails() plus the
 // restaurant_reviews of that order (empty if it was not rated yet).
 export async function getCustomerOrders(customer_id) {
@@ -913,6 +933,7 @@ export async function submitOrderReviews({ order_id, customer_id, restaurantRati
   if (allRatings.some((r) => !Number.isInteger(r.rating) || r.rating < 1 || r.rating > 5)) return { error: 'invalid' }
 
   const now = new Date().toISOString()
+  order.received_at ??= now // rating the food means the customer got it
   for (const r of restaurantRatings) {
     restaurant_reviews.push({
       review_id: restaurant_reviews.length + 1,
@@ -1110,6 +1131,7 @@ function seedDeliveredOrder({ order_id, customer_id, store_ids, items, barangay_
     dropoff_landmark: null,
     cancellation_reason: null,
     placed_at: placed,
+    received_at: delivered,
   }
   customer_orders.push(order)
 
@@ -1448,6 +1470,69 @@ export async function advanceDelivery(rider_id, order_id) {
     const stillBusy = delivery_assignments.some((a) => a.rider_id === rider_id && a.ended_at === null && a.response_status === 'accepted')
     if (!stillBusy) rider_profiles.find((p) => p.user_id === rider_id).availability_status = 'available'
   }
+  return { order: { ...order } }
+}
+
+// Undo (after a misclick). Delivered → on_the_way puts back everything "Delivered" did: the earning, its
+// per-delivery deductions (and savings deposits), the COD payment (unpaid again), the assignment (current again)
+// and the rider's availability (busy). Only until the customer confirms receipt, and only while the shift that
+// holds the earning is open (a closed shift may already be settled).
+// Returns the rider id, or { error: 'already_received' | 'not_allowed' | 'shift_closed' }.
+function reopenDelivery(order, rider_id = null) {
+  if (order.received_at) return { error: 'already_received' }
+  const delivery = deliveries.find((d) => d.order_id === order.order_id)
+  const assignment = delivery_assignments.findLast((a) => a.delivery_id === delivery?.delivery_id && a.end_reason === 'completed')
+  const earning = delivery_earnings.find((e) => e.delivery_id === delivery?.delivery_id)
+  if (!assignment || !earning || (rider_id && assignment.rider_id !== rider_id)) return { error: 'not_allowed' }
+  if (rider_shifts.find((s) => s.shift_id === earning.shift_id).status !== 'open') return { error: 'shift_closed' }
+
+  const deductionIds = applied_deductions.filter((d) => d.earning_id === earning.earning_id).map((d) => d.applied_deduction_id)
+  removeWhere(rider_savings_entries, (e) => deductionIds.includes(e.applied_deduction_id))
+  removeWhere(applied_deductions, (d) => d.earning_id === earning.earning_id)
+  removeWhere(delivery_earnings, (e) => e.earning_id === earning.earning_id)
+  delivery.delivery_status = 'on_the_way'
+  delivery.delivered_at = null
+  assignment.ended_at = null
+  assignment.end_reason = null
+  const payment = payments.filter((p) => p.order_id === order.order_id).pop()
+  if (payment && payment.payment_method === 'cod' && payment.payment_status === 'paid') {
+    payment.payment_status = 'pending'
+    payment.paid_at = null
+  }
+  const profile = rider_profiles.find((p) => p.user_id === assignment.rider_id)
+  if (profile.availability_status === 'available') profile.availability_status = 'busy'
+  return assignment.rider_id
+}
+
+// The rider undoes their latest step: on_the_way → picked_up, picked_up → the status before pickup (confirmed,
+// preparing or ready_for_pickup), delivered → on_the_way (see reopenDelivery). The history row says "Undo: <step>".
+// Returns { order } or { error: 'not_assigned' | 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
+export async function undoDelivery(rider_id, order_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  if (!order) return { error: 'not_assigned' }
+  const undone = order.order_status
+  const delivery = deliveries.find((d) => d.order_id === order_id)
+  let previous
+  if (undone === 'delivered') {
+    const result = reopenDelivery(order, rider_id)
+    if (result.error) return result
+    previous = 'on_the_way'
+  } else if (undone === 'picked_up' || undone === 'on_the_way') {
+    const mine = delivery_assignments.some(
+      (a) => a.delivery_id === delivery.delivery_id && a.rider_id === rider_id && a.ended_at === null && a.response_status === 'accepted',
+    )
+    if (!mine) return { error: 'not_assigned' }
+    const beforePickup = order_status_history
+      .filter((h) => h.order_id === order_id && ['confirmed', 'preparing', 'ready_for_pickup'].includes(h.status))
+      .pop()?.status ?? 'confirmed'
+    previous = undone === 'on_the_way' ? 'picked_up' : beforePickup
+    delivery.delivery_status = previous === 'picked_up' ? 'picked_up' : 'assigned'
+    if (previous !== 'picked_up') delivery.picked_up_at = null
+  } else {
+    return { error: 'nothing_to_undo' }
+  }
+  order.order_status = previous
+  order_status_history.push({ history_id: order_status_history.length + 1, order_id, status: previous, changed_by: rider_id, changed_at: localDateTime(new Date()), remarks: `Undo: ${ORDER_STATUS_LABELS[undone]}` })
   return { order: { ...order } }
 }
 
@@ -1861,6 +1946,26 @@ export async function advanceOrderByStaff(staff_id, order_id) {
   }
   order.order_status = next
   addHistory(order_id, next, staff_id)
+  return { order: { ...order } }
+}
+
+// Staff undo after a misclick: preparing → confirmed, ready_for_pickup → preparing, and the rider's
+// delivered → on_the_way (e.g. the customer reported "not received"; see reopenDelivery). Confirmed can't be
+// undone: confirming may already have auto-assigned a rider or sent the order to the store.
+// Returns { order } or { error: 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
+export const STAFF_UNDO_STATUS = { preparing: 'confirmed', ready_for_pickup: 'preparing', delivered: 'on_the_way' }
+
+export async function undoOrderByStaff(staff_id, order_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  const previous = order && STAFF_UNDO_STATUS[order.order_status]
+  if (!previous) return { error: 'nothing_to_undo' }
+  if (order.order_status === 'delivered') {
+    const result = reopenDelivery(order)
+    if (result.error) return result
+  }
+  const undone = order.order_status
+  order.order_status = previous
+  addHistory(order_id, previous, staff_id, `Undo: ${ORDER_STATUS_LABELS[undone]}`)
   return { order: { ...order } }
 }
 

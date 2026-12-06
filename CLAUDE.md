@@ -74,6 +74,10 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   the transaction of the change; reminders are calculated on read (`modules/notifications/reminders.js`), never stored.
   The frontend polls `GET /api/notifications/summary` every 15 s (`frontend/src/shared/notifications/`). Event table and
   reminder list: `backend/README.md`. New notification types on a database with data: `npm run db:migrate:notifications`.
+- Undo and "received": the rider undoes their latest step (picked up, on the way, delivered) and staff undo preparing,
+  ready and delivered (`backend/src/modules/rider/undo.service.js`). Delivered can be undone only until the customer
+  confirms receipt (`customer_orders.received_at`, set by "Yes, I got it" or by rating) and while the rider's shift is open;
+  undoing it puts back the COD payment, the pay snapshot and per-delivery deductions. Existing DB: `npm run db:migrate:received`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

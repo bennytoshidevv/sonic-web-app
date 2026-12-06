@@ -16,6 +16,7 @@ import {
   Receipt,
   StickyNote,
   Store,
+  Undo2,
   UserPlus,
   Wallet,
   XCircle,
@@ -26,7 +27,7 @@ import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
-import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff } from '@api'
+import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
@@ -40,6 +41,9 @@ import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 const NEXT_LABELS = { confirmed: 'Confirm order', preparing: 'Mark preparing', ready_for_pickup: 'Mark ready for pickup' }
 const REJECTABLE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup']
 const ASSIGNABLE = ['confirmed', 'preparing', 'ready_for_pickup']
+// Steps staff can step back after a misclick (the API's STAFF_UNDO_STATUS). Confirmed is not one: confirming may
+// already have assigned a rider. Delivered: only until the customer confirms they received it.
+const UNDOABLE = ['preparing', 'ready_for_pickup', 'delivered']
 
 // Reasons the operator can pick when rejecting (saved in customer_orders.cancellation_reason)
 const REJECT_REASONS = [
@@ -106,6 +110,7 @@ export default function OrderDetails() {
   const total = orderTotal(subtotal, order.base_delivery_fee, extraFees)
   const itemCount = stores.flatMap((s) => s.items).reduce((sum, i) => sum + i.quantity, 0)
   const minutesAgo = minutesBetween(order.placed_at, now)
+  const canUndo = UNDOABLE.includes(status) && !(status === 'delivered' && order.received_at)
 
   function showToast(message) {
     setToast(message)
@@ -123,6 +128,28 @@ export default function OrderDetails() {
     setBusy(false)
     const confirmedText = toBuy && next === 'confirmed' ? 'Order confirmed. A free rider is assigned automatically.' : `Order marked as ${ORDER_STATUS_LABELS[next].toLowerCase()}`
     showToast(result.error ? errorText(result, result.message || 'This order cannot be updated right now.') : confirmedText)
+    reload()
+  }
+
+  async function handleUndo() {
+    if (
+      status === 'delivered' &&
+      !window.confirm("Undo 'Delivered'? The order goes back to 'On the way', a COD payment is unpaid again, and the rider's pay for it is removed until they deliver it.")
+    ) {
+      return
+    }
+    setBusy(true)
+    const result = await undoOrderByStaff(order.order_id)
+    setBusy(false)
+    const messages = {
+      already_received: 'The customer already confirmed they received it, so it stays delivered.',
+      shift_closed: "The rider's shift has ended, so this delivery is already in their settlement.",
+    }
+    showToast(
+      result.error
+        ? (messages[result.error] ?? errorText(result, 'This step can no longer be undone.'))
+        : `Undone. Back to "${ORDER_STATUS_LABELS[result.order.order_status]}"`,
+    )
     reload()
   }
 
@@ -201,6 +228,14 @@ export default function OrderDetails() {
             Placed {formatDate(order.placed_at)} at {formatTimestampTime(order.placed_at)}
             {status === 'pending' && ` · ${minutesAgo} min ago`} · Drop-off: {order.dropoff_barangay}, {order.dropoff_city}
           </p>
+          {status === 'delivered' && (
+            <p className={`mt-2 flex items-center gap-1.5 text-small font-medium ${order.received_at ? 'text-green-700' : 'text-amber-700'}`}>
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+              {order.received_at
+                ? `The customer confirmed they received it at ${formatTimestampTime(order.received_at)}`
+                : 'The customer has not confirmed they received it yet'}
+            </p>
+          )}
           {status === 'cancelled' && order.cancellation_reason && (
             <p className="mt-2 flex items-center gap-1.5 text-small font-medium text-red-600">
               <XCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -233,6 +268,12 @@ export default function OrderDetails() {
             >
               <XCircle className="size-5" aria-hidden="true" />
               Reject order
+            </Button>
+          )}
+          {canUndo && (
+            <Button variant="secondary" onClick={handleUndo} disabled={busy}>
+              <Undo2 className="size-5" aria-hidden="true" />
+              Undo "{ORDER_STATUS_LABELS[status]}"
             </Button>
           )}
           {!next && !REJECTABLE.includes(status) && status !== 'cancelled' && status !== 'delivered' && (

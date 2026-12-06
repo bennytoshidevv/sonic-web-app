@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
-import { markOrderNotificationsRead, notifyStaff } from '../../utils/notify.js'
+import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/notify.js'
 import { optionalText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
@@ -86,6 +86,54 @@ router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
   })
   closeCheckout(orderId) // not awaited: the customer shouldn't wait for PayMongo (it never throws)
   res.json({ order })
+})
+
+// ---------- Received or not ----------
+
+// The rider who delivered the order (the latest completed assignment), to tell them what the customer said.
+async function deliveringRider(db, orderId) {
+  const { rows } = await db.query(
+    `SELECT a.rider_id FROM delivery_assignments a JOIN deliveries d ON d.delivery_id = a.delivery_id
+      WHERE d.order_id = $1 AND a.end_reason = 'completed' ORDER BY a.assignment_id DESC LIMIT 1`,
+    [orderId],
+  )
+  return rows[0]?.rider_id ?? null
+}
+
+// POST /api/orders/:id/received -> { order } (confirmOrderReceived)
+// "Yes, I got it": saves received_at. From then on the rider and staff can no longer undo "Delivered".
+// Pressing it twice is harmless (the first time is kept).
+router.post('/orders/:id/received', ...customerOnly, async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const order = await withTransaction(async (db) => {
+    const current = await lockOwnOrder(db, orderId, req.user.user_id)
+    if (current.order_status !== 'delivered') throw conflict('not_delivered', 'Your rider has not marked this order delivered yet')
+    if (current.received_at) return current
+    const { rows } = await db.query('UPDATE customer_orders SET received_at = now() WHERE order_id = $1 RETURNING *', [orderId])
+    const riderId = await deliveringRider(db, orderId)
+    if (riderId) {
+      await notify(db, { user_id: riderId, order_id: orderId, type: 'order_status', message: `${current.order_number}: The customer confirmed they received it.` })
+    }
+    return rows[0]
+  })
+  res.json({ order })
+})
+
+// POST /api/orders/:id/not-received -> { ok } (reportNotReceived)
+// "Not yet": the rider marked it delivered but the customer has nothing. Nothing changes in the order; the rider
+// and staff are told, and the one who tapped "Delivered" by mistake undoes it (rider app or Order details).
+router.post('/orders/:id/not-received', ...customerOnly, async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  await withTransaction(async (db) => {
+    const current = await lockOwnOrder(db, orderId, req.user.user_id)
+    if (current.order_status !== 'delivered') throw conflict('not_delivered', 'Your rider has not marked this order delivered yet')
+    if (current.received_at) throw conflict('already_received', 'You already confirmed you received this order')
+    const message = `${current.order_number}: The customer says they have NOT received it yet. If "Delivered" was a mistake, undo it.`
+    const riderId = await deliveringRider(db, orderId)
+    if (riderId) await notify(db, { user_id: riderId, order_id: orderId, type: 'order_status', message })
+    await notifyStaff(db, { order_id: orderId, type: 'order_status', message })
+  })
+  res.json({ ok: true })
 })
 
 // ---------- Reviews ----------
@@ -172,6 +220,8 @@ router.post('/orders/:id/reviews', ...customerOnly, async (req, res) => {
         riderRating.comment,
       ])
     }
+    // Rating the food means the customer got it: it counts as "received" (Delivered can no longer be undone).
+    await db.query('UPDATE customer_orders SET received_at = COALESCE(received_at, now()) WHERE order_id = $1', [orderId])
     await notifyLowRatings(db, order, storeRatings, riderRating)
   })
   res.status(201).json({ ok: true })

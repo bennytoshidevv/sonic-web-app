@@ -20,6 +20,7 @@
     "supabase:check": "node --env-file-if-exists=.env scripts/supabase-check.js",
     "db:migrate:v8": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/v8-to-buy-to-pickup.sql",
     "db:migrate:notifications": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/notification-types.sql",
+    "db:migrate:received": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/order-received.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"
   },
   "engines": {

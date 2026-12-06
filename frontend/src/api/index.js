@@ -124,6 +124,11 @@ export async function cancelOrder(order_id, reason) {
   return result.error === 'not_found' ? { error: 'not_cancellable' } : result
 }
 
+// "Yes, I got it" after the rider marked it delivered. Returns { order } or { error: 'not_delivered' }.
+export const confirmOrderReceived = (order_id) => api.post(`/orders/${order_id}/received`)
+// "Not yet": tells the rider and staff. Returns { ok } or { error: 'not_delivered' | 'already_received' }.
+export const reportNotReceived = (order_id) => api.post(`/orders/${order_id}/not-received`)
+
 export const getOrderReviews = (order_id) => api.get(`/orders/${order_id}/reviews`)
 export const getRiderReviews = (rider_id) => api.get(`/riders/${rider_id}/reviews`)
 
@@ -149,6 +154,9 @@ export const rejectAssignment = (assignment_id) => api.post(`/rider/assignments/
 
 // Next step of a delivery. Returns { order } or { error: 'not_assigned' | 'not_ready' | 'no_open_shift' }.
 export const advanceDelivery = (order_id) => api.post(`/rider/deliveries/${order_id}/advance`)
+// Undo my latest step (picked up, on the way, or delivered until the customer confirms receipt).
+// Returns { order } or { error: 'not_assigned' | 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
+export const undoDelivery = (order_id) => api.post(`/rider/deliveries/${order_id}/undo`)
 // One delivery, or null when it isn't this rider's.
 export const getRiderDeliveryDetails = async (order_id) => orNull(await api.get(`/rider/deliveries/${order_id}`))
 // Returns { ok } or { error: 'not_assigned' | 'no_open_shift' | 'invalid_amount' | 'not_enough' }.
@@ -169,6 +177,9 @@ export const getOrderForStaff = async (order_id) => orNull(await api.get(`/staff
 export const advanceOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/advance`)
 // Returns { order } or { error: 'not_allowed' | 'reason_required' }.
 export const rejectOrderByStaff = (order_id, reason) => api.post(`/staff/orders/${order_id}/reject`, { reason })
+// Step back after a misclick: preparing → confirmed, ready → preparing, delivered → on the way.
+// Returns { order } or { error: 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
+export const undoOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/undo`)
 // Returns { ok } or { error: 'not_assignable' | 'rider_unavailable' }.
 export const assignRider = (order_id, rider_id) => api.post(`/staff/orders/${order_id}/assign`, { rider_id })
 export const getRidersOverview = () => api.get('/staff/riders')

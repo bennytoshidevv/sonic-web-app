@@ -247,19 +247,13 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const subtotal = lines.reduce((sum, l) => sum + byId.get(l.item_id).price * l.quantity, 0)
     const total = orderTotal(subtotal, address.delivery_fee, extraStoreFee * (storeIds.length - 1))
 
-    // 5. The order number, short so riders and operators can say and type it (e.g. in Messenger):
-    //    TB#7 = to buy, TP#8 = to pickup (TP when any store is to pickup, like the order's type), counting from #1
-    //    again every day (Philippine date). The lock makes two orders placed at the same moment wait for each other,
-    //    so they never get the same number; it is released when this transaction ends.
-    await db.query("SELECT pg_advisory_xact_lock(hashtext('customer_orders.order_number'))")
+    // 5. The order number uses the order id, so take the next id first: SSD-20261125-1014
+    //    (the date is Philippine time, because every connection uses Asia/Manila).
     const { rows: idRows } = await db.query(
-      `SELECT nextval(pg_get_serial_sequence('customer_orders', 'order_id')) AS id,
-              (SELECT count(*)::int + 1 FROM customer_orders
-                WHERE (placed_at AT TIME ZONE 'Asia/Manila')::date = (now() AT TIME ZONE 'Asia/Manila')::date) AS today_number`,
+      "SELECT nextval(pg_get_serial_sequence('customer_orders', 'order_id')) AS id, to_char(now(), 'YYYYMMDD') AS day",
     )
     const orderId = Number(idRows[0].id)
-    const toPickup = lines.some((l) => byId.get(l.item_id).fulfillment_type === 'to_pickup')
-    const orderNumber = `${toPickup ? 'TP' : 'TB'}#${idRows[0].today_number}`
+    const orderNumber = `SSD-${idRows[0].day}-${orderId}`
     const { rows: orderRows } = await db.query(
       `INSERT INTO customer_orders (order_id, order_number, customer_id, base_delivery_fee, order_notes,
                                     dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark, unlisted_area)

@@ -97,7 +97,7 @@ export default function LiveOrders() {
     setBusyId(entry.order.order_id)
     const result = await advanceOrderByStaff(entry.order.order_id)
     setBusyId(null)
-    showToast(result.error ? errorText(result, result.error === 'payment_required' ? 'Waiting for online payment.' : 'This order can no longer be confirmed.') : `${entry.order.order_number} confirmed`)
+    showToast(result.error ? errorText(result, result.error === 'payment_required' ? 'Waiting for online payment.' : 'This order can no longer be confirmed.') : `#${entry.order.order_number} confirmed`)
     reload()
   }
 
@@ -298,7 +298,7 @@ export default function LiveOrders() {
                       <tr key={order.order_id} className={rowColor}>
                         <td className={`border-l-4 px-4 py-3 align-top ${barColor}`}>
                           <Link to={paths.order(order.order_id)} className="font-display font-semibold whitespace-nowrap text-sonic-blue hover:underline">
-                            {order.order_number}
+                            #{order.order_number}
                           </Link>
                           <p className="text-caption text-sonic-muted">
                             {formatTimestampTime(order.placed_at)} · {minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`}
@@ -447,7 +447,7 @@ export default function LiveOrders() {
                       )}
                     </p>
                     <p className="truncate text-caption text-sonic-muted">
-                      {r.jobs.length > 0 ? `On ${r.jobs[0].order_number}` : `Since ${formatTimestampTime(r.openShift.started_at)}`} · Petty cash{' '}
+                      {r.jobs.length > 0 ? `On #${r.jobs[0].order_number}` : `Since ${formatTimestampTime(r.openShift.started_at)}`} · Petty cash{' '}
                       {formatMoney(pettyCashOnHand(r.pettyCash))}
                     </p>
                   </div>

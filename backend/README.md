@@ -62,8 +62,6 @@ What a fresh system has, and the steps from there to a first settled order, are 
   undo) to a database with data: `npm run db:migrate:received` (run once; already done on the team's Supabase).
 - `db/migrations/unlisted-area.sql` – addresses with a typed barangay that is not on the price list (`other_barangay`,
   `other_city`) and the order's `unlisted_area` / `fee_set_at`: `npm run db:migrate:unlisted` (run once; done on Supabase).
-- `db/migrations/order-number-daily.sql` – short order numbers: `TB#1` (to buy) / `TP#2` (to pickup), #1 again every day;
-  unique per day instead of forever: `npm run db:migrate:order-number` (run once; done on Supabase). Old orders keep `SSD-…`.
 - `db/migrations/cuisine-image.sql` – a photo per food category (`cuisine_types.image_url`): `npm run db:migrate:cuisine-image`
   (run once; done on Supabase).
 - `scripts/tag-cuisines.js` – sets the 19 food categories (the Home tabs) and tags each restaurant from its menu by keywords:
@@ -271,18 +269,18 @@ Opening an order (customer, staff or rider details page) marks my notifications 
 
 | # | Event | Who is told | Example |
 |---|---|---|---|
-| 1 | Checkout | Staff | New order TB#1 from Maria – ₱385.00, COD, 2 stores |
-| 2 | Online payment received | Customer + staff | TB#3 was paid by GCash. You can confirm it now. (after a cancel: "… a refund is needed") |
-| 3 | Customer cancels | Staff | TB#3 was cancelled by the customer. |
-| 4 | Staff move the order on | Customer | TB#3: The store confirmed your order. |
-| 5 | Staff reject | Customer, the rider, and a refund line if one was created | TB#3: Your payment of ₱385.00 will be refunded. |
-| 6 | Rider gets a dispatch / accepts it | Rider (dispatch); customer **on accept** | TB#3: Your rider is Juan (Motorcycle, ABC 123). |
-| 7 | Rider reassigned away | The old rider | TB#3 was moved to another rider. |
-| 8 | Rider accepts | Staff | Juan accepted TB#3 |
-| 9 | Rider rejects | Staff | Juan rejected TB#3 – auto-assigned to Pedro. / – waiting for a free rider. / – assign another rider. |
-| 10 | Picked up / on the way / delivered | Customer; staff on delivered | TB#3 was delivered by Juan. |
-| 11 | Delivered | Customer (second message) | TB#3: Enjoy! Rate your order and rider. |
-| 12 | Review of 2★ or less | Staff | New 2★ review for Jollibee on TB#3 |
+| 1 | Checkout | Staff | New order SSD-20261205-1001 from Maria – ₱385.00, COD, 2 stores |
+| 2 | Online payment received | Customer + staff | SSD-… was paid by GCash. You can confirm it now. (after a cancel: "… a refund is needed") |
+| 3 | Customer cancels | Staff | SSD-… was cancelled by the customer. |
+| 4 | Staff move the order on | Customer | SSD-…: The store confirmed your order. |
+| 5 | Staff reject | Customer, the rider, and a refund line if one was created | SSD-…: Your payment of ₱385.00 will be refunded. |
+| 6 | Rider gets a dispatch / accepts it | Rider (dispatch); customer **on accept** | SSD-…: Your rider is Juan (Motorcycle, ABC 123). |
+| 7 | Rider reassigned away | The old rider | SSD-… was moved to another rider. |
+| 8 | Rider accepts | Staff | Juan accepted SSD-… |
+| 9 | Rider rejects | Staff | Juan rejected SSD-… – auto-assigned to Pedro. / – waiting for a free rider. / – assign another rider. |
+| 10 | Picked up / on the way / delivered | Customer; staff on delivered | SSD-… was delivered by Juan. |
+| 11 | Delivered | Customer (second message) | SSD-…: Enjoy! Rate your order and rider. |
+| 12 | Review of 2★ or less | Staff | New 2★ review for Jollibee on SSD-… |
 | 13 | Shift start / end | Staff | Juan Dela Cruz started a shift. / … ended a shift – ready to settle. |
 | 14 | Petty cash entry | Rider | Sonic issued ₱500.00 petty cash. / GCash top-up of ₱200.00 received (ref …). |
 | 15 | Shift settled | Rider | Your shift on Dec 5 was settled: you remitted ₱120.00. / Sonic paid you ₱80.00 by GCash. |
@@ -291,12 +289,12 @@ Opening an order (customer, staff or rider details page) marks my notifications 
 | 18 | Operator application | Admin only | New operator application: Ana Reyes. |
 | 19 | Account approved / active again | That user | Welcome! Your account was approved. |
 | 20 | New rate settings | Every active rider | New rates from Dec 10: rider share 70%, extra store ₱10.00. |
-| 21 | To-buy order, no free rider (at confirm) | Staff | TB#3 is waiting for a free rider. |
-| 22 | To-pickup order confirmed | Staff | Send TB#3 to Golden Roast Express on Messenger. |
-| 23 | Customer: "not received yet" | The delivering rider + staff | TB#3: The customer says they have NOT received it yet. If "Delivered" was a mistake, undo it. |
-| 24 | Customer: received | The delivering rider | TB#3: The customer confirmed they received it. |
-| 25 | Undo of a step | Customer (the status again); staff when the rider undoes delivered; the rider when staff undo it | TB#3: staff undid "Delivered". It is your delivery again (on the way). |
-| 26 | Order to an unlisted barangay / its fee set | Staff (new order: set the fee) / the customer | TB#3: Delivery fee to Tara: ₱60.00. New total ₱245.00. |
+| 21 | To-buy order, no free rider (at confirm) | Staff | SSD-… is waiting for a free rider. |
+| 22 | To-pickup order confirmed | Staff | Send SSD-… to Golden Roast Express on Messenger. |
+| 23 | Customer: "not received yet" | The delivering rider + staff | SSD-…: The customer says they have NOT received it yet. If "Delivered" was a mistake, undo it. |
+| 24 | Customer: received | The delivering rider | SSD-…: The customer confirmed they received it. |
+| 25 | Undo of a step | Customer (the status again); staff when the rider undoes delivered; the rider when staff undo it | SSD-…: staff undid "Delivered". It is your delivery again (on the way). |
+| 26 | Order to an unlisted barangay / its fee set | Staff (new order: set the fee) / the customer | SSD-…: Delivery fee to Tara: ₱60.00. New total ₱245.00. |
 | 27 | An operator / a rider deleted their own account | The admin (operator) / operators and the admin (rider) | Rider Juan Dela Cruz deleted their account. You can reactivate it in Users > Riders. |
 
 The customer hears about the rider on **accept**, not on assignment, so a dispatch that is rejected (or auto-assigned to

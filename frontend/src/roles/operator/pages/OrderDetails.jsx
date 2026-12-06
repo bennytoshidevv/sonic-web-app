@@ -204,7 +204,7 @@ export default function OrderDetails() {
 
   async function copySummary() {
     const lines = [
-      `Order ${order.order_number} (${ORDER_STATUS_LABELS[status]})`,
+      `Order #${order.order_number} (${ORDER_STATUS_LABELS[status]})`,
       `${customer.full_name} · ${formatPhoneNumber(customer.contact_number)}`,
       `${order.dropoff_street}, ${order.dropoff_barangay}, ${order.dropoff_city}`,
       ...stores.flatMap((s) => [`${s.name}:`, ...s.items.map((i) => `  ${i.quantity}× ${i.item_name}`)]),
@@ -226,7 +226,7 @@ export default function OrderDetails() {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link to={paths.liveOrders} className="flex min-h-11 items-center gap-1.5 text-small font-semibold text-sonic-muted hover:text-sonic-ink">
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Live orders / {order.order_number}
+          Live orders / #{order.order_number}
         </Link>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={copySummary}>
@@ -244,7 +244,7 @@ export default function OrderDetails() {
       <section className={`${card} flex flex-wrap items-center justify-between gap-4`}>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-h2 font-bold">{order.order_number}</h1>
+            <h1 className="font-display text-h2 font-bold">#{order.order_number}</h1>
             <StatusBadge status={status} />
             <FulfillmentBadge order={order} />
             {stores.length > 1 && (
@@ -622,7 +622,7 @@ export default function OrderDetails() {
         open={rejecting}
         onClose={() => setRejecting(false)}
         icon={XCircle}
-        title={`Reject order ${order.order_number}?`}
+        title={`Reject order #${order.order_number}?`}
         description="The customer sees this reason on their order tracking page."
       >
         <div className="flex flex-col gap-4">

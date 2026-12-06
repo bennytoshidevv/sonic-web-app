@@ -271,7 +271,7 @@ export default function RateOrder() {
         {/* Order info */}
         <section className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-card md:p-6">
           <p className="text-small text-sonic-muted">
-            Order <span className="font-display font-semibold text-sonic-ink">{order.order_number}</span>
+            Order <span className="font-display font-semibold text-sonic-ink">#{order.order_number}</span>
             {deliveredRow && ` · Delivered ${formatDate(deliveredRow.changed_at)} at ${formatTimestampTime(deliveredRow.changed_at)}`}
           </p>
           <p className="flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">

@@ -8,7 +8,7 @@ const HOTLINE = (import.meta.env.VITE_SONIC_HOTLINE || '').replace(/\D/g, '')
 
 export default function ContactSonic({ orderNumber }) {
   if (!HOTLINE) return null
-  // A text starts with the order number (e.g. "Order TB#3: "), so the staff know which order it is about.
+  // A text starts with the order number, so the staff know which order it is about.
   const smsBody = orderNumber ? `?body=${encodeURIComponent(`Order ${orderNumber}: `)}` : ''
 
   return (

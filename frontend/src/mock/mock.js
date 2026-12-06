@@ -740,14 +740,11 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
   const rate = await getRateSettings()
   const now = new Date()
   const order_id = 1001 + customer_orders.length
-  // Short order number: TB#7 (to buy) / TP#8 (to pickup: any store is), #1 again every day. (Demo orders keep SSD-…)
-  const today = localDate()
-  const todayNumber = customer_orders.filter((o) => localDate(new Date(o.placed_at)) === today).length + 1
-  const toPickup = stores.some((s) => storeSnapshot(s.restaurant_id).fulfillment_type === 'to_pickup')
+  const datePart = now.toISOString().slice(0, 10).replaceAll('-', '')
 
   const order = {
     order_id,
-    order_number: `${toPickup ? 'TP' : 'TB'}#${todayNumber}`,
+    order_number: `SSD-${datePart}-${order_id}`,
     customer_id,
     order_status: 'pending',
     base_delivery_fee: address.unlisted ? 0 : address.delivery_fee,

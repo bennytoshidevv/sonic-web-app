@@ -230,7 +230,13 @@ router.post('/orders/:id/reject', async (req, res) => {
       [orderId, reason],
     )
     await addHistory(db, orderId, 'cancelled', req.user.user_id, reason)
-    await notifyOrderStatus(db, rows[0], 'cancelled')
+    // The customer reads the reason and where to ask about it (the order page shows Sonic's Facebook page and number).
+    await notify(db, {
+      user_id: current.customer_id,
+      order_id: orderId,
+      type: 'order_status',
+      message: `${current.order_number}: Sonic cancelled your order. Reason: ${reason}. Questions? Open the order to contact Sonic.`,
+    })
 
     const { rows: deliveries } = await db.query(
       "UPDATE deliveries SET delivery_status = 'cancelled' WHERE order_id = $1 RETURNING delivery_id",

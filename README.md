@@ -298,7 +298,8 @@ no longer `sonic1234`. Sign up on both sites with **Continue with GitHub**, the 
 3. **Environment Variables**: `VITE_API_URL` = `https://<your service>.onrender.com/api` (with `/api`, no `/` at
    the end).
    Optional: `VITE_SONIC_HOTLINE` = Sonic's mobile number (e.g. `09171234567`) for the "Call Sonic" / "Text Sonic" card
-   on the customer's order page; without it the card is hidden.
+   on the customer's order page; `VITE_SONIC_FACEBOOK` = Sonic's Facebook page link (`https://www.facebook.com/...`) for
+   "Message us on Facebook" (shown e.g. when Sonic cancels an order). Without both the card is hidden.
 4. **Deploy**. Note the address it gives you, e.g. `https://sonic-delivery.vercel.app`.
    `frontend/vercel.json` makes refreshing a page such as `/admin/login` work (otherwise it shows 404).
 

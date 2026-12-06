@@ -73,6 +73,9 @@ export default function OrderTracking() {
   const { order, stores, history, payment, rider } = data
   const status = order.order_status
   const isCancelled = status === 'cancelled'
+  // Rejected by Sonic (not cancelled by the customer): the cancel step in the history was made by someone else (staff).
+  const cancelStep = isCancelled ? history.findLast((h) => h.status === 'cancelled') : null
+  const rejectedBySonic = Boolean(cancelStep) && cancelStep.changed_by !== order.customer_id
   const waitingForReceipt = status === 'delivered' && !order.received_at
 
   // Totals from the frozen order data (calc.js)
@@ -251,10 +254,18 @@ export default function OrderTracking() {
             <div role="status" className="flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-700 shadow-card">
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="font-display text-h3 font-bold text-red-600">Order cancelled</p>
+                <p className="font-display text-h3 font-bold text-red-600">{rejectedBySonic ? 'Sonic cancelled this order' : 'Order cancelled'}</p>
                 {order.cancellation_reason && <p className="mt-0.5 text-small">Reason: {order.cancellation_reason}</p>}
+                {rejectedBySonic && <p className="mt-1 text-small">For questions or concerns, contact us below.</p>}
               </div>
             </div>
+          )}
+          {rejectedBySonic && (
+            <ContactSonic
+              orderNumber={order.order_number}
+              title="Questions about this cancellation?"
+              text="Message our Facebook page or call / text us. Mention your order number."
+            />
           )}
 
           {/* Order number + status */}
@@ -481,7 +492,7 @@ export default function OrderTracking() {
           )}
 
           {/* Sonic's hotline: for problems that are not about the rider (wrong item, late order, payment) */}
-          <ContactSonic orderNumber={order.order_number} />
+          {!rejectedBySonic && <ContactSonic orderNumber={order.order_number} />}
         </div>
       </div>
 

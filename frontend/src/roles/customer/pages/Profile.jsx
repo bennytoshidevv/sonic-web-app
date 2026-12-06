@@ -351,18 +351,26 @@ export default function Profile() {
                   </div>
                 </div>
 
-                <div>
-                  <p className="font-display text-small font-semibold">{formatStreetLine(address)}</p>
-                  <p className="text-small text-sonic-ink">
-                    {address.barangay_name}, {address.city_municipality}, Camarines Sur
-                  </p>
-                  {address.landmark && (
-                    <p className="mt-1 flex items-center gap-1.5 text-small text-sonic-muted">
-                      <Landmark className="size-4 shrink-0" aria-hidden="true" />
-                      {address.landmark}
+                {/* Tapping the address opens its details page */}
+                <Link
+                  to={`/customer/addresses/${address.address_id}`}
+                  aria-label={`View details of ${address.label || 'address'}: ${formatStreetLine(address)}`}
+                  className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1 transition hover:bg-sonic-bg focus-visible:outline-2 focus-visible:outline-sonic-blue"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-small font-semibold">{formatStreetLine(address)}</p>
+                    <p className="text-small text-sonic-ink">
+                      {address.barangay_name}, {address.city_municipality}, Camarines Sur
                     </p>
-                  )}
-                </div>
+                    {address.landmark && (
+                      <p className="mt-1 flex items-center gap-1.5 text-small text-sonic-muted">
+                        <Landmark className="size-4 shrink-0" aria-hidden="true" />
+                        {address.landmark}
+                      </p>
+                    )}
+                  </div>
+                  <ChevronRight className="size-5 shrink-0 text-sonic-muted" aria-hidden="true" />
+                </Link>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sonic-border pt-2">
                   <p className="flex items-center gap-1.5 text-small text-sonic-muted">

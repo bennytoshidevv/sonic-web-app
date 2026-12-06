@@ -39,12 +39,14 @@ export default function CustomerLayout() {
   const { user } = useAuth()
   const [addresses, setAddresses] = useState([])
   const [addressId, setAddressId] = useState(null)
+  const [addressesLoaded, setAddressesLoaded] = useState(false) // so a page can wait instead of saying "not found"
 
   useEffect(() => {
     getCustomerAddresses().then((list) => {
       setAddresses(list)
       const defaultAddress = list.find((a) => a.is_default) || list[0]
       setAddressId(defaultAddress ? defaultAddress.address_id : null)
+      setAddressesLoaded(true)
     })
   }, [user.user_id])
 
@@ -134,7 +136,7 @@ export default function CustomerLayout() {
 
       {/* Page content. Extra bottom padding on phone/tablet so the bottom bar does not cover it. */}
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 md:px-6 md:pt-6 lg:px-8 lg:pb-12">
-        <Outlet context={{ address, addresses, setAddressId, addAddress, reloadAddresses }} />
+        <Outlet context={{ address, addresses, addressesLoaded, setAddressId, addAddress, reloadAddresses }} />
       </main>
 
       {/* Bottom navigation (phone + tablet) */}

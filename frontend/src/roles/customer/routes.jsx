@@ -5,6 +5,7 @@ import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
 import { CartProvider } from '@customer/context/CartContext'
 import CustomerLayout from '@customer/layout/CustomerLayout'
+import AddressDetails from '@customer/pages/AddressDetails'
 import Cart from '@customer/pages/Cart'
 import Checkout from '@customer/pages/Checkout'
 import Favorites from '@customer/pages/Favorites'
@@ -41,6 +42,7 @@ export default function CustomerRoutes() {
         <Route path="orders/:orderId" element={<OrderTracking />} />
         <Route path="orders/:orderId/rate" element={<RateOrder />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="addresses/:addressId" element={<AddressDetails />} />
         <Route path="favorites" element={<Favorites />} />
         <Route path="notifications" element={<NotificationsPage />} />
       </Route>

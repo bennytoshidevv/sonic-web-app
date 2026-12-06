@@ -1,0 +1,30 @@
+# Render "Blueprint": the free online API for the demo and the defense (README "Deploy for the demo").
+# Render reads this file when you choose New > Blueprint and pick this GitHub repo.
+# Values marked "sync: false" are secrets: Render asks for them once and keeps them (never put them in this file).
+services:
+  - type: web
+    name: sonic-api
+    runtime: node
+    plan: free
+    region: singapore          # next to the Supabase database (Southeast Asia), so every query is quick
+    rootDir: backend           # only the backend folder; a push that changes only frontend/ doesn't redeploy it
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL      # the Supabase Session pooler address, the same line as in backend/.env
+        sync: false
+      - key: JWT_SECRET        # Render makes a long random one
+        generateValue: true
+      - key: CORS_ORIGIN       # the Vercel address, e.g. https://sonic-delivery.vercel.app (no / at the end)
+        sync: false
+      - key: UPLOAD_DRIVER
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: photos

@@ -11,7 +11,8 @@ Two apps in one repo (no npm workspaces). Read the guide for the folder you are 
 Shared references: `frontend/DESIGN.md` (design system), `backend/db/schema.sql` (database, ERD v8;
 `backend/db/start-data.js` = the blank start;
 changes in `docs/erd/ERD-v8-changes.md` and `docs/erd/notifications-changes.md`),
-`README.md` (team setup on Windows/pgAdmin, first-time setup walkthrough, troubleshooting),
+`README.md` (team setup on Windows/pgAdmin, first-time setup walkthrough, Supabase, free demo deploy: `render.yaml` +
+`frontend/vercel.json`, troubleshooting),
 `backend/README.md` (setup, API table, PayMongo, Google Cloud deployment), `frontend/README.md` (demo accounts), `docs/demo-script.md`,
 `docs/erd/SonicDelivery_ERD_v6_MySQL.sql` (original export, reference only).
 

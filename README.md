@@ -257,9 +257,9 @@ Each laptop: website (5173) -> API (4000) --> Supabase database  (the same for e
 
 ### Rules while sharing
 
-- The shared admin `admin@sonic.ph` uses the team password `sonic1234` for now (the site is not on the internet:
-  only people with the Supabase address can reach it). ⚠️ **Change it before the Google Cloud deployment**, where the
-  site is public and this README is readable by anyone: key icon → Change password.
+- The shared admin `admin@sonic.ph` uses the team password `sonic1234` for now. ⚠️ **Change it before the site goes
+  online** ("Deploy for the demo" below, or Google Cloud): anyone with the link can then try it, and this README is
+  readable by anyone. Key icon → Change password.
 - ⛔ **Never run `db:reset`, `db:reset:demo`, `db:restore` or `npm test` while `DATABASE_URL` is the Supabase address**:
   they erase everyone's data. Switch `DATABASE_URL` back to your local database for those.
 - The free plan **pauses the project after 7 days without use**: the owner presses **Restore** in the Supabase
@@ -267,6 +267,55 @@ Each laptop: website (5173) -> API (4000) --> Supabase database  (the same for e
 - No automatic backups on the free plan. `npm run db:backup` needs PostgreSQL tools at least as new as Supabase's
   (`supabase:check` shows the version).
 - Moving to Google Cloud later: back up Supabase, restore into Cloud SQL (or rebuild with `db:reset` + the imports).
+
+## Deploy for the demo (free: Vercel + Render + Supabase)
+
+For the demo and the defense the app runs online for free, so nobody's laptop has to stay on. This is temporary:
+the final deployment is still Google Cloud for the database (`backend/README.md`, D0–D7), with Hostinger planned
+for the app later. Each part only reads its settings, so moving it later means copying those settings.
+
+```
+Browser -> Vercel (website, frontend/) -> Render (API, backend/) -> Supabase (database + photos)
+```
+
+Before you start: the Supabase database is set up ("Shared database on Supabase" above), and the admin password is
+no longer `sonic1234`. Sign up on both sites with **Continue with GitHub**, the account that owns the repo.
+
+### 1. The API on Render
+
+1. https://render.com → **New → Blueprint** → pick this repo. Render reads `render.yaml` (one free service,
+   `sonic-api`, Singapore, folder `backend/`).
+2. It asks for the secret values. Copy them from your `backend/.env` (never into GitHub):
+   - `DATABASE_URL`: the Supabase line, unchanged (it ends with `sslrootcert=certs/supabase-ca.crt`)
+   - `SUPABASE_URL`, `SUPABASE_SECRET_KEY`: the same as in `.env`
+   - `CORS_ORIGIN`: type `http://localhost:5173` for now. You change it in step 3.
+3. **Apply**. When it says **Live**, open `https://<your service>.onrender.com/api/health`: it shows `{"ok":true}`.
+
+### 2. The website on Vercel
+
+1. https://vercel.com → **Add New → Project** → import this repo.
+2. **Root Directory**: `frontend` (Vercel finds Vite by itself).
+3. **Environment Variables**: `VITE_API_URL` = `https://<your service>.onrender.com/api` (with `/api`, no `/` at
+   the end).
+4. **Deploy**. Note the address it gives you, e.g. `https://sonic-delivery.vercel.app`.
+   `frontend/vercel.json` makes refreshing a page such as `/admin/login` work (otherwise it shows 404).
+
+### 3. Connect them
+
+On Render: `sonic-api` → **Environment** → `CORS_ORIGIN` = the Vercel address (e.g. `https://sonic-delivery.vercel.app`,
+no `/` at the end) → **Save** (it restarts). Now open the Vercel address and log in.
+
+Every `git push` to `main` updates both. Vercel rebuilds the website; Render redeploys the API only when
+`backend/` changed. If you change `VITE_API_URL`, press **Redeploy** on Vercel: it is built into the website.
+
+### Before a presentation
+
+- **The free API sleeps after 15 minutes without visitors**, and its first answer then takes about 50 seconds.
+  Open the site 2 minutes before you present. Or keep it awake for the day: a free https://cron-job.org job that
+  opens `https://<your service>.onrender.com/api/health` every 10 minutes.
+- **Supabase pauses after 7 days without use.** Open the site the day before.
+- Online payment (PayMongo, optional): add `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` on Render
+  (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`.
 
 ## Troubleshooting
 

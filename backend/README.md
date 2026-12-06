@@ -90,6 +90,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/auth/me` | logged in | → `{ user }` |
 | PATCH | `/api/auth/me` | logged in | `{ full_name, email, contact_number }` → `{ user }` |
 | POST | `/api/auth/change-password` | logged in | `{ current_password, new_password }` → `{ ok }`; error `wrong_password` |
+| POST | `/api/auth/delete-account` | customer, rider, operator | `{ password }` → `{ ok }`: the own account becomes `inactive` (never really deleted; a rider goes offline), audited `delete_own_account`; 400 `wrong_password`, 403 `not_allowed` (admin), 409 `active_orders` (customer with an order in progress), `shift_open` / `unsettled_shift` (rider) (`deleteOwnAccount`) |
 | POST | `/api/uploads/:folder` | operator, admin | multipart field `photo` (JPG/PNG/WEBP, ≤ 2 MB); folder `restaurants`, `menu-items` or `cuisines` (food category photos) → `{ url }` |
 | **Catalog** (module 1) | | | |
 | GET | `/api/barangays` | anyone | → active barangays (`getBarangays`) |
@@ -294,6 +295,7 @@ Opening an order (customer, staff or rider details page) marks my notifications 
 | 24 | Customer: received | The delivering rider | SSD-…: The customer confirmed they received it. |
 | 25 | Undo of a step | Customer (the status again); staff when the rider undoes delivered; the rider when staff undo it | SSD-…: staff undid "Delivered". It is your delivery again (on the way). |
 | 26 | Order to an unlisted barangay / its fee set | Staff (new order: set the fee) / the customer | SSD-…: Delivery fee to Tara: ₱60.00. New total ₱245.00. |
+| 27 | An operator / a rider deleted their own account | The admin (operator) / operators and the admin (rider) | Rider Juan Dela Cruz deleted their account. You can reactivate it in Users > Riders. |
 
 The customer hears about the rider on **accept**, not on assignment, so a dispatch that is rejected (or auto-assigned to
 someone else) never tells the customer a wrong name. A rider account created by staff gets no notification (the staff

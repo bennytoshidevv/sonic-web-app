@@ -1,11 +1,7 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
-import { Bike, Gauge, LogOut, ReceiptText, Wallet } from 'lucide-react'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
+import { Bike, Gauge, ReceiptText, Wallet } from 'lucide-react'
 import logo from '@shared/assets/logo.jpg'
-import BottomSheet from '@shared/components/BottomSheet'
-import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
-import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
 import OrderCountBadge from '@shared/notifications/OrderCountBadge'
 
@@ -17,19 +13,19 @@ const NAV_ITEMS = [
 ]
 
 // Shared layout for all rider pages (mobile-first, big touch targets). Handles the responsive behavior:
-// - Phone + tablet: sticky top bar (logo + greeting + log out), bottom navigation.
+// - Phone + tablet: sticky top bar (logo + greeting + bell + My profile), bottom navigation.
+// My profile (/rider/profile) holds the account details, Change password and Log out.
 // - Desktop (lg):   the navigation moves into the top bar and the bottom bar is hidden.
 export default function RiderLayout() {
-  const navigate = useNavigate()
-  const { user, signOut } = useAuth()
-  const [confirmLogout, setConfirmLogout] = useState(false)
+  const { user } = useAuth()
+  const initials = user.full_name
+    .trim()
+    .split(/s+/)
+    .filter((word, i, words) => i === 0 || i === words.length - 1)
+    .map((word) => word[0].toUpperCase())
+    .join('')
   // The delivery details page shows its own bottom action bar instead of the navigation
   const onDetailsPage = useMatch('/rider/deliveries/:orderId') !== null
-
-  function handleLogout() {
-    signOut()
-    navigate('/rider/login')
-  }
 
   return (
     <div className="min-h-screen bg-sonic-bg">
@@ -66,16 +62,19 @@ export default function RiderLayout() {
 
           <div className="flex shrink-0 items-center gap-1">
           <NotificationBell />
-          <ChangePasswordButton />
-          <button
-            type="button"
-            onClick={() => setConfirmLogout(true)}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 font-display text-small font-semibold text-sonic-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-sonic-blue"
+          {/* My profile: change password and log out are inside it */}
+          <Link
+            to="/rider/profile"
+            aria-label="My profile"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-sonic-blue"
           >
-            <LogOut className="size-5" aria-hidden="true" />
-            <span className="hidden md:inline">Log out</span>
-            <span className="sr-only md:hidden">Log out</span>
-          </button>
+            <span
+              aria-hidden="true"
+              className="flex size-9 items-center justify-center rounded-full bg-sonic-blue font-display text-caption font-bold text-white transition hover:bg-sonic-blue-dark"
+            >
+              {initials}
+            </span>
+          </Link>
           </div>
         </div>
       </header>
@@ -110,23 +109,6 @@ export default function RiderLayout() {
           ))}
         </div>
       </nav>
-
-      <BottomSheet
-        open={confirmLogout}
-        onClose={() => setConfirmLogout(false)}
-        icon={LogOut}
-        title="Log out?"
-        description="Your shift stays open. Log in again to keep working."
-      >
-        <div className="flex flex-col gap-2 md:flex-row-reverse">
-          <Button variant="danger" fullWidth autoFocus onClick={handleLogout}>
-            Log out
-          </Button>
-          <Button variant="secondary" fullWidth onClick={() => setConfirmLogout(false)}>
-            Stay logged in
-          </Button>
-        </div>
-      </BottomSheet>
     </div>
   )
 }

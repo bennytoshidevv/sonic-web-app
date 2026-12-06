@@ -4,6 +4,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, signToken } from '../../middleware/auth.js'
 import { badRequest, conflict, forbidden, unauthorized } from '../../middleware/errors.js'
 import { checkContactNumber, checkPassword, cleanEmail, requireFields } from '../../utils/validate.js'
+import { audit } from '../../utils/audit.js'
 import { notifyStaff } from '../../utils/notify.js'
 
 // Auth: login, customer sign-up, rider/operator applications, own profile and password.
@@ -126,6 +127,76 @@ router.post('/change-password', requireAuth, async (req, res) => {
   }
   const hash = await bcrypt.hash(req.body.new_password, BCRYPT_ROUNDS)
   await query('UPDATE users SET password_hash = $1, updated_at = now() WHERE user_id = $2', [hash, req.user.user_id])
+  res.json({ ok: true })
+})
+
+// POST /api/auth/delete-account  { password } -> { ok: true }   (deleteOwnAccount; customers, riders and operators)
+// Someone deletes their own account from My profile. Users are never really deleted (orders, shifts, history and audit
+// logs point to them), so the account becomes inactive: they can no longer log in, and every request with their old
+// token is refused (requireAuth). Staff can reactivate it in Users (operators by the admin).
+// The password is asked again so nobody can do this on a phone or computer someone left logged in.
+// Not allowed while something is unfinished (409), so no order, cash or pay is left hanging:
+//   customer: an order that is not delivered or cancelled yet (active_orders)
+//   rider:    an open shift (shift_open) or a closed shift Sonic has not settled yet (unsettled_shift)
+// The admin can't delete their own account: the system would have no admin left to run it.
+const SELF_DELETE_ROLES = ['customer', 'rider', 'operator']
+
+async function checkNothingUnfinished(db, user) {
+  if (user.role === 'customer') {
+    const { rows } = await db.query(
+      "SELECT 1 FROM customer_orders WHERE customer_id = $1 AND order_status NOT IN ('delivered', 'cancelled') LIMIT 1",
+      [user.user_id],
+    )
+    if (rows[0]) throw conflict('active_orders', 'You still have an order in progress. Wait until it is delivered or cancelled.')
+  }
+  if (user.role === 'rider') {
+    const { rows } = await db.query(
+      `SELECT s.status FROM rider_shifts s
+         LEFT JOIN shift_settlements st ON st.shift_id = s.shift_id
+        WHERE s.rider_id = $1 AND (s.status = 'open' OR st.shift_id IS NULL)
+        ORDER BY s.status = 'open' DESC LIMIT 1`,
+      [user.user_id],
+    )
+    if (rows[0]?.status === 'open') throw conflict('shift_open', 'End your shift first.')
+    if (rows[0]) throw conflict('unsettled_shift', 'Sonic has not settled one of your shifts yet. Ask an operator to settle it first.')
+  }
+}
+
+router.post('/delete-account', requireAuth, async (req, res) => {
+  const user = req.user
+  if (!SELF_DELETE_ROLES.includes(user.role)) throw forbidden('not_allowed', 'The admin account cannot be deleted')
+  requireFields(req.body, ['password'])
+  const { rows } = await query('SELECT password_hash FROM users WHERE user_id = $1', [user.user_id])
+  if (!(await bcrypt.compare(req.body.password, rows[0].password_hash))) throw badRequest('wrong_password', 'Password is wrong')
+
+  await withTransaction(async (db) => {
+    await db.query('SELECT 1 FROM users WHERE user_id = $1 FOR UPDATE', [user.user_id]) // no new order or shift meanwhile
+    await checkNothingUnfinished(db, user)
+    await db.query("UPDATE users SET account_status = 'inactive', updated_at = now() WHERE user_id = $1", [user.user_id])
+    if (user.role === 'rider') {
+      await db.query("UPDATE rider_profiles SET availability_status = 'offline' WHERE user_id = $1", [user.user_id])
+    }
+    await audit(db, {
+      user_id: user.user_id,
+      action: 'delete_own_account',
+      target_entity: 'users',
+      target_id: user.user_id,
+      old_value: { account_status: 'active' },
+      new_value: { account_status: 'inactive' },
+    })
+    // Whoever can reactivate the account is told: the admin for an operator, operators and the admin for a rider.
+    // A customer leaving needs nobody's action, so only the audit log keeps it.
+    if (user.role === 'operator') {
+      await notifyStaff(db, {
+        type: 'account',
+        message: `Operator ${user.full_name} deleted their account. You can reactivate it in Users > Operators.`,
+        adminOnly: true,
+      })
+    }
+    if (user.role === 'rider') {
+      await notifyStaff(db, { type: 'account', message: `Rider ${user.full_name} deleted their account. You can reactivate it in Users > Riders.` })
+    }
+  })
   res.json({ ok: true })
 })
 

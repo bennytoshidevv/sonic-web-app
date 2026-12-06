@@ -5,7 +5,6 @@ import {
   Briefcase,
   CheckCircle2,
   ChevronRight,
-  Clock,
   Heart,
   House,
   KeyRound,
@@ -21,6 +20,7 @@ import {
 } from 'lucide-react'
 import AddressForm from '@customer/components/AddressForm'
 import BottomSheet from '@shared/components/BottomSheet'
+import DeleteAccount from '@shared/components/DeleteAccount'
 import Button from '@shared/components/Button'
 import PasswordForm from '@shared/components/PasswordForm'
 import ProfileForm from '@shared/components/ProfileForm'
@@ -376,15 +376,6 @@ export default function Profile() {
             </span>
             <ChevronRight className="size-5 text-sonic-muted" aria-hidden="true" />
           </button>
-          <div className="flex min-h-16 items-center gap-3 border-t border-sonic-border px-4 py-3">
-            <span className="flex size-10 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue">
-              <Clock className="size-5" aria-hidden="true" />
-            </span>
-            <span>
-              <span className="block font-display text-small font-semibold">Service hours</span>
-              <span className="block text-small text-sonic-muted">Daily, 7:30 AM – 8:30 PM</span>
-            </span>
-          </div>
         </div>
 
         <button
@@ -395,6 +386,8 @@ export default function Profile() {
           <LogOut className="size-5" aria-hidden="true" />
           Log out
         </button>
+
+        <DeleteAccount loginPath="/customer/login" />
 
         <p className="flex items-center justify-center gap-1.5 text-caption text-sonic-muted">
           <Zap className="size-3.5 fill-sonic-bolt text-amber-500" aria-hidden="true" />

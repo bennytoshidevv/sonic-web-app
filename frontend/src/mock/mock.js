@@ -993,6 +993,31 @@ export async function changePassword(user_id, current_password, new_password) {
   return { ok: true }
 }
 
+// Customers, riders and operators delete their own account (My profile). Users are never really deleted (orders,
+// shifts and logs point to them): the account becomes inactive, so they can't log in. Staff can reactivate it.
+// The admin can't (not_allowed): the system needs its admin. The password is asked again.
+// Not while something is unfinished: a customer's order in progress (active_orders), a rider's open shift (shift_open)
+// or a closed shift Sonic has not settled yet (unsettled_shift). Operators: the admin is told; riders: staff are told.
+export async function deleteOwnAccount(user_id, password) {
+  const user = users.find((u) => u.user_id === user_id)
+  if (!['customer', 'rider', 'operator'].includes(user.role)) return { error: 'not_allowed' }
+  if (!password) return { error: 'missing_fields' }
+  if ((await hashPassword(password)) !== user.password_hash) return { error: 'wrong_password' }
+  if (user.role === 'customer' && customer_orders.some((o) => o.customer_id === user_id && !['delivered', 'cancelled'].includes(o.order_status))) {
+    return { error: 'active_orders' }
+  }
+  if (user.role === 'rider') {
+    const shifts = rider_shifts.filter((sh) => sh.rider_id === user_id)
+    if (shifts.some((sh) => sh.status === 'open')) return { error: 'shift_open' }
+    if (shifts.some((sh) => !shift_settlements.some((st) => st.shift_id === sh.shift_id))) return { error: 'unsettled_shift' }
+    rider_profiles.find((p) => p.user_id === user_id).availability_status = 'offline'
+  }
+  user.account_status = 'inactive'
+  user.updated_at = new Date().toISOString()
+  audit(user_id, 'delete_own_account', 'users', user_id, { account_status: 'active' }, { account_status: 'inactive' })
+  return { ok: true }
+}
+
 // Only one default address per customer
 function clearDefaultAddress(user_id) {
   for (const a of customer_addresses) {

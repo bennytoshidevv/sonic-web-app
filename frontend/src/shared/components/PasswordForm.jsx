@@ -4,7 +4,7 @@ import Button from '@shared/components/Button'
 import Input from '@shared/components/Input'
 
 // Change password form: current password, new password (min 8, same rule as the API), confirm.
-// Used by the customer Profile, the staff profile (StaffProfile) and ChangePasswordButton (rider top bar).
+// Used by the customer Profile and the rider / operator / admin profile page (AccountProfile).
 //   onSave(current, next) -> the API result; { error: 'wrong_password' } is shown under the first field
 export default function PasswordForm({ onSave, onCancel }) {
   const [form, setForm] = useState({ current_password: '', new_password: '', confirm_password: '' })

@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, KeyRound, LogOut, Mail, Pencil, Phone, ShieldCheck, UserRound, Zap } from 'lucide-react'
+import { Bike, ChevronRight, KeyRound, LogOut, Mail, Pencil, Phone, ShieldCheck, UserRound, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
+import DeleteAccount from '@shared/components/DeleteAccount'
 import PasswordForm from '@shared/components/PasswordForm'
 import ProfileForm from '@shared/components/ProfileForm'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
-import { changePassword, updateUserProfile } from '@api'
+import { changePassword, getRiderDashboard, updateUserProfile } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatPhoneNumber } from '@shared/utils/format'
 
-const ROLE_LABELS = { admin: 'Admin', operator: 'Operator' }
+const ROLE_LABELS = { admin: 'Admin', operator: 'Operator', rider: 'Rider' }
 
 // "Maria Santos" → "MS"
 function initials(name) {
@@ -19,17 +20,28 @@ function initials(name) {
   return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
 }
 
-// My profile for operators and the admin (/operator/profile, /admin/profile), opened from the name in the top bar.
+// My profile for riders, operators and the admin (/rider/profile, /operator/profile, /admin/profile), opened from the
+// round initials button in the top bar. Riders also see their vehicle and plate number (from their rider profile).
 // Shows the account details and holds Edit profile, Change password and Log out (they used to be in the top bar).
-// loginPath: where to go after logging out.
-export default function StaffProfile({ loginPath }) {
+// Riders and operators can also delete their own account (DeleteAccount). The admin can't: the system needs its admin.
+// loginPath: where to go after logging out. logoutNote: extra line in the log-out question (riders: the shift stays open).
+export default function AccountProfile({ loginPath, logoutNote }) {
   const navigate = useNavigate()
   const { user, signIn, signOut } = useAuth()
   const [sheet, setSheet] = useState(null) // 'profile' | 'password' | 'logout' | null
+  const [vehicle, setVehicle] = useState(null) // riders: { vehicle_type, plate_number }
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+
+  // Riders: the vehicle comes with the dashboard data (rider_profiles), not with the logged-in user.
+  useEffect(() => {
+    if (user.role !== 'rider') return
+    getRiderDashboard().then((data) => {
+      if (data?.profile) setVehicle({ vehicle_type: data.profile.vehicle_type, plate_number: data.profile.plate_number })
+    })
+  }, [user.role])
 
   function showToast(message) {
     setToast(message)
@@ -98,6 +110,9 @@ export default function StaffProfile({ loginPath }) {
             { Icon: UserRound, label: 'Full name', value: user.full_name },
             { Icon: Mail, label: 'Email address', value: user.email },
             { Icon: Phone, label: 'Contact number', value: formatPhoneNumber(user.contact_number) },
+            ...(vehicle
+              ? [{ Icon: Bike, label: 'Vehicle', value: [vehicle.vehicle_type, vehicle.plate_number].filter(Boolean).join(' · ') }]
+              : []),
           ].map(({ Icon, label, value }) => (
             <div key={label} className="flex items-start gap-3 py-3">
               <Icon className="mt-0.5 size-5 shrink-0 text-sonic-blue" aria-hidden="true" />
@@ -153,6 +168,8 @@ export default function StaffProfile({ loginPath }) {
         </button>
       </section>
 
+      <DeleteAccount loginPath={loginPath} />
+
       <BottomSheet open={sheet === 'profile'} onClose={() => setSheet(null)} icon={Pencil} title="Edit profile">
         {sheet === 'profile' && <ProfileForm user={user} onSave={saveProfile} onCancel={() => setSheet(null)} />}
       </BottomSheet>
@@ -161,7 +178,7 @@ export default function StaffProfile({ loginPath }) {
         {sheet === 'password' && <PasswordForm onSave={savePassword} onCancel={() => setSheet(null)} />}
       </BottomSheet>
 
-      <BottomSheet open={sheet === 'logout'} onClose={() => setSheet(null)} icon={LogOut} title="Log out?">
+      <BottomSheet open={sheet === 'logout'} onClose={() => setSheet(null)} icon={LogOut} title="Log out?" description={logoutNote}>
         <div className="flex flex-col gap-2 md:flex-row-reverse">
           <Button variant="danger" fullWidth autoFocus onClick={handleLogout}>
             Log out

@@ -47,6 +47,9 @@ export function changePassword(current_password, new_password) {
   return api.post('/auth/change-password', { current_password, new_password })
 }
 
+// Customers, riders and operators: deletes (deactivates) their own account after checking the password. Log out afterwards.
+export const deleteOwnAccount = (password) => api.post('/auth/delete-account', { password })
+
 // ---------- Catalog ----------
 
 export const getBarangays = () => api.get('/barangays')

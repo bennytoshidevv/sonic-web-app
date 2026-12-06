@@ -3,6 +3,7 @@ import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
 import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
+import AccountProfile from '@shared/pages/AccountProfile'
 import RiderLayout from '@rider/layout/RiderLayout'
 import Dashboard from '@rider/pages/Dashboard'
 import Deliveries from '@rider/pages/Deliveries'
@@ -32,6 +33,10 @@ export default function RiderRoutes() {
         <Route path="history" element={<History />} />
         <Route path="wallet" element={<Wallet />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route
+          path="profile"
+          element={<AccountProfile loginPath="/rider/login" logoutNote="Your shift stays open. Log in again to keep working." />}
+        />
       </Route>
 
       <Route path="*" element={<Navigate to="/rider" replace />} />

@@ -20,7 +20,7 @@ setup(async () => {
   })
   customer = reg.body.token
   customerId = reg.body.user.user_id
-  addressId = (await call('POST', '/addresses', { barangay_id: 3, street_address: 'Purok 1' }, customer)).body.address_id
+  addressId = (await call('POST', '/addresses', { zone: 'Zone 1', barangay_id: 3, street_address: 'Purok 1' }, customer)).body.address_id
   operator = await loginAs('operator@sonic.ph')
   admin = await loginAs('admin@sonic.ph')
 })

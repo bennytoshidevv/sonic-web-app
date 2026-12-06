@@ -16,7 +16,7 @@ setup(async () => {
   token = body.token
 })
 
-const HOME = { label: 'Home', barangay_id: 1, street_address: '  5 Mabini St. ', landmark: '', is_default: false }
+const HOME = { label: 'Home', barangay_id: 1, zone: 'Zone 1', street_address: '  5 Mabini St. ', landmark: '', is_default: false }
 const list = async (t = token) => (await call('GET', '/addresses', null, t)).body
 
 describe('list', () => {
@@ -43,7 +43,7 @@ describe('add, edit, default, delete', () => {
   })
 
   test('a new default replaces the old one', async () => {
-    const work = await call('POST', '/addresses', { ...HOME, label: 'Work', barangay_id: 5, is_default: true }, token)
+    const work = await call('POST', '/addresses', { zone: 'Zone 1', ...HOME, label: 'Work', barangay_id: 5, is_default: true }, token)
     assert.equal(work.body.is_default, true)
     const rows = await list()
     assert.deepEqual(rows.map((a) => a.is_default), [false, true])
@@ -54,7 +54,7 @@ describe('add, edit, default, delete', () => {
     assert.deepEqual((await call('PUT', `/addresses/${home.address_id}/default`, null, token)).body, { ok: true })
     assert.deepEqual((await list()).map((a) => a.is_default), [true, false])
 
-    const edit = await call('PUT', `/addresses/${work.address_id}`, { ...HOME, label: 'Other', barangay_id: 4, landmark: 'Blue gate' }, token)
+    const edit = await call('PUT', `/addresses/${work.address_id}`, { zone: 'Zone 1', ...HOME, label: 'Other', barangay_id: 4, landmark: 'Blue gate' }, token)
     assert.deepEqual(edit.body, { ok: true })
     const edited = (await list())[1]
     assert.equal(edited.label, 'Other')
@@ -77,15 +77,15 @@ describe('add, edit, default, delete', () => {
 })
 
 describe('validation', () => {
-  test('missing street, bad barangay, hidden barangay, too long', async () => {
-    assert.equal((await call('POST', '/addresses', { ...HOME, street_address: '  ' }, token)).body.error, 'missing_fields')
-    assert.equal((await call('POST', '/addresses', { ...HOME, barangay_id: 'x' }, token)).body.error, 'invalid_id')
-    assert.equal((await call('POST', '/addresses', { ...HOME, barangay_id: 999 }, token)).body.error, 'invalid_barangay')
+  test('missing zone, bad barangay, hidden barangay, too long', async () => {
+    assert.equal((await call('POST', '/addresses', { ...HOME, zone: '  ' }, token)).body.error, 'missing_fields')
+    assert.equal((await call('POST', '/addresses', { zone: 'Zone 1', ...HOME, barangay_id: 'x' }, token)).body.error, 'invalid_id')
+    assert.equal((await call('POST', '/addresses', { zone: 'Zone 1', ...HOME, barangay_id: 999 }, token)).body.error, 'invalid_barangay')
     assert.equal((await call('POST', '/addresses', { ...HOME, label: 'x'.repeat(51) }, token)).body.error, 'too_long')
 
     await pool.query('UPDATE barangays SET is_active = false WHERE barangay_id = 2')
     try {
-      const res = await call('POST', '/addresses', { ...HOME, barangay_id: 2 }, token)
+      const res = await call('POST', '/addresses', { zone: 'Zone 1', ...HOME, barangay_id: 2 }, token)
       assert.equal(res.status, 400)
       assert.equal(res.body.error, 'invalid_barangay')
     } finally {

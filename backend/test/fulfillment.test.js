@@ -29,7 +29,7 @@ setup(async () => {
   })
   customer = reg.body.token
   customerId = reg.body.user.user_id
-  addressId = (await call('POST', '/addresses', { barangay_id: 3, street_address: 'Purok 7 Secret St.', landmark: 'Blue gate' }, customer)).body.address_id
+  addressId = (await call('POST', '/addresses', { zone: 'Zone 1', barangay_id: 3, street_address: 'Purok 7 Secret St.', landmark: 'Blue gate' }, customer)).body.address_id
 
   const { rows } = await pool.query("UPDATE rider_profiles SET availability_status = 'offline' WHERE availability_status = 'available' RETURNING user_id")
   parkedRiders = rows.map((r) => r.user_id)

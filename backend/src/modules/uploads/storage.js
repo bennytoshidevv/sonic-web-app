@@ -29,7 +29,7 @@ async function getBucket() {
   return bucket
 }
 
-// folder: 'restaurants' or 'menu-items'
+// folder: 'restaurants', 'menu-items' or 'cuisines'
 export async function savePhoto(file, folder) {
   const name = `${folder}/${randomUUID()}.${EXTENSIONS[file.mimetype]}`
 

@@ -82,6 +82,13 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   `other_city`, `barangay_id` null; the API returns `unlisted: true`, `delivery_fee: null`). Its orders are COD only, start
   with a ₱0.00 fee and `unlisted_area`; staff set the fee while pending (`/staff/orders/:id/delivery-fee`, `fee_set_at`)
   and can't confirm before. Existing DB: `npm run db:migrate:unlisted`.
+- Food categories (= `cuisine_types`, the Home tabs; `image_url` = a photo staff upload, no emoji; tab order in
+  `frontend/src/shared/utils/cuisines.js`). Existing DB: `npm run db:migrate:cuisine-image`.
+  `npm run tag:cuisines` in `backend/` tags restaurants from their menus (preview; `-- --apply` saves). Tabs with no restaurant are hidden.
+  Operators and the admin add / edit (name, photo) / delete categories (Restaurants → "Food categories", `/api/staff/cuisine-types`) and tag
+  each restaurant in its form.
+- Addresses: `zone` (zone / purok) is required by the API, `sitio` and `street_address` (house no.) are optional; checkout copies "street, zone, sitio" into `dropoff_street`
+  (`formatStreetLine()` in format.js shows the same line for saved addresses). Existing DB: `npm run db:migrate:zone`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

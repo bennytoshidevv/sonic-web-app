@@ -7,7 +7,7 @@ import CartItemRow from '@customer/components/CartItemRow'
 import EmptyState from '@shared/components/EmptyState'
 import { useCart } from '@customer/context/CartContext'
 import { cartItemCount, cartSubtotal, extraStoreFees, orderTotal } from '@shared/utils/calc'
-import { formatDeliveryFee, formatMoney } from '@shared/utils/format'
+import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
 
 export default function Cart() {
@@ -139,7 +139,7 @@ export default function Cart() {
               >
                 {addresses.map((a) => (
                   <option key={a.address_id} value={a.address_id}>
-                    {a.label} · {a.street_address}, {a.barangay_name}
+                    {a.label} · {formatStreetLine(a)}, {a.barangay_name}
                   </option>
                 ))}
               </select>

@@ -85,12 +85,12 @@ export const getCustomerAddresses = () => api.get('/addresses')
 // Returns the new address (with barangay name, city and delivery fee), like the mock.
 // barangay_id = null with other_barangay + other_city: a barangay that is not on the price list (delivery_fee null,
 // unlisted true; staff set the fee of each order).
-export function addCustomerAddress({ barangay_id, other_barangay = null, other_city = null, label, street_address, landmark, is_default = false }) {
-  return api.post('/addresses', { barangay_id, other_barangay, other_city, label, street_address, landmark, is_default })
+export function addCustomerAddress({ barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, is_default = false }) {
+  return api.post('/addresses', { barangay_id, other_barangay, other_city, label, street_address, zone, sitio, landmark, is_default })
 }
 
-export function updateCustomerAddress(address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, landmark, is_default }) {
-  return api.put(`/addresses/${address_id}`, { label, barangay_id, other_barangay, other_city, street_address, landmark, is_default })
+export function updateCustomerAddress(address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, is_default }) {
+  return api.put(`/addresses/${address_id}`, { label, barangay_id, other_barangay, other_city, street_address, zone, sitio, landmark, is_default })
 }
 
 export const setDefaultAddress = (address_id) => api.put(`/addresses/${address_id}/default`)
@@ -207,6 +207,13 @@ export function uploadPhoto(folder, file) {
 
 export const getRestaurantsForStaff = () => api.get('/staff/restaurants')
 export const saveRestaurant = ({ restaurant_id, ...data }) => save('/staff/restaurants', restaurant_id, data)
+
+// Food categories (the Home page tabs): operators and the admin add, edit (name, photo) and delete them.
+export const getCuisineTypesForStaff = () => api.get('/staff/cuisine-types')
+export const addCuisineType = ({ cuisine_name, image_url = null }) => api.post('/staff/cuisine-types', { cuisine_name, image_url })
+export const updateCuisineType = (cuisine_id, { cuisine_name, image_url }) =>
+  api.put(`/staff/cuisine-types/${cuisine_id}`, { cuisine_name, image_url })
+export const deleteCuisineType = (cuisine_id) => api.delete(`/staff/cuisine-types/${cuisine_id}`)
 export const setRestaurantOpenStatus = (restaurant_id, open_status) =>
   api.put(`/staff/restaurants/${restaurant_id}/open-status`, { open_status })
 export const setRestaurantActive = (restaurant_id, is_active) => api.put(`/staff/restaurants/${restaurant_id}/active`, { is_active })

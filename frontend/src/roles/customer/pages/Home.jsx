@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Clock, Zap } from 'lucide-react'
 import Button from '@shared/components/Button'
-import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
 import SearchBox from '@customer/components/SearchBox'
+import CuisineTabs from '@customer/components/CuisineTabs'
+import { ALL_CUISINES as ALL, sortCuisines } from '@shared/utils/cuisines'
 import RestaurantCard from '@customer/components/RestaurantCard'
 import { getCuisineTypes, getFavoriteRestaurants, getRestaurants, searchMenuItems } from '@api'
 import { formatDeliveryFee } from '@shared/utils/format'
 
-const ALL = 'All'
 const SEARCH_WAIT_MS = 250 // wait until the customer stops typing for a moment before searching the menus
 
 export default function Home() {
@@ -104,14 +104,13 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Cuisine filter chips: scroll sideways on phones, wrap on tablet and up */}
-      <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        {[ALL, ...cuisines.map((c) => c.cuisine_name)].map((name) => (
-          <Chip key={name} selected={cuisine === name} onClick={() => setCuisine(name)}>
-            {name}
-          </Chip>
-        ))}
-      </div>
+      {/* Food category tabs with photos. A category no restaurant offers yet is hidden (it would show nothing);
+          it appears by itself once an operator tags a restaurant with it. */}
+      <CuisineTabs
+        options={sortCuisines(cuisines).filter((c) => restaurants.some((r) => r.cuisines.includes(c.cuisine_name)))}
+        value={cuisine}
+        onChange={setCuisine}
+      />
 
       {/* Section header */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

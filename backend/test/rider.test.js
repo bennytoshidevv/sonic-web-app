@@ -38,7 +38,7 @@ const r = (method, path, body) => call(method, `/rider${path}`, body, rider)
 const staff = (path, body) => call('POST', `/staff/orders/${orderId}${path}`, body, operator)
 
 async function placeAndConfirm(token = customer) {
-  const address = await call('POST', '/addresses', { barangay_id: 5, street_address: 'Zone 3' }, token) // ₱250 fee
+  const address = await call('POST', '/addresses', { zone: 'Zone 1', barangay_id: 5, street_address: 'Zone 3' }, token) // ₱250 fee
   const placed = await call('POST', '/orders', {
     address_id: address.body.address_id, payment_method: 'cod', lines: [{ item_id: 1, quantity: 1 }, { item_id: 13, quantity: 1 }],
   }, token)

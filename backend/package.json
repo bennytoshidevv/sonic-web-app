@@ -22,6 +22,9 @@
     "db:migrate:notifications": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/notification-types.sql",
     "db:migrate:received": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/order-received.sql",
     "db:migrate:unlisted": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/unlisted-area.sql",
+    "tag:cuisines": "node --env-file-if-exists=.env scripts/tag-cuisines.js",
+    "db:migrate:cuisine-image": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/cuisine-image.sql",
+    "db:migrate:zone": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/address-zone-sitio.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"
   },
   "engines": {

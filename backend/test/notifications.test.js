@@ -110,7 +110,7 @@ describe('list, count and mark as read', () => {
 
 describe('real order flow', () => {
   test('confirming an order notifies its customer and nobody else', async () => {
-    const address = (await call('POST', '/addresses', { label: 'Home', barangay_id: 1, street_address: '1 Test St', landmark: '', is_default: true }, me.token)).body
+    const address = (await call('POST', '/addresses', { zone: 'Zone 1', label: 'Home', barangay_id: 1, street_address: '1 Test St', landmark: '', is_default: true }, me.token)).body
     const { order } = (await call('POST', '/orders', { address_id: address.address_id, lines: [{ item_id: 1, quantity: 1 }], payment_method: 'cod' }, me.token)).body
     const beforeOther = await count(other)
 
@@ -201,7 +201,7 @@ describe('events: orders', () => {
     ev.admin = await loginAs('admin@sonic.ph')
     ev.anaId = await userIdOf('operator@sonic.ph')
     ev.adminId = await userIdOf('admin@sonic.ph')
-    ev.addressId = (await call('POST', '/addresses', { label: 'Work', barangay_id: 1, street_address: '2 Test St' }, me.token)).body.address_id
+    ev.addressId = (await call('POST', '/addresses', { zone: 'Zone 1', label: 'Work', barangay_id: 1, street_address: '2 Test St' }, me.token)).body.address_id
   })
 
   test('1: a new order goes to every operator and the admin, not to customers', async () => {

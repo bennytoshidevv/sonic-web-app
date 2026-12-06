@@ -25,15 +25,15 @@ const LINES = [{ item_id: 1, quantity: 2 }] // Kusina ni Aling Rosa (to buy)
 
 describe('typed address', () => {
   test('needs the barangay and the town when no barangay is chosen from the list', async () => {
-    const missing = await asCustomer('POST', '/addresses', { barangay_id: null, other_barangay: '', other_city: 'Sipocot', street_address: 'Purok 1' })
+    const missing = await asCustomer('POST', '/addresses', { zone: 'Zone 1', barangay_id: null, other_barangay: '', other_city: 'Sipocot', street_address: 'Purok 1' })
     assert.equal(missing.status, 400)
-    const noTown = await asCustomer('POST', '/addresses', { barangay_id: null, other_barangay: 'Tara', other_city: ' ', street_address: 'Purok 1' })
+    const noTown = await asCustomer('POST', '/addresses', { zone: 'Zone 1', barangay_id: null, other_barangay: 'Tara', other_city: ' ', street_address: 'Purok 1' })
     assert.equal(noTown.status, 400)
   })
 
   test('saved with unlisted = true and no fee', async () => {
     const res = await asCustomer('POST', '/addresses', {
-      barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', street_address: 'Purok 1', landmark: 'Across the chapel',
+      barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', zone: 'Purok 1', landmark: 'Across the chapel',
     })
     assert.equal(res.status, 201)
     addressId = res.body.address_id
@@ -45,12 +45,12 @@ describe('typed address', () => {
   })
 
   test('can be changed to a listed barangay and back', async () => {
-    assert.deepEqual((await asCustomer('PUT', `/addresses/${addressId}`, { barangay_id: 5, street_address: 'Purok 1' })).body, { ok: true })
+    assert.deepEqual((await asCustomer('PUT', `/addresses/${addressId}`, { zone: 'Zone 1', barangay_id: 5, street_address: 'Purok 1' })).body, { ok: true })
     let list = (await asCustomer('GET', '/addresses')).body
     assert.equal(list[0].unlisted, false)
     assert.equal(list[0].other_barangay, null)
     assert.equal(list[0].delivery_fee, 250)
-    await asCustomer('PUT', `/addresses/${addressId}`, { barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', street_address: 'Purok 1' })
+    await asCustomer('PUT', `/addresses/${addressId}`, { zone: 'Zone 1', barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', street_address: 'Purok 1' })
     list = (await asCustomer('GET', '/addresses')).body
     assert.equal(list[0].unlisted, true)
   })
@@ -105,8 +105,23 @@ describe('order to an unlisted barangay', () => {
     assert.equal((await staff('/delivery-fee', { delivery_fee: 80 })).body.error, 'not_allowed')
   })
 
+  test('zone / purok and sitio are saved and copied into the order address', async () => {
+    const saved = await asCustomer('POST', '/addresses', { barangay_id: 5, street_address: '12 Rizal St.', zone: 'Zone 3', sitio: 'Sitio Malinao' })
+    assert.equal(saved.body.zone, 'Zone 3')
+    assert.equal(saved.body.sitio, 'Sitio Malinao')
+    const placed = await asCustomer('POST', '/orders', { address_id: saved.body.address_id, payment_method: 'cod', lines: LINES })
+    assert.equal(placed.body.order.dropoff_street, '12 Rizal St., Zone 3, Sitio Malinao')
+    // the zone is required; the house no. / street and the sitio are optional
+    assert.equal((await asCustomer('POST', '/addresses', { barangay_id: 5, street_address: 'Blk 3 Lot 7' })).status, 400)
+    const zoneOnly = await asCustomer('POST', '/addresses', { barangay_id: 5, zone: 'Purok 5' })
+    assert.equal(zoneOnly.status, 201)
+    assert.equal(zoneOnly.body.street_address, null)
+    const order = await asCustomer('POST', '/orders', { address_id: zoneOnly.body.address_id, payment_method: 'cod', lines: LINES })
+    assert.equal(order.body.order.dropoff_street, 'Purok 5')
+  })
+
   test('a listed barangay has no fee to set', async () => {
-    const listed = await asCustomer('POST', '/addresses', { barangay_id: 5, street_address: 'Zone 3' })
+    const listed = await asCustomer('POST', '/addresses', { zone: 'Zone 1', barangay_id: 5, street_address: 'Zone 3' })
     const placed = await asCustomer('POST', '/orders', { address_id: listed.body.address_id, payment_method: 'cod', lines: LINES })
     assert.equal(placed.body.order.unlisted_area, false)
     const res = await call('POST', `/staff/orders/${placed.body.order.order_id}/delivery-fee`, { delivery_fee: 10 }, operator)

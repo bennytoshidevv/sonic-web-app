@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, MapPin, MessageCircle, Pencil, Phone, Plus, Power, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
+import { AlertTriangle, MapPin, Tags, MessageCircle, Pencil, Phone, Plus, Power, Search, ShoppingBag, Store, UtensilsCrossed } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
@@ -8,10 +8,12 @@ import Input from '@shared/components/Input'
 import Select from '@shared/components/Select'
 import Toast from '@shared/components/Toast'
 import { getCuisineTypes, getRestaurantsForStaff, saveRestaurant, setRestaurantActive, setRestaurantOpenStatus } from '@api'
+import { sortCuisines } from '@shared/utils/cuisines'
 import { errorText } from '@shared/utils/errors'
 import { formatPhoneNumber, formatTodayHours } from '@shared/utils/format'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 import PhotoPicker from '@operator/components/PhotoPicker'
+import FoodCategories from '@operator/components/FoodCategories'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -137,10 +139,11 @@ function RestaurantForm({ restaurant, cuisines, onSave, onCancel }) {
 
       <div className="flex flex-col gap-2">
         <span className="text-body font-medium" id="cuisines-label">
-          Cuisines
+          Food categories
         </span>
+        <span className="text-small text-sonic-muted">The Home page tabs this restaurant shows under. Pick what its menu sells.</span>
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby="cuisines-label">
-          {cuisines.map((c) => (
+          {sortCuisines(cuisines).map((c) => (
             <Chip key={c.cuisine_id} selected={form.cuisine_ids.includes(c.cuisine_id)} onClick={() => toggleCuisine(c.cuisine_id)}>
               {c.cuisine_name}
             </Chip>
@@ -207,6 +210,7 @@ export default function Restaurants() {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null) // restaurant, or 'new'
   const [disabling, setDisabling] = useState(null)
+  const [managingCategories, setManagingCategories] = useState(false) // the Food categories sheet
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
 
@@ -268,10 +272,16 @@ export default function Restaurants() {
             Sipocot partner network · {list.length} registered · {activeCount} enabled
           </p>
         </div>
-        <Button onClick={() => setEditing('new')}>
-          <Plus className="size-5" aria-hidden="true" />
-          Add restaurant
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setManagingCategories(true)}>
+            <Tags className="size-5" aria-hidden="true" />
+            Food categories
+          </Button>
+          <Button onClick={() => setEditing('new')}>
+            <Plus className="size-5" aria-hidden="true" />
+            Add restaurant
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -438,6 +448,24 @@ export default function Restaurants() {
             Cancel
           </Button>
         </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={managingCategories}
+        onClose={() => setManagingCategories(false)}
+        icon={Tags}
+        title="Food categories"
+        description="The tabs customers see on the Home page. Tag a restaurant with them in its form."
+        wide
+      >
+        {managingCategories && (
+          <FoodCategories
+            onChanged={(message) => {
+              showToast(message)
+              reload() // the restaurant list and the form's category chips use the new names
+            }}
+          />
+        )}
       </BottomSheet>
 
       <Toast message={toast} />

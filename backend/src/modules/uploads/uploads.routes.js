@@ -5,11 +5,11 @@ import { badRequest } from '../../middleware/errors.js'
 import { ALLOWED_TYPES, savePhoto } from './storage.js'
 
 // POST /api/uploads/:folder   (multipart form, field name "photo")  -> { url }
-// folder = restaurants | menu-items. Operators and admins only.
-// The page uploads the photo first, then saves the returned url with the restaurant or menu item.
+// folder = restaurants | menu-items | cuisines (food category photos). Operators and admins only.
+// The page uploads the photo first, then saves the returned url with the restaurant, menu item or food category.
 
 const MAX_SIZE = 2 * 1024 * 1024 // 2 MB
-const FOLDERS = new Set(['restaurants', 'menu-items'])
+const FOLDERS = new Set(['restaurants', 'menu-items', 'cuisines'])
 
 const upload = multer({
   storage: multer.memoryStorage(),

@@ -98,7 +98,7 @@ describe('settling', () => {
     await call('POST', '/rider/shift/start', null, rider)
 
     const reg = await call('POST', '/auth/register', { full_name: 'GCash Customer', email: `gc${stamp}@test.ph`, contact_number: '09171230000', password: 'password123' })
-    const address = await call('POST', '/addresses', { barangay_id: 5, street_address: 'Zone 4' }, reg.body.token)
+    const address = await call('POST', '/addresses', { zone: 'Zone 1', barangay_id: 5, street_address: 'Zone 4' }, reg.body.token)
     const placed = await call('POST', '/orders', { address_id: address.body.address_id, payment_method: 'gcash', lines: [{ item_id: 9, quantity: 1 }] }, reg.body.token)
     const orderId = placed.body.order.order_id
     // Online orders must be paid before the operator can confirm them.

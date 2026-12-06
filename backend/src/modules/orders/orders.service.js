@@ -197,8 +197,10 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     //    A barangay typed by the customer (not on the price list) has no fee yet: the order starts with a ₱0.00
     //    delivery fee and unlisted_area = true, and staff set the fee before confirming (POST /staff/orders/:id/delivery-fee).
     //    Online payment needs the exact amount up front, so these orders are cash on delivery only.
+    //    The order keeps its own copy of the address: street, zone / purok and sitio in one line ("12 Rizal St., Zone 3,
+    //    Sitio Malinao"), so the rider and staff pages show them without extra columns.
     const { rows: addressRows } = await db.query(
-      `SELECT a.street_address, a.landmark, a.barangay_id IS NULL AS unlisted,
+      `SELECT left(concat_ws(', ', a.street_address, a.zone, a.sitio), 255) AS street_address, a.landmark, a.barangay_id IS NULL AS unlisted,
               COALESCE(b.barangay_name, a.other_barangay) AS barangay_name,
               COALESCE(b.city_municipality, a.other_city) AS city_municipality,
               COALESCE(b.delivery_fee, 0) AS delivery_fee, COALESCE(b.is_active, true) AS barangay_active

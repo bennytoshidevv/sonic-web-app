@@ -137,6 +137,7 @@ export const customer_addresses = [
 ]
 
 // ---------- cuisine_types ----------
+// The food categories (Home page tabs). image_url: the tab's photo, uploaded by staff (null = a plain icon).
 export const cuisine_types = [
   { cuisine_id: 1, cuisine_name: 'Filipino' },
   { cuisine_id: 2, cuisine_name: 'Fast food' },
@@ -694,7 +695,8 @@ export async function getBarangays() {
 // Saves a new address for a customer. The first address becomes the default.
 // Returns the address with its barangay name, city and delivery fee (like getCustomerAddresses).
 // Either barangay_id (from the price list), or barangay_id = null with the typed other_barangay and other_city.
-export async function addCustomerAddress({ user_id, barangay_id, other_barangay = null, other_city = null, label, street_address, landmark, is_default = false }) {
+// zone (zone / purok) is required by the form; sitio and street_address (house no. / street) are optional.
+export async function addCustomerAddress({ user_id, barangay_id, other_barangay = null, other_city = null, label, street_address, zone = null, sitio = null, landmark, is_default = false }) {
   const isFirst = !customer_addresses.some((a) => a.user_id === user_id && a.is_active)
   if (is_default) clearDefaultAddress(user_id)
   const address = {
@@ -705,6 +707,8 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
     other_city: barangay_id ? null : other_city,
     label,
     street_address,
+    zone,
+    sitio,
     landmark,
     is_default: isFirst || is_default,
     is_active: true,
@@ -745,7 +749,8 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     order_status: 'pending',
     base_delivery_fee: address.unlisted ? 0 : address.delivery_fee,
     order_notes: order_notes || null,
-    dropoff_street: address.street_address,
+    // the order's own copy of the address: street, zone / purok and sitio in one line
+    dropoff_street: [address.street_address, address.zone, address.sitio].filter(Boolean).join(', ').slice(0, 255),
     dropoff_barangay: address.barangay_name,
     dropoff_city: address.city_municipality,
     dropoff_landmark: address.landmark || null,
@@ -999,7 +1004,7 @@ function findOwnAddress(user_id, address_id) {
   return customer_addresses.find((a) => a.address_id === address_id && a.user_id === user_id && a.is_active)
 }
 
-export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, landmark, is_default }) {
+export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, zone = null, sitio = null, landmark, is_default }) {
   const address = findOwnAddress(user_id, address_id)
   if (!address) return { error: 'not_found' }
   if (is_default) clearDefaultAddress(user_id)
@@ -1009,6 +1014,8 @@ export async function updateCustomerAddress(user_id, address_id, { label, barang
     other_barangay: barangay_id ? null : other_barangay,
     other_city: barangay_id ? null : other_city,
     street_address,
+    zone,
+    sitio,
     landmark,
     is_default: is_default || address.is_default,
   })
@@ -2126,6 +2133,60 @@ export async function getRestaurantsForStaff() {
     ...withDetails(r),
     cuisine_ids: restaurant_cuisines.filter((rc) => rc.restaurant_id === r.restaurant_id).map((rc) => rc.cuisine_id),
   }))
+}
+
+// ---------- Food categories (cuisine_types, the Home page tabs) ----------
+// Operators and the admin add, edit (name, photo) and delete them. Names are unique, whatever the upper/lower case.
+// image_url: a URL from uploadPhoto('cuisines', file); left out = keep it, null = remove it.
+
+// Every category with how many restaurants have it.
+export async function getCuisineTypesForStaff() {
+  return cuisine_types.map((c) => ({
+    ...c,
+    restaurant_count: restaurant_cuisines.filter((rc) => rc.cuisine_id === c.cuisine_id).length,
+  }))
+}
+
+function cuisineNameProblem(name, exceptId = 0) {
+  if (!name?.trim()) return { error: 'missing_fields', message: 'Missing: Category name' }
+  if (name.trim().length > 50) return { error: 'too_long', message: 'Category name is too long' }
+  if (cuisine_types.some((c) => c.cuisine_id !== exceptId && c.cuisine_name.toLowerCase() === name.trim().toLowerCase())) {
+    return { error: 'name_taken', message: `There is already a category called "${name.trim()}"` }
+  }
+  return null
+}
+
+export async function addCuisineType(staff_id, { cuisine_name, image_url = null }) {
+  const problem = cuisineNameProblem(cuisine_name)
+  if (problem) return problem
+  const cuisine = { cuisine_id: Math.max(0, ...cuisine_types.map((c) => c.cuisine_id)) + 1, cuisine_name: cuisine_name.trim(), image_url: image_url || null }
+  cuisine_types.push(cuisine)
+  audit(staff_id, 'create_cuisine', 'cuisine_types', cuisine.cuisine_id, null, { ...cuisine })
+  return { cuisine: { ...cuisine, restaurant_count: 0 } }
+}
+
+// Restaurants keep their tag (they point to the id), so they show the new name.
+export async function updateCuisineType(staff_id, cuisine_id, { cuisine_name, image_url }) {
+  const cuisine = cuisine_types.find((c) => c.cuisine_id === cuisine_id)
+  if (!cuisine) return { error: 'not_found' }
+  const problem = cuisineNameProblem(cuisine_name, cuisine_id)
+  if (problem) return problem
+  const old = { ...cuisine }
+  cuisine.cuisine_name = cuisine_name.trim()
+  if (image_url !== undefined) cuisine.image_url = image_url || null
+  audit(staff_id, 'update_cuisine', 'cuisine_types', cuisine_id, old, { ...cuisine })
+  return { cuisine }
+}
+
+// Deletes the category and removes it from every restaurant that had it (the restaurants stay).
+export async function deleteCuisineType(staff_id, cuisine_id) {
+  const index = cuisine_types.findIndex((c) => c.cuisine_id === cuisine_id)
+  if (index === -1) return { error: 'not_found' }
+  const restaurant_ids = restaurant_cuisines.filter((rc) => rc.cuisine_id === cuisine_id).map((rc) => rc.restaurant_id)
+  audit(staff_id, 'delete_cuisine', 'cuisine_types', cuisine_id, { ...cuisine_types[index], restaurant_ids }, null)
+  removeWhere(restaurant_cuisines, (rc) => rc.cuisine_id === cuisine_id)
+  cuisine_types.splice(index, 1)
+  return { ok: true }
 }
 
 function removeWhere(list, test) {

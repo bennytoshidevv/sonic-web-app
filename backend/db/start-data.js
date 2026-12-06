@@ -22,7 +22,11 @@ export const barangays = [
   { barangay_name: 'Mangga', city_municipality: 'Sipocot', delivery_fee: 250.0 },
 ]
 
-export const cuisineTypes = ['Filipino', 'Fast food', 'Silog', 'Milk tea', 'Pizza', 'Desserts']
+// The Home page food category tabs, in this order (same list as scripts/tag-cuisines.js).
+export const cuisineTypes = [
+  'Chicken', 'Pizza', 'Burgers', 'Cakes', 'Milk tea', 'Coffee', 'Filipino', 'Fried chicken', 'Shawarma', 'Fries', 'Takoyaki',
+  'Ramen', 'Donut', 'Sushi', 'Sisig', 'Ice cream', 'Korean snacks', 'Silog', 'Lomi',
+]
 
 // The current rate: ₱10.00 per extra store, rider share 70%. created_by = the new admin.
 export const rateSetting = { extra_store_fee: 10.0, rider_share_pct: 70, effective_from: '2026-10-01T00:00:00' }
@@ -51,7 +55,7 @@ export const restaurant = {
   open_status: 'closed', // the operator opens it on the Restaurants page
   fulfillment_type: 'to_pickup', // Sonic sends the order by Messenger; the rider picks it up
   messenger_link: null, // the operator adds the store's real m.me link on Restaurants → Edit
-  cuisines: ['Pizza', 'Fast food'],
+  cuisines: ['Pizza'],
   // Every day (0 = Sunday … 6 = Saturday), 10:00 AM – 8:30 PM
   hours: [0, 1, 2, 3, 4, 5, 6].map((day_of_week) => ({ day_of_week, open_time: '10:00', close_time: '20:30' })),
   menu: [

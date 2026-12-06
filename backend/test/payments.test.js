@@ -29,7 +29,7 @@ async function newCustomer(tag) {
 setup(async () => {
   me = await newCustomer('a')
   other = await newCustomer('b')
-  const address = await call('POST', '/addresses', { label: 'Home', barangay_id: 5, street_address: '1 Test St', landmark: '', is_default: true }, me)
+  const address = await call('POST', '/addresses', { zone: 'Zone 1', label: 'Home', barangay_id: 5, street_address: '1 Test St', landmark: '', is_default: true }, me)
   addressId = address.body.address_id
 })
 
@@ -331,4 +331,4 @@ describe('without PayMongo keys', () => {
 })
 
 // Leave no live test orders behind for the other test files.
-after(() => pool.query("UPDATE customer_orders SET order_status = 'cancelled' WHERE dropoff_street = '1 Test St' AND order_status = 'pending'").catch(() => {}))
+after(() => pool.query("UPDATE customer_orders SET order_status = 'cancelled' WHERE dropoff_street LIKE '1 Test St%' AND order_status = 'pending'").catch(() => {}))

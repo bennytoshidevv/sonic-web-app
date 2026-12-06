@@ -182,7 +182,7 @@ describe('a new rate only affects new orders', () => {
 
       // A new 2-store order pays the new ₱15 extra-store fee
       const reg = await call('POST', '/auth/register', { full_name: 'Rate Tester', email: `rate${Date.now()}@test.ph`, contact_number: '09171239000', password: 'password123' })
-      const address = await call('POST', '/addresses', { barangay_id: 1, street_address: 'Rizal St.' }, reg.body.token)
+      const address = await call('POST', '/addresses', { zone: 'Zone 1', barangay_id: 1, street_address: 'Rizal St.' }, reg.body.token)
       const placed = await call('POST', '/orders', { address_id: address.body.address_id, lines: [{ item_id: 1, quantity: 1 }, { item_id: 13, quantity: 1 }] }, reg.body.token)
       const details = (await call('GET', `/orders/${placed.body.order.order_id}`, null, reg.body.token)).body
       assert.equal(details.stores[1].extra_store_fee, 15)

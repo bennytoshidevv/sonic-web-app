@@ -16,7 +16,7 @@ setup(async () => {
     password: 'password123',
   })
   token = reg.body.token
-  const address = await call('POST', '/addresses', { label: 'Home', barangay_id: 5, street_address: '1 Purok 2', landmark: 'Chapel' }, token)
+  const address = await call('POST', '/addresses', { zone: 'Zone 1', label: 'Home', barangay_id: 5, street_address: '1 Purok 2', landmark: 'Chapel' }, token)
   addressId = address.body.address_id
   maria = await loginAs('customer@sonic.ph')
 })

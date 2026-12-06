@@ -41,7 +41,7 @@ import {
 } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { average, minutesBetween } from '@shared/utils/calc'
-import { formatDeliveryFee, formatPhoneNumber } from '@shared/utils/format'
+import { formatDeliveryFee, formatPhoneNumber, formatStreetLine } from '@shared/utils/format'
 import { isValidEmail, isValidPhMobile } from '@shared/utils/validate'
 
 const LABEL_ICONS = { Home: House, Work: Briefcase }
@@ -335,7 +335,7 @@ export default function Profile() {
                     <button
                       type="button"
                       onClick={() => openSheet('address', address)}
-                      aria-label={`Edit ${address.label || 'address'}: ${address.street_address}`}
+                      aria-label={`Edit ${address.label || 'address'}: ${formatStreetLine(address)}`}
                       className={`${iconButton} hover:bg-sonic-blue-50 hover:text-sonic-blue`}
                     >
                       <Pencil className="size-4" />
@@ -343,7 +343,7 @@ export default function Profile() {
                     <button
                       type="button"
                       onClick={() => openSheet('delete', address)}
-                      aria-label={`Delete ${address.label || 'address'}: ${address.street_address}`}
+                      aria-label={`Delete ${address.label || 'address'}: ${formatStreetLine(address)}`}
                       className={`${iconButton} hover:bg-red-50 hover:text-red-600`}
                     >
                       <Trash2 className="size-4" />
@@ -352,7 +352,7 @@ export default function Profile() {
                 </div>
 
                 <div>
-                  <p className="font-display text-small font-semibold">{address.street_address}</p>
+                  <p className="font-display text-small font-semibold">{formatStreetLine(address)}</p>
                   <p className="text-small text-sonic-ink">
                     {address.barangay_name}, {address.city_municipality}, Camarines Sur
                   </p>
@@ -493,7 +493,7 @@ export default function Profile() {
         onClose={closeSheet}
         icon={Trash2}
         title="Delete this address?"
-        description={selectedAddress && `${selectedAddress.label || 'Address'} · ${selectedAddress.street_address}, ${selectedAddress.barangay_name}. Past orders are not affected.`}
+        description={selectedAddress && `${selectedAddress.label || 'Address'} · ${formatStreetLine(selectedAddress)}, ${selectedAddress.barangay_name}. Past orders are not affected.`}
       >
         <div className="flex flex-col gap-2 md:flex-row-reverse">
           <Button variant="danger" fullWidth autoFocus onClick={confirmDelete}>

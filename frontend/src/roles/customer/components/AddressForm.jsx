@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, Home, Info, Landmark, MapPin, Save } from 'lucide-react'
+import { Building2, Home, Info, Landmark, MapPin, Save, Signpost, Trees } from 'lucide-react'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import Input from '@shared/components/Input'
@@ -15,8 +15,8 @@ const NOT_LISTED = 'other' // the barangay select's value for "My barangay isn't
 // "My barangay isn't listed" and types it (with the town): Sonic then sets the fee of each order to it.
 //   initial:     values of the address being edited (leave out to add a new one)
 //   showDefault: show the "Set as default address" switch
-// onSave receives { label, barangay_id (null when typed), other_barangay, other_city, street_address, landmark,
-// is_default }, and returns { error } when it was not saved.
+// onSave receives { label, barangay_id (null when typed), other_barangay, other_city, street_address, zone, sitio,
+// landmark, is_default }, and returns { error } when it was not saved.
 export default function AddressForm({ barangays, initial, showDefault = false, onSave, onCancel }) {
   const [form, setForm] = useState({
     label: initial?.label || 'Home',
@@ -24,6 +24,8 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     other_barangay: initial?.other_barangay || '',
     other_city: initial?.other_city || 'Sipocot',
     street_address: initial?.street_address || '',
+    zone: initial?.zone || '',
+    sitio: initial?.sitio || '',
     landmark: initial?.landmark || '',
     is_default: initial?.is_default || false,
   })
@@ -45,7 +47,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     if (!form.barangay_id) found.barangay_id = 'Please choose your barangay.'
     if (notListed && !form.other_barangay.trim()) found.other_barangay = 'Please type your barangay.'
     if (notListed && !form.other_city.trim()) found.other_city = 'Please type your town or city.'
-    if (!form.street_address.trim()) found.street_address = 'Street address is required.'
+    if (!form.zone.trim()) found.zone = 'Please enter your zone or purok.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
@@ -55,7 +57,9 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
       barangay_id: notListed ? null : Number(form.barangay_id),
       other_barangay: notListed ? form.other_barangay.trim() : null,
       other_city: notListed ? form.other_city.trim() : null,
-      street_address: form.street_address.trim(),
+      street_address: form.street_address.trim() || null,
+      zone: form.zone.trim() || null,
+      sitio: form.sitio.trim() || null,
       landmark: form.landmark.trim() || null,
       is_default: form.is_default,
     })
@@ -138,16 +142,39 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         </>
       )}
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label="Zone / Purok"
+          id="zone"
+          icon={Signpost}
+          placeholder="e.g. Zone 3 or Purok 5"
+          required
+          maxLength={50}
+          value={form.zone}
+          onChange={handleChange}
+          error={errors.zone}
+        />
+        <Input
+          label="Sitio"
+          id="sitio"
+          icon={Trees}
+          placeholder="e.g. Sitio Malinao"
+          maxLength={100}
+          hint="Optional"
+          value={form.sitio}
+          onChange={handleChange}
+        />
+      </div>
       <Input
-        label="Street address"
+        label="House no. / street"
         id="street_address"
         icon={Home}
-        placeholder="e.g. Purok 3, Rizal St."
+        placeholder="e.g. #24 Mabini St. or Blk 3 Lot 7"
         autoComplete="street-address"
-        required
+        hint="Optional"
+        maxLength={150}
         value={form.street_address}
         onChange={handleChange}
-        error={errors.street_address}
       />
       <Input
         label="Landmark"

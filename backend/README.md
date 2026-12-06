@@ -62,6 +62,12 @@ What a fresh system has, and the steps from there to a first settled order, are 
   undo) to a database with data: `npm run db:migrate:received` (run once; already done on the team's Supabase).
 - `db/migrations/unlisted-area.sql` – addresses with a typed barangay that is not on the price list (`other_barangay`,
   `other_city`) and the order's `unlisted_area` / `fee_set_at`: `npm run db:migrate:unlisted` (run once; done on Supabase).
+- `db/migrations/cuisine-image.sql` – a photo per food category (`cuisine_types.image_url`): `npm run db:migrate:cuisine-image`
+  (run once; done on Supabase).
+- `scripts/tag-cuisines.js` – sets the 19 food categories (the Home tabs) and tags each restaurant from its menu by keywords:
+  `npm run tag:cuisines` previews, `npm run tag:cuisines -- --apply` saves (replaces every restaurant's tags and deletes categories not in its list; done on Supabase).
+- `db/migrations/address-zone-sitio.sql` – the address's `zone` (zone / purok) and `sitio`, street now optional: `npm run db:migrate:zone`
+  (run once; done on Supabase). Checkout copies "street, zone, sitio" into the order's `dropoff_street`.
 - `db/start-data.js` + `scripts/seed-start.js` – the blank start (real starting data, ids from SERIAL, one transaction).
 - `scripts/reset.js` – schema + seed with the safety check; `scripts/test.js` – `npm test` on the test database.
 - `scripts/seed.js` – the **demo and test** data only, loaded straight from the frontend's `frontend/src/mock/mock.js`,
@@ -84,10 +90,10 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/auth/me` | logged in | → `{ user }` |
 | PATCH | `/api/auth/me` | logged in | `{ full_name, email, contact_number }` → `{ user }` |
 | POST | `/api/auth/change-password` | logged in | `{ current_password, new_password }` → `{ ok }`; error `wrong_password` |
-| POST | `/api/uploads/:folder` | operator, admin | multipart field `photo` (JPG/PNG/WEBP, ≤ 2 MB); folder `restaurants` or `menu-items` → `{ url }` |
+| POST | `/api/uploads/:folder` | operator, admin | multipart field `photo` (JPG/PNG/WEBP, ≤ 2 MB); folder `restaurants`, `menu-items` or `cuisines` (food category photos) → `{ url }` |
 | **Catalog** (module 1) | | | |
 | GET | `/api/barangays` | anyone | → active barangays (`getBarangays`) |
-| GET | `/api/cuisine-types` | anyone | → `[{ cuisine_id, cuisine_name }]` (`getCuisineTypes`) |
+| GET | `/api/cuisine-types` | anyone | → `[{ cuisine_id, cuisine_name, image_url }]` (`getCuisineTypes`) |
 | GET | `/api/restaurants` | anyone | → active restaurants, each with `cuisines` (names), `hours`, `open_status`, and `average_rating` + `review_count` calculated in SQL (`getRestaurants`) |
 | GET | `/api/restaurants/:id` | anyone | → one active restaurant (same fields); 404 `not_found` if missing or disabled (`getRestaurant`) |
 | GET | `/api/restaurants/:id/menu` | anyone | → active categories in display order, each with active `items` incl. sold out; 404 `not_found` if missing or disabled (`getMenu`) |
@@ -100,7 +106,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/restaurants/:id/favorite` | customer | `{ liked: true|false }` → `{ ok }`; errors `invalid_liked`, 404 for a disabled restaurant (`setFavoriteRestaurant`) |
 | **Customer addresses** (module 2) | | | Own addresses only; someone else's address → 404 `not_found` |
 | GET | `/api/addresses` | customer | → my active addresses with `barangay_name`, `city_municipality`, `delivery_fee`, `unlisted` (a typed barangay: `delivery_fee` null) (`getCustomerAddresses`) |
-| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }`, or `barangay_id: null` with `other_barangay` + `other_city` when the barangay is not on the price list → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `too_long` (`addCustomerAddress`) |
+| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }`, or `barangay_id: null` with `other_barangay` + `other_city` when the barangay is not on the price list; `zone` (zone / purok) is required, `street_address` (house no. / street) and `sitio` are optional → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `too_long` (`addCustomerAddress`) |
 | PUT | `/api/addresses/:id` | customer | same body → `{ ok }` (`updateCustomerAddress`) |
 | PUT | `/api/addresses/:id/default` | customer | → `{ ok }` (`setDefaultAddress`) |
 | DELETE | `/api/addresses/:id` | customer | → `{ ok }`; soft delete, the oldest remaining address becomes default (`deleteCustomerAddress`) |
@@ -140,6 +146,10 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/rider/history` | rider | → `[{ shift, runs, deductions, settlement, pettyCash }]`, newest first (`getRiderHistory`) |
 | GET | `/api/rider/wallet` | rider | → `{ shift, pettyCash, savings, savingsPerShift }` (`getRiderWallet`) |
 | **Operator management** (module 6) | | | Operator and admin only; every change is written to `audit_logs` |
+| GET | `/api/staff/cuisine-types` | operator, admin | → food categories (Home tabs) `[{ cuisine_id, cuisine_name, image_url, restaurant_count }]` (`getCuisineTypesForStaff`) |
+| POST | `/api/staff/cuisine-types` | operator, admin | `{ cuisine_name, image_url? }` → 201 `{ cuisine }`; 400 `missing_fields`/`too_long`, 409 `name_taken` (any case); audited `create_cuisine` (`addCuisineType`) |
+| PUT | `/api/staff/cuisine-types/:id` | operator, admin | `{ cuisine_name, image_url? }` (left out = keep the photo, null = remove) → `{ cuisine }` (restaurants keep the tag); 404, 409 `name_taken`; audited `update_cuisine` (`updateCuisineType`) |
+| DELETE | `/api/staff/cuisine-types/:id` | operator, admin | → `{ ok: true }`, also removes it from every restaurant (they stay); 404; audited `delete_cuisine` (`deleteCuisineType`) |
 | GET | `/api/staff/restaurants` | operator, admin | → every restaurant (disabled too) with `cuisines`, `cuisine_ids`, `hours` (`getRestaurantsForStaff`) |
 | POST | `/api/staff/restaurants` | operator, admin | `{ name, description, address, contact_number, cuisine_ids, hours: [{ day_of_week, open_time, close_time }], logo_url?, fulfillment_type?: to_buy\|to_pickup (default to_buy), messenger_link? (https://…) }` → `{ restaurant }` (starts closed); 400 `invalid` (`saveRestaurant`) |
 | PUT | `/api/staff/restaurants/:id` | operator, admin | same body → `{ restaurant }`; a left-out `logo_url`, `fulfillment_type` or `messenger_link` keeps the current value. Old orders keep their own type (`saveRestaurant`) |

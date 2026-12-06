@@ -22,7 +22,7 @@ import { useCart } from '@customer/context/CartContext'
 import { getBarangays, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
-import { formatDeliveryFee, formatMoney } from '@shared/utils/format'
+import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
 
@@ -222,7 +222,7 @@ export default function Checkout() {
                       {address.label}
                     </span>
                   )}
-                  <span className="font-display text-small font-semibold">{address.street_address}</span>
+                  <span className="font-display text-small font-semibold">{formatStreetLine(address)}</span>
                 </div>
                 <p className="text-body text-sonic-ink">
                   {address.barangay_name}, {address.city_municipality}
@@ -251,7 +251,7 @@ export default function Checkout() {
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-small font-semibold">
                         {a.label ? `${a.label} · ` : ''}
-                        {a.street_address}
+                        {formatStreetLine(a)}
                       </span>
                       <span className="block text-small text-sonic-muted">
                         {a.barangay_name}, {a.city_municipality}

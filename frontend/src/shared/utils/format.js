@@ -5,6 +5,12 @@ export function formatMoney(amount) {
   return '₱' + Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+// A saved address's first line: house no. / street, zone / purok and sitio (only the zone is required).
+// "12 Rizal St., Zone 3, Sitio Malinao". Orders already keep this line in dropoff_street.
+export function formatStreetLine(address) {
+  return [address.street_address, address.zone, address.sitio].filter(Boolean).join(', ')
+}
+
 // An address's delivery fee: "₱60.00", or "To be confirmed" for a barangay that is not on the price list
 // (delivery_fee null: Sonic sets the fee of the order before confirming it).
 export function formatDeliveryFee(fee) {

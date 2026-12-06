@@ -84,7 +84,9 @@ CREATE TABLE customer_addresses (
   other_barangay varchar(100),  -- NEW: typed by the customer when their barangay is not listed
   other_city     varchar(100),  -- NEW: its town / city
   label          varchar(50),
-  street_address varchar(255) NOT NULL,
+  street_address varchar(255),  -- house no. / street (optional: many homes have none), e.g. "Blk 3 Lot 7"
+  zone           varchar(50),   -- NEW: zone / purok, e.g. "Zone 3" (the form requires it; old addresses may have none)
+  sitio          varchar(100),  -- NEW: sitio, e.g. "Sitio Malinao" (optional)
   landmark       varchar(255),
   is_default     boolean NOT NULL DEFAULT false,
   is_active      boolean NOT NULL DEFAULT true,
@@ -126,7 +128,8 @@ CREATE TABLE restaurant_hours (
 
 CREATE TABLE cuisine_types (
   cuisine_id   SERIAL PRIMARY KEY,
-  cuisine_name varchar(50) NOT NULL UNIQUE
+  cuisine_name varchar(50) NOT NULL UNIQUE,
+  image_url    varchar(255)   -- NEW: photo on the Home page tab (uploaded by staff); null = a plain icon
 );
 
 CREATE TABLE restaurant_cuisines (

@@ -183,7 +183,7 @@ function ActiveDeliveryCard({ entry, onAdvance, busy }) {
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <StatusBadge status={status} />
-          <p className="mt-1 truncate font-display text-small font-bold">#{entry.order.order_number}</p>
+          <p className="mt-1 truncate font-display text-small font-bold">{entry.order.order_number}</p>
           <Link to={`/rider/deliveries/${entry.order.order_id}`} className="text-small font-semibold text-sonic-blue hover:underline">
             View full details
           </Link>

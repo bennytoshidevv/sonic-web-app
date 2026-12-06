@@ -486,7 +486,7 @@ export default function OrderTracking() {
           )}
 
           {/* Sonic's hotline: for problems that are not about the rider (wrong item, late order, payment) */}
-          <ContactSonic orderId={order.order_id} />
+          <ContactSonic orderNumber={order.order_number} />
         </div>
       </div>
 

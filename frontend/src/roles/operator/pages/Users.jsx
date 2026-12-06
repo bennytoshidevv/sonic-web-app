@@ -308,7 +308,7 @@ export default function Users() {
                             availability === 'available' ? 'bg-green-600/10 text-green-700' : availability === 'busy' ? 'bg-amber-500/15 text-amber-700' : 'bg-sonic-bg text-sonic-muted'
                           }`}
                         >
-                          {availability === 'busy' && job ? `Busy (#${job.order_number})` : availability.charAt(0).toUpperCase() + availability.slice(1)}
+                          {availability === 'busy' && job ? `Busy (${job.order_number})` : availability.charAt(0).toUpperCase() + availability.slice(1)}
                         </span>
                       </td>
                       <td className="px-4 py-3">

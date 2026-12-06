@@ -57,7 +57,7 @@ export async function notifyStaff(db, { order_id = null, type, message, excludeU
   )
 }
 
-// Tells the customer that their order changed status, e.g. "SSD-20261125-1014: The store confirmed your order."
+// Tells the customer that their order changed status, e.g. "TB#3: The store confirmed your order."
 export function notifyOrderStatus(db, order, status) {
   return notify(db, {
     user_id: order.customer_id,

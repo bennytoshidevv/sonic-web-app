@@ -62,7 +62,7 @@ function RunItem({ run }) {
       <summary className="flex cursor-pointer list-none flex-col gap-2 p-4 [&::-webkit-details-marker]:hidden">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate font-display text-small font-bold">#{run.order.order_number}</p>
+            <p className="truncate font-display text-small font-bold">{run.order.order_number}</p>
             <p className="text-small text-sonic-ink">
               {run.order.dropoff_barangay}, {run.order.dropoff_city}
             </p>

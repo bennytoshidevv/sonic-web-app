@@ -87,6 +87,8 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   `npm run tag:cuisines` in `backend/` tags restaurants from their menus (preview; `-- --apply` saves). Tabs with no restaurant are hidden.
   Operators and the admin add / edit (name, photo) / delete categories (Restaurants → "Food categories", `/api/staff/cuisine-types`) and tag
   each restaurant in its form.
+- Order numbers: `TB#7` (to buy) / `TP#8` (to pickup), counting from #1 every day (Manila date), made in `placeOrder`
+  (orders.service.js, advisory lock); unique per day. Pages show it as is (no extra "#"). Existing DB: `npm run db:migrate:order-number`.
 - Addresses: `zone` (zone / purok) is required by the API, `sitio` and `street_address` (house no.) are optional; checkout copies "street, zone, sitio" into `dropoff_street`
   (`formatStreetLine()` in format.js shows the same line for saved addresses). Existing DB: `npm run db:migrate:zone`.
 

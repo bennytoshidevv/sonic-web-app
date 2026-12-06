@@ -211,7 +211,8 @@ CREATE TABLE deduction_types (
 -- ======================================================================
 CREATE TABLE customer_orders (
   order_id            SERIAL PRIMARY KEY,
-  order_number        varchar(30) NOT NULL UNIQUE,
+  order_number        varchar(30) NOT NULL,  -- CHANGED: TB#1 (to buy) / TP#2 (to pickup), #1 again every day (Manila
+                                             -- date); unique per day (index below). Older orders keep SSD-YYYYMMDD-<id>.
   customer_id         integer NOT NULL REFERENCES users (user_id),
   order_status        order_status NOT NULL DEFAULT 'pending',
   base_delivery_fee   numeric(10,2) NOT NULL CHECK (base_delivery_fee >= 0),
@@ -446,6 +447,8 @@ CREATE TABLE audit_logs (
 CREATE INDEX ON customer_addresses (user_id);
 CREATE INDEX ON menu_items (menu_category_id);
 CREATE INDEX ON customer_orders (customer_id);
+-- The short order number restarts every day, so it is unique together with the order's date (Philippine time).
+CREATE UNIQUE INDEX customer_orders_number_per_day ON customer_orders (order_number, ((placed_at AT TIME ZONE 'Asia/Manila')::date));
 CREATE INDEX ON customer_orders (order_status);
 CREATE INDEX ON order_items (order_id);
 CREATE INDEX ON order_status_history (order_id);

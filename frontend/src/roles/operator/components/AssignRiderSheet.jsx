@@ -48,7 +48,7 @@ export default function AssignRiderSheet({ entry, riders, onClose, onAssigned })
       onClose={onClose}
       icon={Bike}
       title={currentRiderId ? 'Reassign delivery rider' : 'Assign delivery rider'}
-      description={`#${entry.order.order_number} · ${entry.customer.full_name} · ${entry.order.dropoff_barangay}`}
+      description={`${entry.order.order_number} · ${entry.customer.full_name} · ${entry.order.dropoff_barangay}`}
       wide
     >
       <div className="flex flex-col gap-4">
@@ -73,7 +73,7 @@ export default function AssignRiderSheet({ entry, riders, onClose, onAssigned })
                   ? 'Currently assigned'
                   : 'Available'
                 : r.profile.availability_status === 'busy'
-                  ? `Busy${r.jobs[0] ? ` · #${r.jobs[0].order_number}` : ''}`
+                  ? `Busy${r.jobs[0] ? ` · ${r.jobs[0].order_number}` : ''}`
                   : 'Offline'
             return (
               <label

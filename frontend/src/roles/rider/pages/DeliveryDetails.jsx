@@ -315,7 +315,7 @@ export default function DeliveryDetails() {
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <h1 className="truncate font-display text-h3 font-bold">#{order.order_number}</h1>
+            <h1 className="truncate font-display text-h3 font-bold">{order.order_number}</h1>
             <button
               type="button"
               onClick={copyOrderNumber}
@@ -431,7 +431,7 @@ export default function DeliveryDetails() {
                       <p className="mt-1 text-caption text-sonic-ink">
                         {store.fulfillment_type === 'to_buy'
                           ? 'Order and pay here with petty cash. Record the purchase under petty cash.'
-                          : `Already ordered by Sonic. Show order #${order.order_number} to the store.`}
+                          : `Already ordered by Sonic. Show order ${order.order_number} to the store.`}
                       </p>
                       {pickedUpRow && (
                         <p className="text-caption font-medium text-green-700">✓ Picked up at {formatTimestampTime(pickedUpRow.changed_at)}</p>
@@ -625,7 +625,7 @@ export default function DeliveryDetails() {
         onClose={() => setCashSheet(false)}
         icon={Banknote}
         title={codPending ? 'Confirm cash collection' : 'Mark as delivered?'}
-        description={`Order #${order.order_number}`}
+        description={`Order ${order.order_number}`}
       >
         <div className="flex flex-col gap-4">
           <dl className="flex flex-col gap-2 rounded-lg bg-sonic-bg p-3 text-small">

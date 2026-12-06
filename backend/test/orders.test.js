@@ -76,7 +76,7 @@ describe('placing an order', () => {
     })
     assert.equal(res.status, 201)
     const order = res.body.order
-    assert.match(order.order_number, new RegExp(`^SSD-\\d{8}-${order.order_id}$`))
+    assert.match(order.order_number, /^T[BP]#\d+$/) // short number: TB#3 / TP#4, from #1 every day
     assert.equal(order.order_status, 'pending')
     assert.equal(order.base_delivery_fee, 250)
     assert.equal(order.dropoff_barangay, 'Mangga')

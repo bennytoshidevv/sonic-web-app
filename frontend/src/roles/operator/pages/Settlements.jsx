@@ -544,7 +544,7 @@ export default function Settlements() {
                     const pay = runPay(run)
                     return (
                       <tr key={run.earning.earning_id}>
-                        <td className="px-4 py-3 font-display font-semibold">#{run.order.order_number}</td>
+                        <td className="px-4 py-3 font-display font-semibold">{run.order.order_number}</td>
                         <td className="px-4 py-3">{run.order.dropoff_barangay}</td>
                         <td className="px-4 py-3">{formatMoney(pay.fee)}</td>
                         <td className="px-4 py-3">{formatMoney(pay.allowance)}</td>

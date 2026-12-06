@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bike, Clock, Info, Phone, RotateCcw, Star, Store, Zap } from 'lucide-react'
+import { ArrowRight, Bike, Clock, Info, MessageSquareText, Phone, RotateCcw, Star, Store, Zap } from 'lucide-react'
 import StatusBadge from '@shared/components/StatusBadge'
 import { averageRating, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
@@ -78,13 +78,22 @@ export default function OrderCard({ entry, onReorder }) {
               </p>
             </div>
           </div>
-          <a
-            href={`tel:${rider.contact_number}`}
-            aria-label={`Call ${rider.full_name}`}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white text-sonic-blue shadow-card transition hover:bg-sonic-blue hover:text-white"
-          >
-            <Phone className="size-4" aria-hidden="true" />
-          </a>
+          <div className="flex shrink-0 gap-2">
+            <a
+              href={`sms:${rider.contact_number}`}
+              aria-label={`Text ${rider.full_name}`}
+              className="flex size-10 items-center justify-center rounded-full bg-white text-sonic-blue shadow-card transition hover:bg-sonic-blue hover:text-white"
+            >
+              <MessageSquareText className="size-4" aria-hidden="true" />
+            </a>
+            <a
+              href={`tel:${rider.contact_number}`}
+              aria-label={`Call ${rider.full_name}`}
+              className="flex size-10 items-center justify-center rounded-full bg-white text-sonic-blue shadow-card transition hover:bg-sonic-blue hover:text-white"
+            >
+              <Phone className="size-4" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       ) : isActive ? (
         <p className="flex items-center gap-2 px-1 text-small text-sonic-muted">

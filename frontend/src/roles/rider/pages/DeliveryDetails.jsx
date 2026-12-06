@@ -14,6 +14,7 @@ import {
   Flag,
   Info,
   MapPin,
+  MessageSquareText,
   Phone,
   Receipt,
   Store,
@@ -477,9 +478,14 @@ export default function DeliveryDetails() {
                   <p className="text-small text-sonic-muted">{formatPhoneNumber(customer.contact_number)}</p>
                 </div>
               </div>
-              <a href={`tel:${customer.contact_number}`} aria-label={`Call ${customer.full_name}`} className={callButton}>
-                <Phone className="size-5" aria-hidden="true" />
-              </a>
+              <div className="flex shrink-0 gap-2">
+                <a href={`sms:${customer.contact_number}`} aria-label={`Text ${customer.full_name}`} className={callButton}>
+                  <MessageSquareText className="size-5" aria-hidden="true" />
+                </a>
+                <a href={`tel:${customer.contact_number}`} aria-label={`Call ${customer.full_name}`} className={callButton}>
+                  <Phone className="size-5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
 
             <div className="flex items-start gap-3">

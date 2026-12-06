@@ -6,6 +6,7 @@ import {
   Banknote,
   Bike,
   MapPin,
+  MessageSquareText,
   PackageCheck,
   Phone,
   ReceiptText,
@@ -18,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
+import ContactSonic from '@customer/components/ContactSonic'
 import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
 import OrderStepper from '@customer/components/OrderStepper'
@@ -330,13 +332,22 @@ export default function OrderTracking() {
                 </div>
               </div>
               {status !== 'delivered' && (
-                <a
-                  href={`tel:${rider.contact_number}`}
-                  className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
-                >
-                  <Phone className="size-4 fill-white" aria-hidden="true" />
-                  Call
-                </a>
+                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                  <a
+                    href={`sms:${rider.contact_number}`}
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-sonic-blue bg-white px-4 font-display text-small font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                  >
+                    <MessageSquareText className="size-4" aria-hidden="true" />
+                    Text
+                  </a>
+                  <a
+                    href={`tel:${rider.contact_number}`}
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                  >
+                    <Phone className="size-4 fill-white" aria-hidden="true" />
+                    Call
+                  </a>
+                </div>
               )}
             </section>
           )}
@@ -473,6 +484,9 @@ export default function OrderTracking() {
               Rate your order
             </Button>
           )}
+
+          {/* Sonic's hotline: for problems that are not about the rider (wrong item, late order, payment) */}
+          <ContactSonic orderId={order.order_id} />
         </div>
       </div>
 

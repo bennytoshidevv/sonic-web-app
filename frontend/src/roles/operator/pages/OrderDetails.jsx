@@ -11,6 +11,7 @@ import {
   Flag,
   History,
   MapPin,
+  MessageSquareText,
   Phone,
   Printer,
   Receipt,
@@ -475,13 +476,22 @@ export default function OrderDetails() {
                   {formatPhoneNumber(customer.contact_number)} · {customer.order_count} {customer.order_count === 1 ? 'order' : 'orders'}
                 </p>
               </div>
-              <a
-                href={`tel:${customer.contact_number}`}
-                aria-label={`Call ${customer.full_name}`}
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue transition hover:bg-sonic-blue hover:text-white"
-              >
-                <Phone className="size-4" aria-hidden="true" />
-              </a>
+              <div className="flex shrink-0 gap-2">
+                <a
+                  href={`sms:${customer.contact_number}`}
+                  aria-label={`Text ${customer.full_name}`}
+                  className="flex size-10 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue transition hover:bg-sonic-blue hover:text-white"
+                >
+                  <MessageSquareText className="size-4" aria-hidden="true" />
+                </a>
+                <a
+                  href={`tel:${customer.contact_number}`}
+                  aria-label={`Call ${customer.full_name}`}
+                  className="flex size-10 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue transition hover:bg-sonic-blue hover:text-white"
+                >
+                  <Phone className="size-4" aria-hidden="true" />
+                </a>
+              </div>
             </div>
             <p className="mt-3 flex items-start gap-2 text-small">
               <MapPin className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />

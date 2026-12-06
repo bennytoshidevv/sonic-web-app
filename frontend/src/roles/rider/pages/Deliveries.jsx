@@ -9,6 +9,7 @@ import {
   Flag,
   Info,
   MapPin,
+  MessageSquareText,
   Navigation,
   Phone,
   StickyNote,
@@ -204,13 +205,22 @@ function ActiveDeliveryCard({ entry, onAdvance, busy }) {
             <span className="block text-caption text-sonic-muted">Customer</span>
           </span>
         </span>
-        <a
-          href={`tel:${entry.customer.contact_number}`}
-          aria-label={`Call ${entry.customer.full_name}`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
-        >
-          <Phone className="size-5 fill-white" aria-hidden="true" />
-        </a>
+        <span className="flex shrink-0 gap-2">
+          <a
+            href={`sms:${entry.customer.contact_number}`}
+            aria-label={`Text ${entry.customer.full_name}`}
+            className="flex size-11 items-center justify-center rounded-full bg-sonic-blue-50 text-sonic-blue transition hover:bg-sonic-blue hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+          >
+            <MessageSquareText className="size-5" aria-hidden="true" />
+          </a>
+          <a
+            href={`tel:${entry.customer.contact_number}`}
+            aria-label={`Call ${entry.customer.full_name}`}
+            className="flex size-11 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+          >
+            <Phone className="size-5 fill-white" aria-hidden="true" />
+          </a>
+        </span>
       </div>
 
       {/* Progress: Picked up → On the way → Delivered */}

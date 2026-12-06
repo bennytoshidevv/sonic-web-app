@@ -11,5 +11,5 @@ export const OPERATOR_NAV_ITEMS = [
 ]
 
 export default function OperatorLayout() {
-  return <StaffLayout roleLabel="Operator" navItems={OPERATOR_NAV_ITEMS} loginPath="/operator/login" />
+  return <StaffLayout roleLabel="Operator" navItems={OPERATOR_NAV_ITEMS} profilePath="/operator/profile" />
 }

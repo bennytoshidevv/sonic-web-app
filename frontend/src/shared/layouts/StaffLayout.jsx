@@ -1,11 +1,7 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import logo from '@shared/assets/logo.jpg'
-import BottomSheet from '@shared/components/BottomSheet'
-import Button from '@shared/components/Button'
 import { useAuth } from '@shared/auth/AuthContext'
-import ChangePasswordButton from '@shared/auth/ChangePasswordButton'
 import NotificationBell from '@shared/notifications/NotificationBell'
 import OrderCountBadge from '@shared/notifications/OrderCountBadge'
 
@@ -13,17 +9,16 @@ import OrderCountBadge from '@shared/notifications/OrderCountBadge'
 // sonic-ink with white icons and a sonic-blue active item; content in white cards on sonic-bg).
 //   roleLabel: "Operator" or "Admin"
 //   navItems:  [{ to, label, Icon, end, badge }]  badge: true = show the live-order count (OrderCountBadge)
-//   loginPath: where to go after logging out
+//   profilePath: My profile (account details, edit profile, change password, log out), opened from the name in the top bar
 // On phones and tablets the sidebar becomes a dark bar on top with the menu in one row.
-export default function StaffLayout({ roleLabel, navItems, loginPath }) {
-  const navigate = useNavigate()
-  const { user, signOut } = useAuth()
-  const [confirmLogout, setConfirmLogout] = useState(false)
-
-  function handleLogout() {
-    signOut()
-    navigate(loginPath)
-  }
+export default function StaffLayout({ roleLabel, navItems, profilePath }) {
+  const { user } = useAuth()
+  const initials = user.full_name
+    .trim()
+    .split(/s+/)
+    .filter((word, i, words) => i === 0 || i === words.length - 1)
+    .map((word) => word[0].toUpperCase())
+    .join('')
 
   return (
     <div className="min-h-screen bg-sonic-bg lg:flex">
@@ -51,9 +46,12 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
             </NavLink>
           ))}
         </nav>
-        <p className="hidden border-t border-white/10 px-5 py-4 text-small text-white/70 lg:block">
+        <Link
+          to={profilePath}
+          className="hidden border-t border-white/10 px-5 py-4 text-small text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white lg:block"
+        >
           Logged in as <span className="font-semibold text-white">{user.full_name}</span>
-        </p>
+        </Link>
       </aside>
 
       {/* Top bar + page content. min-w-0 lets wide tables scroll inside their own box instead of widening the page. */}
@@ -62,32 +60,27 @@ export default function StaffLayout({ roleLabel, navItems, loginPath }) {
           <p className="font-display text-base font-semibold">Hi, {user.full_name.split(' ')[0]}</p>
           <div className="flex items-center gap-1">
             <NotificationBell />
-            <ChangePasswordButton />
-            <button
-            type="button"
-            onClick={() => setConfirmLogout(true)}
-            className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-display text-small font-semibold text-sonic-muted transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-sonic-blue"
-          >
-            <LogOut className="size-5" aria-hidden="true" />
-            Log out
-          </button>
+            {/* My profile: change password and log out are inside it */}
+            <Link
+              to={profilePath}
+              aria-label="My profile"
+              className="flex min-h-11 items-center gap-2 rounded-full py-1 pr-2 pl-1 font-display text-small font-semibold text-sonic-ink transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 items-center justify-center rounded-full bg-sonic-blue font-display text-caption font-bold text-white"
+              >
+                {initials}
+              </span>
+              <span className="hidden md:inline">My profile</span>
+              <ChevronRight className="hidden size-4 text-sonic-muted md:block" aria-hidden="true" />
+            </Link>
           </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 md:p-8">
           <Outlet />
         </main>
       </div>
-
-      <BottomSheet open={confirmLogout} onClose={() => setConfirmLogout(false)} icon={LogOut} title="Log out?">
-        <div className="flex flex-col gap-2 md:flex-row-reverse">
-          <Button variant="danger" fullWidth autoFocus onClick={handleLogout}>
-            Log out
-          </Button>
-          <Button variant="secondary" fullWidth onClick={() => setConfirmLogout(false)}>
-            Stay logged in
-          </Button>
-        </div>
-      </BottomSheet>
     </div>
   )
 }

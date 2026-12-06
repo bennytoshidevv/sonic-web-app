@@ -98,7 +98,7 @@ After `npm run db:reset` only the admin exists. To get from there to a first del
 (start both servers first, see "Run it" below):
 
 1. **Admin logs in** at http://localhost:5173/admin/login as `admin@sonic.ph` and changes the password at once:
-   **Change password** (key icon in the top bar).
+   **My profile** (top right) → **Change password**.
 2. **Operator:** the operator applies at `/operator/apply`; the admin approves the application on
    **Riders & customers → Applications**. (Only the admin approves operators.)
 3. **Rider:** the admin (or an operator) adds one on **Riders & customers → Add rider**, or the rider applies at
@@ -259,7 +259,7 @@ Each laptop: website (5173) -> API (4000) --> Supabase database  (the same for e
 
 - The shared admin `admin@sonic.ph` uses the team password `sonic1234` for now. ⚠️ **Change it before the site goes
   online** ("Deploy for the demo" below, or Google Cloud): anyone with the link can then try it, and this README is
-  readable by anyone. Key icon → Change password.
+  readable by anyone. My profile (top right) → Change password.
 - ⛔ **Never run `db:reset`, `db:reset:demo`, `db:restore` or `npm test` while `DATABASE_URL` is the Supabase address**:
   they erase everyone's data. Switch `DATABASE_URL` back to your local database for those.
 - The free plan **pauses the project after 7 days without use**: the owner presses **Restore** in the Supabase
@@ -297,6 +297,8 @@ no longer `sonic1234`. Sign up on both sites with **Continue with GitHub**, the 
 2. **Root Directory**: `frontend` (Vercel finds Vite by itself).
 3. **Environment Variables**: `VITE_API_URL` = `https://<your service>.onrender.com/api` (with `/api`, no `/` at
    the end).
+   Optional: `VITE_SONIC_HOTLINE` = Sonic's mobile number (e.g. `09171234567`) for the "Call Sonic" / "Text Sonic" card
+   on the customer's order page; without it the card is hidden.
 4. **Deploy**. Note the address it gives you, e.g. `https://sonic-delivery.vercel.app`.
    `frontend/vercel.json` makes refreshing a page such as `/admin/login` work (otherwise it shows 404).
 

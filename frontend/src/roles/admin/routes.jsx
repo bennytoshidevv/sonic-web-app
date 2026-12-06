@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
 import NotificationsPage from '@shared/notifications/NotificationsPage'
+import StaffProfile from '@shared/pages/StaffProfile'
 import AdminLayout from '@admin/layout/AdminLayout'
 import Reports from '@admin/pages/Reports'
 import RiderSavings from '@admin/pages/RiderSavings'
@@ -39,6 +40,7 @@ export default function AdminRoutes() {
         <Route path="users" element={<Users />} />
         <Route path="settlements" element={<Settlements />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="profile" element={<StaffProfile loginPath="/admin/login" />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/admin" replace />} />

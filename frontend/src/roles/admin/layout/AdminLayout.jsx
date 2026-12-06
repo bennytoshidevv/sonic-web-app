@@ -14,5 +14,5 @@ const NAV_ITEMS = [
 ]
 
 export default function AdminLayout() {
-  return <StaffLayout roleLabel="Admin" navItems={NAV_ITEMS} loginPath="/admin/login" />
+  return <StaffLayout roleLabel="Admin" navItems={NAV_ITEMS} profilePath="/admin/profile" />
 }

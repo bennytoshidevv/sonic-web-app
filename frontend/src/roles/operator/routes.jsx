@@ -3,6 +3,7 @@ import LoginPage from '@shared/auth/LoginPage'
 import RequireRole from '@shared/auth/RequireRole'
 import NotificationsPage from '@shared/notifications/NotificationsPage'
 import SignupPage from '@shared/auth/SignupPage'
+import StaffProfile from '@shared/pages/StaffProfile'
 import OperatorLayout from '@operator/layout/OperatorLayout'
 import LiveOrders from '@operator/pages/LiveOrders'
 import Menus from '@operator/pages/Menus'
@@ -34,6 +35,7 @@ export default function OperatorRoutes() {
         <Route path="users" element={<Users />} />
         <Route path="settlements" element={<Settlements />} />
         <Route path="notifications" element={<NotificationsPage />} />
+        <Route path="profile" element={<StaffProfile loginPath="/operator/login" />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/operator" replace />} />

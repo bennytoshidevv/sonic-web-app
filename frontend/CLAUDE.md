@@ -52,11 +52,12 @@ src/
                    reuses operator pages by import
   shared/
     auth/          AuthContext, RequireRole (role guard), AuthLayout, LoginPage, SignupPage,
-                   ChangePasswordButton (key icon in the staff and rider top bars)
+                   ChangePasswordButton (key icon in the rider top bar)
     components/    Button, Input, Select, Chip, Alert, BottomSheet, EmptyState, StatusBadge, Toast, Placeholder, PasswordForm,
                    ServerStatus (banner when the API can't be reached)
     layouts/       StaffLayout (desktop sidebar for operator and admin)
-    pages/         Welcome (the "/" page)
+    pages/         Welcome (the "/" page), StaffProfile (/operator/profile, /admin/profile: details, edit,
+                   change password, log out; opened from "My profile" in the staff top bar)
     notifications/ NotificationsContext (polls /summary every 15 s, toast, sound, tab title), NotificationBell,
                    NotificationsPage (every role's /notifications), NotificationList, ReminderBanner, sound.js
     utils/         format.js (money/time), calc.js (totals, rider pay), labels.js, validate.js

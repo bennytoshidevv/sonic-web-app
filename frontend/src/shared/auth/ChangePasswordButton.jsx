@@ -7,8 +7,7 @@ import PasswordForm from '@shared/components/PasswordForm'
 import Toast from '@shared/components/Toast'
 import { errorText } from '@shared/utils/errors'
 
-// "Change password" in the top bar of the admin, operator and rider screens (customers have it on their Profile page).
-// Needed most by the first admin of a blank start, who logs in with the password set by `npm run db:reset`.
+// "Change password" in the top bar of the rider screens (customers and staff have it on their profile pages).
 // Opens the same form as the customer Profile page; the API checks the current password.
 // The sheet is drawn at the end of <body> (createPortal): the top bar uses backdrop-blur, which would otherwise trap a
 // "fixed" sheet inside the bar and cut it off.

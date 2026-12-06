@@ -120,7 +120,7 @@ export default function Home() {
       {/* Section header */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="flex items-baseline gap-2">
-          <h2 className="font-display text-h3 font-bold">Restaurants near you</h2>
+          <h2 className="font-display text-h3 font-bold">Our partner restaurants</h2>
           <span className="text-small font-medium text-sonic-muted">{openCount} open now</span>
         </div>
         {address && (

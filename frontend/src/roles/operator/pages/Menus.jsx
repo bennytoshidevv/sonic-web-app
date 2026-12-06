@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Archive, ArrowDown, ArrowUp, FolderPlus, Info, Pencil, Plus, Search, Tag, UtensilsCrossed } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ChevronRight, CopyPlus, FolderPlus, Info, Layers, Pencil, Plus, Search, Tag, UtensilsCrossed } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
@@ -21,6 +21,7 @@ import {
 import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 import PhotoPicker from '@operator/components/PhotoPicker'
+import { menuCards } from '@shared/utils/menu'
 
 // Small on/off switch for "available" (is_available = false means sold out)
 function AvailabilitySwitch({ checked, onChange, label }) {
@@ -34,19 +35,29 @@ function AvailabilitySwitch({ checked, onChange, label }) {
   )
 }
 
-// Add/edit a menu item
-function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
+// "Dish (size)", the item name a new size gets: "Americano (22oz)"
+const sizeItemName = (dish, size) => (size.trim() ? `${dish.trim()} (${size.trim()})` : dish.trim())
+
+// Add/edit a menu item.
+// sizeOf: "Add another size" of this item: a NEW item with the same dish name, category, description and photo
+// already filled in, so staff only type the size and price. When sizeOf is not a dish with sizes yet, the form also
+// asks for ITS size (firstSize), and both are saved: they become one dish.
+function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCancel }) {
+  const base = item || sizeOf
   const [form, setForm] = useState({
     name: item?.name || '',
-    menu_category_id: String(item?.menu_category_id || defaultCategoryId || ''),
+    menu_category_id: String(base?.menu_category_id || defaultCategoryId || ''),
     price: item ? String(item.price) : '',
-    description: item?.description || '',
+    description: base?.description || '',
     is_available: item ? item.is_available : true,
-    photo_url: item?.photo_url || '',
+    photo_url: base?.photo_url || '',
     // Sizes of one dish: items with the same dish name in one category are one card for customers
-    variant_group: item?.variant_group || '',
+    variant_group: base?.variant_group || (sizeOf ? sizeOf.name : ''),
     variant_name: item?.variant_name || '',
   })
+  const [firstSize, setFirstSize] = useState('') // size of sizeOf when it was a single item
+  const [nameTouched, setNameTouched] = useState(!sizeOf) // adding a size: the name follows "Dish (size)" until typed
+  const needsFirstSize = Boolean(sizeOf && !sizeOf.variant_group)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -54,7 +65,10 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
   function handleChange(e) {
     let { value } = e.target
     if (e.target.name === 'price') value = value.replace(/[^\d.]/g, '')
-    setForm({ ...form, [e.target.name]: value })
+    const next = { ...form, [e.target.name]: value }
+    if (e.target.name === 'name') setNameTouched(true)
+    else if (!nameTouched && ['variant_group', 'variant_name'].includes(e.target.name)) next.name = sizeItemName(next.variant_group, next.variant_name)
+    setForm(next)
     setErrors({ ...errors, [e.target.name]: '' })
   }
 
@@ -66,6 +80,9 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
     if (!(Number(form.price) > 0)) found.price = 'Enter a price above ₱0.00.'
     if (form.variant_group.trim() && !form.variant_name.trim()) found.variant_name = 'Type the size, e.g. 16oz.'
     if (form.variant_name.trim() && !form.variant_group.trim()) found.variant_group = 'Type the dish name, e.g. Americano.'
+    if (sizeOf && !form.variant_name.trim()) found.variant_name = 'Type the new size, e.g. 22oz.'
+    if (needsFirstSize && !firstSize.trim()) found.firstSize = `Type the size of ${sizeOf.name}, e.g. 16oz.`
+    if (needsFirstSize && firstSize.trim().toLowerCase() === form.variant_name.trim().toLowerCase()) found.variant_name = 'The two sizes must be different.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaving(true)
@@ -77,7 +94,7 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
       photo_url: form.photo_url || undefined, // no photo chosen: leave it out (the API keeps the current one)
       variant_group: form.variant_group.trim() || null,
       variant_name: form.variant_name.trim() || null,
-    })
+    }, needsFirstSize ? { item: sizeOf, variant_group: form.variant_group.trim(), variant_name: firstSize.trim() } : null)
     setSaving(false)
   }
 
@@ -118,14 +135,29 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
         <p className="text-right text-caption text-sonic-muted">{form.description.length}/200</p>
       </div>
       <fieldset className="flex flex-col gap-3 rounded-xl border border-sonic-border p-3">
-        <legend className="px-1 text-body font-medium">Sizes of one dish (optional)</legend>
+        <legend className="px-1 text-body font-medium">{sizeOf ? 'The new size' : 'Sizes of one dish (optional)'}</legend>
         <p className="text-small text-sonic-muted">
-          Sizes are separate items with their own price. Give them the same dish name (and category): customers see one card,
-          e.g. "Americano · from ₱69.00", and choose the size.
+          {sizeOf
+            ? `A new size of ${form.variant_group || sizeOf.name}: type the size and its price. Customers see one card and choose the size.`
+            : 'Sizes are separate items with their own price. Give them the same dish name (and category): customers see one card, e.g. "Americano · from ₱69.00", and choose the size.'}
         </p>
+        {needsFirstSize && (
+          <Input
+            label={`Size of the existing "${sizeOf.name}" (${formatMoney(sizeOf.price)})`}
+            id="firstSize"
+            placeholder="e.g. 16oz, Regular, 1pc"
+            maxLength={50}
+            value={firstSize}
+            onChange={(e) => {
+              setFirstSize(e.target.value)
+              setErrors({ ...errors, firstSize: '' })
+            }}
+            error={errors.firstSize}
+          />
+        )}
         <div className="grid gap-3 md:grid-cols-2">
           <Input label="Dish name" id="variant_group" placeholder="e.g. Americano" maxLength={150} value={form.variant_group} onChange={handleChange} error={errors.variant_group} />
-          <Input label="Size" id="variant_name" placeholder="e.g. 16oz, Large, 2pcs" maxLength={50} value={form.variant_name} onChange={handleChange} error={errors.variant_name} />
+          <Input label={sizeOf ? 'New size' : 'Size'} id="variant_name" placeholder="e.g. 16oz, Large, 2pcs" maxLength={50} value={form.variant_name} onChange={handleChange} error={errors.variant_name} />
         </div>
       </fieldset>
       <div className="flex items-center justify-between gap-3 rounded-xl bg-sonic-bg p-3">
@@ -151,6 +183,118 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
   )
 }
 
+// "₱69.00 – ₱79.00": the price range of a dish's sizes (one price when they are all the same)
+function priceRange(sizes) {
+  const prices = sizes.map((s) => Number(s.price))
+  const low = Math.min(...prices)
+  const high = Math.max(...prices)
+  return low === high ? formatMoney(low) : `${formatMoney(low)} – ${formatMoney(high)}`
+}
+
+// Small "3 sizes" badge: the indicator that a menu item is a dish with sizes
+function SizesBadge({ count }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-sonic-blue-50 px-2 py-0.5 text-caption font-semibold text-sonic-blue">
+      <Layers className="size-3.5" aria-hidden="true" />
+      {count} sizes
+    </span>
+  )
+}
+
+// The sheet of one dish with sizes, opened by clicking the dish on Menus: every size with its price and
+// availability, Edit / Archive per size, "Add a size", and renaming the dish (all its sizes at once).
+function DishSizes({ dish, sizes, onEdit, onAddSize, onArchive, onToggle, onRename, onClose }) {
+  const [renaming, setRenaming] = useState(false)
+  const [newName, setNewName] = useState(dish)
+  const [error, setError] = useState('')
+
+  async function saveName(e) {
+    e.preventDefault()
+    if (!newName.trim()) return setError('Type the dish name.')
+    const problem = await onRename(newName.trim())
+    if (problem) return setError(problem)
+    setRenaming(false)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {renaming ? (
+        <form onSubmit={saveName} className="flex flex-col gap-2 rounded-xl border border-sonic-border bg-sonic-bg p-3">
+          <Input
+            label="Dish name"
+            id="rename_dish"
+            maxLength={150}
+            autoFocus
+            value={newName}
+            onChange={(e) => {
+              setNewName(e.target.value)
+              setError('')
+            }}
+            error={error}
+            hint="Changes the dish name of every size. Each size keeps its own item name."
+          />
+          <div className="flex gap-2">
+            <Button type="submit" size="sm">
+              Save name
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setRenaming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setRenaming(true)} className="flex items-center gap-1.5 self-start text-small font-semibold text-sonic-blue hover:underline">
+          <Pencil className="size-3.5" aria-hidden="true" />
+          Rename dish
+        </button>
+      )}
+
+      <ul className="flex flex-col divide-y divide-sonic-border rounded-xl border border-sonic-border">
+        {sizes.map((size) => (
+          <li key={size.item_id} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 ${size.is_available ? '' : 'bg-red-50/40'}`}>
+            <div className="min-w-0 flex-1">
+              <p className="font-display font-semibold">{size.variant_name}</p>
+              <p className="truncate text-caption text-sonic-muted">{size.name}</p>
+            </div>
+            <span className="font-display font-bold text-sonic-blue">{formatMoney(size.price)}</span>
+            <AvailabilitySwitch checked={size.is_available} onChange={() => onToggle(size)} label={`${size.name} available`} />
+            <span className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => onEdit(size)}
+                aria-label={`Edit ${size.variant_name}`}
+                className="flex min-h-9 items-center gap-1 rounded-full px-3 font-display text-caption font-semibold text-sonic-blue hover:bg-sonic-blue-50"
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => onArchive(size)}
+                aria-label={`Archive ${size.variant_name}`}
+                className="flex min-h-9 items-center gap-1 rounded-full px-3 font-display text-caption font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Archive className="size-3.5" aria-hidden="true" />
+                Archive
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="flex flex-col gap-2 md:flex-row-reverse">
+        <Button fullWidth onClick={() => onAddSize(sizes[0])}>
+          <CopyPlus className="size-5" aria-hidden="true" />
+          Add a size
+        </Button>
+        <Button variant="secondary" fullWidth onClick={onClose}>
+          Done
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export default function Menus() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [restaurants, setRestaurants] = useState(null)
@@ -164,6 +308,7 @@ export default function Menus() {
   const [categoryName, setCategoryName] = useState('')
   const [categoryError, setCategoryError] = useState('')
   const [archiving, setArchiving] = useState(null)
+  const [openDish, setOpenDish] = useState(null) // { menu_category_id, dish }: the dish whose sizes are shown
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
 
@@ -204,18 +349,59 @@ export default function Menus() {
     setCategoryId(null)
   }
 
-  async function handleSaveItem(data) {
+  // tagFirst ("Add another size" of a single item): that item first gets its own size, so both become one dish.
+  async function handleSaveItem(data, tagFirst) {
+    if (tagFirst) {
+      const { item } = tagFirst
+      const tagged = await saveMenuItem({
+        item_id: item.item_id,
+        menu_category_id: item.menu_category_id,
+        name: item.name,
+        description: item.description || '',
+        price: Number(item.price),
+        is_available: item.is_available,
+        variant_group: tagFirst.variant_group,
+        variant_name: tagFirst.variant_name,
+      })
+      if (tagged.error) return showToast(errorText(tagged, tagged.message))
+    }
     const result = await saveMenuItem(data)
-    if (result.error) return showToast(errorText(result, result.message)) // the form stays open
+    if (result.error) {
+      if (tagFirst) reload() // the first item was saved: show it
+      return showToast(errorText(result, result.message)) // the form stays open
+    }
     setEditingItem(null)
     setCategoryId(data.menu_category_id)
-    showToast(data.item_id ? 'Item saved' : 'Item added')
+    showToast(data.item_id ? 'Item saved' : data.variant_name ? `Size "${data.variant_name}" added to ${data.variant_group}` : 'Item added')
     reload()
   }
 
   async function toggleAvailable(item) {
     const result = await setMenuItemAvailable(item.item_id, !item.is_available)
     if (result.error) showToast(errorText(result, result.message))
+    reload()
+  }
+
+  // Renames a dish: the new dish name on every size (each size is saved; its item name stays).
+  async function renameDish(sizes, name) {
+    for (const size of sizes) {
+      const result = await saveMenuItem({
+        item_id: size.item_id,
+        menu_category_id: size.menu_category_id,
+        name: size.name,
+        description: size.description || '',
+        price: Number(size.price),
+        is_available: size.is_available,
+        variant_group: name,
+        variant_name: size.variant_name,
+      })
+      if (result.error) {
+        reload()
+        return errorText(result, result.message)
+      }
+    }
+    setOpenDish({ ...openDish, dish: name })
+    showToast(`Renamed to ${name}`)
     reload()
   }
 
@@ -253,7 +439,15 @@ export default function Menus() {
   const q = query.trim().toLowerCase()
   const items = (category?.items || [])
     .filter((i) => filter === 'all' || (filter === 'available' ? i.is_available : !i.is_available))
-    .filter((i) => !q || i.name.toLowerCase().includes(q))
+    .filter((i) => !q || i.name.toLowerCase().includes(q) || i.variant_group?.toLowerCase().includes(q))
+  // Sizes of one dish are one row (like the customer menu); clicking it opens the dish's sizes (DishSizes)
+  const rows = menuCards(items)
+  // The open dish's sizes, read from the whole menu (not the filtered rows), so the sheet always shows every size
+  const dishSizes = openDish
+    ? menuCards(menu.find((c) => c.menu_category_id === openDish.menu_category_id)?.items || []).find(
+        (card) => card.sizes && card.dish.toLowerCase() === openDish.dish.toLowerCase(),
+      )?.sizes || []
+    : []
 
   return (
     <div className="flex flex-col gap-5">
@@ -392,14 +586,60 @@ export default function Menus() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-sonic-border">
-                      {items.length === 0 && (
+                      {rows.length === 0 && (
                         <tr>
                           <td colSpan={4} className="px-4 py-10 text-center text-sonic-muted">
                             No items here yet.
                           </td>
                         </tr>
                       )}
-                      {items.map((item) => (
+                      {rows.map((row) => {
+                        if (row.sizes) {
+                          const available = row.sizes.filter((s) => s.is_available).length
+                          const photo = row.sizes.find((s) => s.photo_url)?.photo_url
+                          const open = () => setOpenDish({ menu_category_id: row.sizes[0].menu_category_id, dish: row.dish })
+                          return (
+                            <tr key={row.key} onClick={open} className={`cursor-pointer hover:bg-sonic-bg ${available === 0 ? 'bg-red-50/40' : ''}`}>
+                              <td className="px-4 py-3">
+                                <div className="flex items-start gap-3">
+                                  <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sonic-blue-50">
+                                    {photo ? <img src={photo} alt="" className="size-full object-cover" /> : <Layers className="size-5 text-sonic-blue/50" aria-hidden="true" />}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="flex flex-wrap items-center gap-2 font-semibold">
+                                      {row.dish}
+                                      <SizesBadge count={row.sizes.length} />
+                                    </p>
+                                    <p className="text-caption text-sonic-muted">{row.sizes.map((s) => s.variant_name).join(' · ')}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 font-display font-bold whitespace-nowrap text-sonic-blue">{priceRange(row.sizes)}</td>
+                              <td className="px-4 py-3">
+                                <span className={`text-caption font-semibold ${available === row.sizes.length ? 'text-green-700' : available === 0 ? 'text-red-600' : 'text-amber-700'}`}>
+                                  {available === row.sizes.length ? 'All available' : available === 0 ? 'All sold out' : `${available} of ${row.sizes.length} available`}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      open()
+                                    }}
+                                    className="flex min-h-9 items-center gap-1 rounded-full px-3 font-display text-caption font-semibold whitespace-nowrap text-sonic-blue hover:bg-sonic-blue-50"
+                                  >
+                                    Sizes
+                                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        }
+                        const item = row.item
+                        return (
                         <tr key={item.item_id} className={item.is_available ? '' : 'bg-red-50/40'}>
                           <td className="px-4 py-3">
                             <div className="flex items-start gap-3">
@@ -437,6 +677,15 @@ export default function Menus() {
                               </button>
                               <button
                                 type="button"
+                                onClick={() => setEditingItem({ sizeOf: item })}
+                                title={`Add another size of ${item.variant_group || item.name}`}
+                                className="flex min-h-9 items-center gap-1 rounded-full px-3 font-display text-caption font-semibold whitespace-nowrap text-sonic-blue hover:bg-sonic-blue-50"
+                              >
+                                <CopyPlus className="size-3.5" aria-hidden="true" />
+                                Add size
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => setArchiving(item)}
                                 className="flex min-h-9 items-center gap-1 rounded-full px-3 font-display text-caption font-semibold text-red-600 hover:bg-red-50"
                               >
@@ -446,7 +695,8 @@ export default function Menus() {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -456,11 +706,43 @@ export default function Menus() {
         </section>
       </div>
 
-      <BottomSheet open={editingItem !== null} onClose={() => setEditingItem(null)} icon={UtensilsCrossed} title={editingItem === 'new' ? 'Add menu item' : 'Edit menu item'} description={restaurant?.name} wide>
+      {/* Before the item form and archive sheets, so those open on top of it */}
+      <BottomSheet
+        open={openDish !== null && dishSizes.length > 0}
+        onClose={() => setOpenDish(null)}
+        icon={Layers}
+        title={openDish?.dish ?? ''}
+        description={`${dishSizes.length} sizes · customers see one card and choose the size`}
+        wide
+      >
+        {openDish && dishSizes.length > 0 && (
+          <DishSizes
+            key={openDish.dish}
+            dish={openDish.dish}
+            sizes={dishSizes}
+            onEdit={setEditingItem}
+            onAddSize={(size) => setEditingItem({ sizeOf: size })}
+            onArchive={setArchiving}
+            onToggle={toggleAvailable}
+            onRename={(name) => renameDish(dishSizes, name)}
+            onClose={() => setOpenDish(null)}
+          />
+        )}
+      </BottomSheet>
+
+      <BottomSheet
+        open={editingItem !== null}
+        onClose={() => setEditingItem(null)}
+        icon={editingItem?.sizeOf ? CopyPlus : UtensilsCrossed}
+        title={editingItem === 'new' ? 'Add menu item' : editingItem?.sizeOf ? `Add a size of ${editingItem.sizeOf.variant_group || editingItem.sizeOf.name}` : 'Edit menu item'}
+        description={restaurant?.name}
+        wide
+      >
         {editingItem && (
           <ItemForm
-            key={editingItem === 'new' ? 'new' : editingItem.item_id}
-            item={editingItem === 'new' ? null : editingItem}
+            key={editingItem === 'new' ? 'new' : editingItem.sizeOf ? `size-${editingItem.sizeOf.item_id}` : editingItem.item_id}
+            item={editingItem === 'new' || editingItem.sizeOf ? null : editingItem}
+            sizeOf={editingItem.sizeOf}
             categories={menu}
             defaultCategoryId={category?.menu_category_id}
             onSave={handleSaveItem}

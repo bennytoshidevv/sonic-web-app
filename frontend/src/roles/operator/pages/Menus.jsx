@@ -43,6 +43,9 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
     description: item?.description || '',
     is_available: item ? item.is_available : true,
     photo_url: item?.photo_url || '',
+    // Sizes of one dish: items with the same dish name in one category are one card for customers
+    variant_group: item?.variant_group || '',
+    variant_name: item?.variant_name || '',
   })
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -61,6 +64,8 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
     if (!form.name.trim()) found.name = 'Item name is required.'
     if (!form.menu_category_id) found.menu_category_id = 'Choose a category.'
     if (!(Number(form.price) > 0)) found.price = 'Enter a price above ₱0.00.'
+    if (form.variant_group.trim() && !form.variant_name.trim()) found.variant_name = 'Type the size, e.g. 16oz.'
+    if (form.variant_name.trim() && !form.variant_group.trim()) found.variant_group = 'Type the dish name, e.g. Americano.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaving(true)
@@ -70,6 +75,8 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
       menu_category_id: Number(form.menu_category_id),
       price: Number(form.price),
       photo_url: form.photo_url || undefined, // no photo chosen: leave it out (the API keeps the current one)
+      variant_group: form.variant_group.trim() || null,
+      variant_name: form.variant_name.trim() || null,
     })
     setSaving(false)
   }
@@ -110,6 +117,17 @@ function ItemForm({ item, categories, defaultCategoryId, onSave, onCancel }) {
         />
         <p className="text-right text-caption text-sonic-muted">{form.description.length}/200</p>
       </div>
+      <fieldset className="flex flex-col gap-3 rounded-xl border border-sonic-border p-3">
+        <legend className="px-1 text-body font-medium">Sizes of one dish (optional)</legend>
+        <p className="text-small text-sonic-muted">
+          Sizes are separate items with their own price. Give them the same dish name (and category): customers see one card,
+          e.g. "Americano · from ₱69.00", and choose the size.
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Input label="Dish name" id="variant_group" placeholder="e.g. Americano" maxLength={150} value={form.variant_group} onChange={handleChange} error={errors.variant_group} />
+          <Input label="Size" id="variant_name" placeholder="e.g. 16oz, Large, 2pcs" maxLength={50} value={form.variant_name} onChange={handleChange} error={errors.variant_name} />
+        </div>
+      </fieldset>
       <div className="flex items-center justify-between gap-3 rounded-xl bg-sonic-bg p-3">
         <span>
           <span className="block text-body font-medium">Available for ordering</span>
@@ -394,6 +412,11 @@ export default function Menus() {
                               </span>
                               <div className="min-w-0">
                                 <p className="font-semibold">{item.name}</p>
+                                {item.variant_group && (
+                                  <p className="text-caption font-medium text-sonic-blue">
+                                    Size "{item.variant_name}" of {item.variant_group}
+                                  </p>
+                                )}
                                 {item.description && <p className="line-clamp-2 max-w-md text-caption text-sonic-muted">{item.description}</p>}
                               </div>
                             </div>

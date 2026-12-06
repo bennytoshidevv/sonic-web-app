@@ -158,6 +158,21 @@ describe('menus', () => {
     assert.equal(keep.body.restaurant.logo_url, 'http://localhost:4000/uploads/restaurants/grill.png')
   })
 
+  test('sizes of one dish: dish name + size are saved (both or none), kept when left out, shown on the menu', async () => {
+    const body = { menu_category_id: categoryIds[0], name: 'Iced Tea (16oz)', price: 39, variant_group: 'Iced Tea', variant_name: '16oz' }
+    const add = await staff('POST', '/menus/items', body)
+    assert.equal(add.status, 201)
+    assert.deepEqual([add.body.item.variant_group, add.body.item.variant_name], ['Iced Tea', '16oz'])
+    const id = add.body.item.item_id
+    const keep = await staff('PUT', `/menus/items/${id}`, { menu_category_id: categoryIds[0], name: 'Iced Tea (16oz)', price: 45 })
+    assert.equal(keep.body.item.variant_name, '16oz') // left out = kept
+    const menu = (await call('GET', `/restaurants/${restaurantId}/menu`)).body.find((c) => c.menu_category_id === categoryIds[0])
+    assert.equal(menu.items.find((i) => i.item_id === id).variant_group, 'Iced Tea')
+    assert.equal((await staff('PUT', `/menus/items/${id}`, { ...body, variant_name: '' })).body.error, 'variant_incomplete')
+    const single = await staff('PUT', `/menus/items/${id}`, { ...body, variant_group: null, variant_name: null })
+    assert.equal(single.body.item.variant_group, null) // a single item again
+  })
+
   test('a price change does not change placed orders', async () => {
     const before = (await call('GET', '/orders/1001', null, customer)).body.stores[0].items[0].unit_price
     await staff('PUT', '/menus/items/1', { menu_category_id: 1, name: 'Tapsilog', description: 'x', price: 120, is_available: true })

@@ -115,8 +115,17 @@ router.post('/categories/:id/move', async (req, res) => {
   res.json({ ok: true })
 })
 
-// The item form: { menu_category_id, name, description, price, is_available, photo_url? }.
+// The item form: { menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name? }.
 // photo_url is optional: a URL from POST /api/uploads/menu-items (left out = keep the current photo).
+// variant_group + variant_name: a size of one dish, e.g. "Americano" + "16oz" (both or none; left out = keep them).
+function readVariant(body) {
+  if (body?.variant_group === undefined && body?.variant_name === undefined) return undefined
+  const group = optionalText(body.variant_group, 'Dish name', 150)
+  const name = optionalText(body.variant_name, 'Size', 50)
+  if (Boolean(group) !== Boolean(name)) throw badRequest('variant_incomplete', 'Give both the dish name and the size, or neither')
+  return { group, name }
+}
+
 function readItem(body) {
   const name = optionalText(body?.name, 'Name', 150)
   if (!name) throw badRequest('invalid', 'Name is required')
@@ -127,6 +136,7 @@ function readItem(body) {
     price: checkMoney(body?.price, 'Price', { min: 0.01 }),
     is_available: body?.is_available === undefined ? true : checkBoolean(body.is_available, 'is_available'),
     photo_url: body?.photo_url === undefined ? undefined : optionalText(body.photo_url, 'Photo URL', 255),
+    variant: readVariant(body),
   }
 }
 
@@ -141,9 +151,10 @@ router.post('/items', async (req, res) => {
   const item = await withTransaction(async (db) => {
     await checkCategoryExists(db, data.menu_category_id)
     const { rows } = await db.query(
-      `INSERT INTO menu_items (menu_category_id, name, description, price, is_available, photo_url)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null],
+      `INSERT INTO menu_items (menu_category_id, name, description, price, is_available, photo_url, variant_group, variant_name)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null,
+        data.variant?.group ?? null, data.variant?.name ?? null],
     )
     await audit(db, { user_id: req.user.user_id, action: 'create_menu_item', target_entity: 'menu_items', target_id: rows[0].item_id, new_value: rows[0] })
     return rows[0]
@@ -160,9 +171,12 @@ router.put('/items/:id', async (req, res) => {
     await checkCategoryExists(db, data.menu_category_id)
     const { rows } = await db.query(
       `UPDATE menu_items SET menu_category_id = $2, name = $3, description = $4, price = $5, is_available = $6,
-              photo_url = COALESCE($7, photo_url), updated_at = now()
+              photo_url = COALESCE($7, photo_url), updated_at = now(),
+              variant_group = CASE WHEN $8 THEN $9 ELSE variant_group END,
+              variant_name = CASE WHEN $8 THEN $10 ELSE variant_name END
         WHERE item_id = $1 RETURNING *`,
-      [itemId, data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null],
+      [itemId, data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null,
+        data.variant !== undefined, data.variant?.group ?? null, data.variant?.name ?? null],
     )
     await audit(db, { user_id: req.user.user_id, action: 'update_menu_item', target_entity: 'menu_items', target_id: itemId, old_value: old, new_value: rows[0] })
     return rows[0]

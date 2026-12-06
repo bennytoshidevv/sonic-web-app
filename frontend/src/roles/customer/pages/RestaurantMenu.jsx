@@ -8,6 +8,8 @@ import CartBar from '@customer/components/CartBar'
 import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
 import MenuItemCard from '@customer/components/MenuItemCard'
+import SizePicker from '@customer/components/SizePicker'
+import { menuCards } from '@shared/utils/menu'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
@@ -59,6 +61,7 @@ export default function RestaurantMenu() {
   const [showHours, setShowHours] = useState(false)
   const [activeCategory, setActiveCategory] = useState(null)
   const [pendingItem, setPendingItem] = useState(null) // item waiting for the "another store?" answer
+  const [pickingSize, setPickingSize] = useState(null) // a dish with sizes whose + was tapped (SizePicker)
   const [today] = useState(() => new Date().getDay()) // 0 = Sunday, read once when the page opens
   const [liked, setLiked] = useState(false)
   const [toast, setToast] = useState('')
@@ -431,15 +434,26 @@ export default function RestaurantMenu() {
                       <p className="text-small text-sonic-muted">No items in this category yet.</p>
                     ) : (
                       <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] md:gap-4">
-                        {category.items.map((item) => (
-                          <MenuItemCard
-                            key={item.item_id}
-                            item={item}
-                            quantity={quantityOf(item.item_id)}
-                            canOrder={isOpen}
-                            onAdd={() => handleAdd(item)}
-                          />
-                        ))}
+                        {/* Sizes of one dish (Americano 16oz / 22oz) are one card; its + opens the size picker */}
+                        {menuCards(category.items).map((card) =>
+                          card.sizes ? (
+                            <MenuItemCard
+                              key={card.key}
+                              sizes={card.sizes}
+                              quantity={card.sizes.reduce((sum, s) => sum + quantityOf(s.item_id), 0)}
+                              canOrder={isOpen}
+                              onAdd={() => setPickingSize(card)}
+                            />
+                          ) : (
+                            <MenuItemCard
+                              key={card.key}
+                              item={card.item}
+                              quantity={quantityOf(card.item.item_id)}
+                              canOrder={isOpen}
+                              onAdd={() => handleAdd(card.item)}
+                            />
+                          ),
+                        )}
                       </div>
                     )}
                   </section>
@@ -451,6 +465,8 @@ export default function RestaurantMenu() {
       </div>
 
       {/* "Add from another store?" prompt (extra-store fee from rate_settings) */}
+      <SizePicker dish={pickingSize} quantityOf={quantityOf} onAdd={handleAdd} onClose={() => setPickingSize(null)} />
+
       <BottomSheet
         open={pendingItem !== null}
         onClose={() => setPendingItem(null)}

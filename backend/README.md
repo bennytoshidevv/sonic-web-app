@@ -68,6 +68,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run tag:cuisines` previews, `npm run tag:cuisines -- --apply` saves (replaces every restaurant's tags and deletes categories not in its list; done on Supabase).
 - `db/migrations/address-zone-sitio.sql` – the address's `zone` (zone / purok) and `sitio`, street now optional: `npm run db:migrate:zone`
   (run once; done on Supabase). Checkout copies "street, zone, sitio" into the order's `dropoff_street`.
+- `db/migrations/menu-variants.sql` – sizes of one dish (`menu_items.variant_group` / `variant_name`): `npm run db:migrate:variants`,
+  then `npm run tag:variants` (preview) / `npm run tag:variants -- --apply` fills them from the names (done on Supabase).
 - `db/migrations/order-receiver.sql` – "Who will receive the order?": `receiver_name` / `receiver_contact` on orders:
   `npm run db:migrate:receiver` (done on Supabase).
 - `db/migrations/address-location.sql` – the exact GPS point ("Use my current location"): `latitude`/`longitude` on addresses and
@@ -168,7 +170,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | POST | `/api/staff/menus/:restaurantId/categories` | operator, admin | `{ category_name }` → `{ category }` (added last); 409 `duplicate` (`saveMenuCategory`) |
 | PUT | `/api/staff/menus/categories/:id` | operator, admin | `{ category_name }` → `{ category }` (`saveMenuCategory`) |
 | POST | `/api/staff/menus/categories/:id/move` | operator, admin | `{ direction: -1|1 }` → `{ ok }` (audited); 409 `edge` (`moveMenuCategory`) |
-| POST | `/api/staff/menus/items` | operator, admin | `{ menu_category_id, name, description, price, is_available, photo_url? }` → `{ item }`; 400 `invalid` (`saveMenuItem`) |
+| POST | `/api/staff/menus/items` | operator, admin | `{ menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name? }` → `{ item }`; 400 `invalid`, `variant_incomplete` (`saveMenuItem`). `variant_*` = a size of one dish (both or none; left out on PUT = kept) |
 | PUT | `/api/staff/menus/items/:id` | operator, admin | same body → `{ item }`; old and new price in the audit log (`saveMenuItem`) |
 | PUT | `/api/staff/menus/items/:id/availability` | operator, admin | `{ is_available }` → `{ ok }` (`setMenuItemAvailable`) |
 | POST | `/api/staff/menus/items/:id/archive` | operator, admin | → `{ ok }`; soft delete (`archiveMenuItem`) |

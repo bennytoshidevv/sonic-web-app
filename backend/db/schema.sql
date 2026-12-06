@@ -162,7 +162,13 @@ CREATE TABLE menu_items (
   photo_url        varchar(255),
   is_available     boolean NOT NULL DEFAULT true,
   is_active        boolean NOT NULL DEFAULT true,
-  updated_at       timestamptz NOT NULL DEFAULT now()
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  -- NEW: sizes of one dish. Items of one menu category with the same variant_group are shown as ONE card
+  -- ("Americano · from ₱69.00"); the customer picks the variant_name ("16oz", "22oz"). Each size stays its own
+  -- item (own price, own sold-out switch), so cart, orders and receipts are unchanged. Null = a single item.
+  variant_group    varchar(150),
+  variant_name     varchar(50),
+  CONSTRAINT menu_items_variant_check CHECK ((variant_group IS NULL) = (variant_name IS NULL))
 );
 
 -- NEW in v7

@@ -1,12 +1,19 @@
 import { Ban, Plus, UtensilsCrossed } from 'lucide-react'
 import { formatMoney } from '@shared/utils/format'
+import { dishSummary } from '@shared/utils/menu'
 
 // Menu item card (food-app style): photo on top, then name, short description, and the price with a round "+" button.
 // The restaurant page shows these in a grid that fits as many cards as the screen allows (2 on phones, more on
 // wider screens), so the page only scrolls up and down. Every card in a row has the
 // same height, and the price row always sits at the bottom, so the prices line up.
 // Sold-out items are grayed with a red badge. `canOrder` is false when the restaurant is closed.
-export default function MenuItemCard({ item, quantity, canOrder, onAdd }) {
+// A dish with sizes (sizes = its items, from menuCards()) shows the dish name, "from" the cheapest price and
+// "N sizes"; its + opens the size picker (onAdd). quantity = all its sizes in the cart together.
+export default function MenuItemCard({ item: single, sizes, quantity, canOrder, onAdd }) {
+  const summary = sizes ? dishSummary(sizes) : null
+  const item = sizes
+    ? { name: sizes[0].variant_group, price: summary.price, photo_url: summary.photo_url, description: summary.description, is_available: !summary.soldOut }
+    : single
   const soldOut = !item.is_available
   const disabled = soldOut || !canOrder
 
@@ -34,17 +41,23 @@ export default function MenuItemCard({ item, quantity, canOrder, onAdd }) {
       <div className="flex flex-1 flex-col gap-1 p-3 md:p-4">
         <h4 className="line-clamp-2 font-display text-small font-semibold text-sonic-ink md:text-base">{item.name}</h4>
         {item.description && <p className="line-clamp-2 text-caption text-sonic-muted md:text-small">{item.description}</p>}
+        {sizes && (
+          <p className="text-caption font-medium text-sonic-muted">
+            {sizes.length} sizes: {sizes.map((s) => s.variant_name).join(', ')}
+          </p>
+        )}
 
         {/* mt-auto pushes the price row to the bottom of the card */}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <span className={`font-display text-base font-bold md:text-h3 ${soldOut ? 'text-sonic-muted' : 'text-sonic-blue'}`}>
+            {sizes && <span className="block text-caption font-medium text-sonic-muted">from</span>}
             {formatMoney(item.price)}
           </span>
           <button
             type="button"
             onClick={onAdd}
             disabled={disabled}
-            aria-label={soldOut ? `${item.name} is sold out` : `Add ${item.name}`}
+            aria-label={soldOut ? `${item.name} is sold out` : sizes ? `Choose a size of ${item.name}` : `Add ${item.name}`}
             className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sonic-blue text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue active:scale-90 disabled:cursor-not-allowed disabled:bg-sonic-border disabled:text-sonic-muted disabled:shadow-none"
           >
             {soldOut ? <Ban className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}

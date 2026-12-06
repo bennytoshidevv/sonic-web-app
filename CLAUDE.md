@@ -97,6 +97,10 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   The point is looked up with OpenStreetMap Nominatim (free, from the browser) to fill in barangay / town / street: a
   price-list match gets its fee, otherwise the form switches to "not listed" (staff set the fee).
   Existing DB: `npm run db:migrate:location`.
+- Sizes of one dish: `menu_items.variant_group` ("Americano") + `variant_name` ("16oz"), both or none. Each size stays its own
+  item (price, sold out, cart, orders unchanged); the customer menu shows one card per dish (`menuCards()` in
+  `frontend/src/shared/utils/menu.js`) and a size picker. Staff set them in the item form; `npm run tag:variants` in
+  `backend/` fills them from names like "Americano (16oz)" (preview; `-- --apply` saves). Existing DB: `npm run db:migrate:variants`.
 - Receiver: at checkout the customer may name someone else who receives the order (`customer_orders.receiver_name`,
   `receiver_contact`, both or none; `orderReceiver()` in format.js). Rider and operator pages call / text the receiver.
   Existing DB: `npm run db:migrate:receiver`.

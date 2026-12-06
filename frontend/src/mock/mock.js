@@ -2404,6 +2404,7 @@ export async function moveMenuCategory(staff_id, menu_category_id, direction) {
 export async function saveMenuItem(staff_id, data) {
   const price = Math.round(Number(data.price) * 100) / 100
   if (!data.name.trim() || !(price > 0) || !data.menu_category_id) return { error: 'invalid' }
+  if (Boolean(data.variant_group?.trim()) !== Boolean(data.variant_name?.trim())) return { error: 'variant_incomplete' }
   const now = localDateTime(new Date())
   let item = data.item_id && menu_items.find((i) => i.item_id === data.item_id)
   const old = item ? { ...item } : null
@@ -2418,6 +2419,9 @@ export async function saveMenuItem(staff_id, data) {
     price,
     is_available: data.is_available,
     updated_at: now,
+    // Sizes of one dish (both or none): items with the same variant_group in a category are one card for customers
+    variant_group: data.variant_group?.trim() || null,
+    variant_name: data.variant_name?.trim() || null,
   })
   audit(staff_id, old ? 'update_menu_item' : 'create_menu_item', 'menu_items', item.item_id, old, { ...item })
   return { item: { ...item } }

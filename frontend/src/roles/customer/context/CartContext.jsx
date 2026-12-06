@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from 'react'
 import { useAuth } from '@shared/auth/AuthContext'
 
 // The customer's cart. Each line matches a cart_items row (item_id, quantity, added_at);
-// restaurant_id, restaurant_name, name and price are kept for display (the real API will
+// restaurant_id, restaurant_name, name, price and photo_url (the cart bar's preview) are kept for display (the real API will
 // return them joined from menu_items). Saved in sessionStorage per user.
 // A cart can hold items from several stores: the first store added is the main store.
 const CartContext = createContext(null)
@@ -40,6 +40,7 @@ export function CartProvider({ children }) {
           restaurant_name: restaurant.name,
           name: item.name,
           price: item.price,
+          photo_url: item.photo_url || null,
         })
       }
     }

@@ -13,7 +13,8 @@ export const config = {
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   // The frontend address allowed to call the API (Vite dev server by default).
-  corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(','),
+  // Forgiving: spaces and a / at the end are removed (the browser sends the address without them).
+  corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim().replace(/\/+$/, '')),
   // The customer's browser returns here after paying (the first CORS address unless set).
   frontendUrl: process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0],
   // PayMongo (optional): without these, online payment is off and COD works as usual.

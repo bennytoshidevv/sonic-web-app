@@ -6,7 +6,9 @@
 // - Error answers ({ error, message } with a 4xx/5xx status) are returned as { error, message },
 //   the same way the mock functions returned { error }, so the pages' error handling keeps working.
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+// Forgiving about how the address was typed: "https://x.onrender.com/", ".../api/" and ".../api" all become ".../api"
+// (a / at the end made "//auth/register", which the API doesn't know).
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').trim().replace(/\/+$/, '').replace(/(?<!\/api)$/, '/api')
 const SESSION_KEY = 'sonic_session'
 
 // Sent to the whole app (window events):

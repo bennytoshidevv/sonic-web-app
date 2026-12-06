@@ -7,7 +7,7 @@ import CartItemRow from '@customer/components/CartItemRow'
 import EmptyState from '@shared/components/EmptyState'
 import { useCart } from '@customer/context/CartContext'
 import { cartItemCount, cartSubtotal, extraStoreFees, orderTotal } from '@shared/utils/calc'
-import { formatMoney } from '@shared/utils/format'
+import { formatDeliveryFee, formatMoney } from '@shared/utils/format'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
 
 export default function Cart() {
@@ -40,7 +40,9 @@ export default function Cart() {
   // Totals (calc.js): subtotal + barangay delivery fee + extra-store fees
   const itemCount = cartItemCount(cartLines)
   const subtotal = cartSubtotal(cartLines)
-  const deliveryFee = address ? address.delivery_fee : 0
+  // An unlisted barangay has no fee yet (null): Sonic sets it before confirming, so the total is "+ fee".
+  const feePending = Boolean(address?.unlisted)
+  const deliveryFee = address?.delivery_fee ?? 0
   const extraFees = extraStoreFees(stores.length, rates.extra_store_fee)
   const total = orderTotal(subtotal, deliveryFee, extraFees)
 
@@ -90,6 +92,7 @@ export default function Cart() {
         </span>
         <span className="flex items-center gap-1 font-bold">
           {formatMoney(total)}
+          {feePending && <span className="text-small font-semibold">+ fee</span>}
           <ArrowRight className="size-5" aria-hidden="true" />
         </span>
       </button>
@@ -235,7 +238,7 @@ export default function Cart() {
                   Delivery fee{address && ` (${address.barangay_name})`}
                   <Bike className="size-4" aria-hidden="true" />
                 </dt>
-                <dd className="font-display font-semibold">{address ? formatMoney(deliveryFee) : '—'}</dd>
+                <dd className="font-display font-semibold">{address ? formatDeliveryFee(address.delivery_fee) : '—'}</dd>
               </div>
               {extraFees > 0 && (
                 <div className="flex justify-between gap-3">
@@ -253,6 +256,9 @@ export default function Cart() {
               <span className="font-display text-h2 font-bold">Total</span>
               <span className="font-display text-h1 font-extrabold text-sonic-blue">{formatMoney(total)}</span>
             </div>
+            {feePending && (
+              <p className="mt-1 text-right text-small text-sonic-muted">+ delivery fee: Sonic confirms it before your order is confirmed</p>
+            )}
 
             {/* Desktop: checkout button inside the summary */}
             <div className="mt-5 hidden lg:block">{checkoutAction}</div>

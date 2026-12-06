@@ -22,7 +22,7 @@ import { useCart } from '@customer/context/CartContext'
 import { getBarangays, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
-import { formatMoney } from '@shared/utils/format'
+import { formatDeliveryFee, formatMoney } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
 
@@ -69,7 +69,10 @@ export default function Checkout() {
   // Totals (calc.js): subtotal + barangay delivery fee + extra-store fees
   const itemCount = cartItemCount(cartLines)
   const subtotal = cartSubtotal(cartLines)
-  const deliveryFee = address ? address.delivery_fee : 0
+  // An unlisted barangay (typed by the customer) has no fee yet: Sonic sets it before confirming the order,
+  // so the total shown is "+ fee" and only cash on delivery is possible (online payment needs the exact amount).
+  const feePending = Boolean(address?.unlisted)
+  const deliveryFee = address?.delivery_fee ?? 0
   const extraFees = extraStoreFees(stores.length, rates.extra_store_fee)
   const total = orderTotal(subtotal, deliveryFee, extraFees)
 
@@ -77,6 +80,7 @@ export default function Checkout() {
   if (problemLines.length > 0) blockMessage = 'Some items are no longer available'
   else if (!address) blockMessage = 'Add a delivery address to place your order'
   const canPlaceOrder = blockMessage === null && !placing
+  const chosenMethod = feePending ? 'cod' : paymentMethod
 
   async function handleSaveAddress(newAddress) {
     const result = await addAddress(newAddress)
@@ -93,7 +97,7 @@ export default function Checkout() {
       address,
       lines: cartLines,
       stores,
-      payment_method: paymentMethod,
+      payment_method: chosenMethod,
       order_notes: notes.trim(),
       amount: total,
     })
@@ -104,7 +108,7 @@ export default function Checkout() {
       return
     }
     // Online: continue on PayMongo's page. If that fails, the order still exists and its tracking page has "Pay now".
-    const payment = paymentMethod === 'cod' ? null : await startOnlinePayment(result.order.order_id)
+    const payment = chosenMethod === 'cod' ? null : await startOnlinePayment(result.order.order_id)
     if (payment?.error) setPayError(errorText(payment, payment.message))
     setPlacedOrderId(result.order.order_id)
     clearCart()
@@ -126,6 +130,7 @@ export default function Checkout() {
         ) : (
           <>
             Place order <span aria-hidden="true">·</span> {formatMoney(total)}
+            {feePending && ' + fee'}
           </>
         )}
       </Button>
@@ -253,7 +258,7 @@ export default function Checkout() {
                       </span>
                     </span>
                     <span className="shrink-0 font-display text-small font-bold text-sonic-blue">
-                      {formatMoney(a.delivery_fee)}
+                      {formatDeliveryFee(a.delivery_fee)}
                     </span>
                   </label>
                 ))}
@@ -267,7 +272,9 @@ export default function Checkout() {
             {address && (
               <p className="mt-3 flex items-center gap-1.5 text-small text-sonic-muted">
                 <Info className="size-4 shrink-0" aria-hidden="true" />
-                Delivery fee is based on your barangay.
+                {feePending
+                  ? `${address.barangay_name} is not on our price list yet: Sonic tells you the delivery fee before confirming your order.`
+                  : 'Delivery fee is based on your barangay.'}
               </p>
             )}
           </section>
@@ -278,8 +285,11 @@ export default function Checkout() {
               Payment method
             </h2>
             <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-labelledby="payment-title">
-              {PAYMENT_OPTIONS.map(({ value, Icon, note }) => {
-                const selected = paymentMethod === value
+              {feePending && (
+                <p className="text-small text-sonic-muted">Cash on delivery only, because the delivery fee is confirmed later.</p>
+              )}
+              {PAYMENT_OPTIONS.filter(({ value }) => !feePending || value === 'cod').map(({ value, Icon, note }) => {
+                const selected = chosenMethod === value
                 return (
                   <label
                     key={value}
@@ -382,7 +392,7 @@ export default function Checkout() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-sonic-muted">Delivery fee{address && ` (${address.barangay_name})`}</dt>
-                <dd className="font-display font-semibold">{address ? formatMoney(deliveryFee) : '—'}</dd>
+                <dd className="font-display font-semibold">{address ? formatDeliveryFee(address.delivery_fee) : '—'}</dd>
               </div>
               {extraFees > 0 && (
                 <div className="flex justify-between gap-3">
@@ -394,13 +404,18 @@ export default function Checkout() {
               )}
               <div className="mt-1 flex items-end justify-between gap-3 border-t border-sonic-border pt-2">
                 <dt className="font-display text-h3 font-bold">Total</dt>
-                <dd className="font-display text-h2 font-extrabold text-sonic-blue">{formatMoney(total)}</dd>
+                <dd className="font-display text-h2 font-extrabold text-sonic-blue">
+                  {formatMoney(total)}
+                  {feePending && <span className="block text-right text-small font-semibold text-sonic-muted">+ delivery fee</span>}
+                </dd>
               </div>
             </dl>
 
-            {paymentMethod === 'cod' && (
+            {chosenMethod === 'cod' && (
               <p className="mt-3 text-small text-sonic-muted">
-                Please prepare {formatMoney(total)} in cash for the rider.
+                {feePending
+                  ? 'Please prepare cash for the rider: the total plus the delivery fee Sonic tells you.'
+                  : `Please prepare ${formatMoney(total)} in cash for the rider.`}
               </p>
             )}
 

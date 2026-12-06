@@ -1,0 +1,115 @@
+// A barangay that is not on the price list: the customer types it, staff set the delivery fee of the order.
+// Needs a seeded database (npm test rebuilds it). The tests in this file run in order and build on each other.
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { call, loginAs, pool, setup } from './helpers.js'
+
+let operator
+let customer
+let customerId
+let addressId // the typed (unlisted) address
+let orderId
+
+setup(async () => {
+  operator = await loginAs('operator@sonic.ph')
+  const reg = await call('POST', '/auth/register', {
+    full_name: 'Unlisted Customer', email: `unlisted${Date.now()}@test.ph`, contact_number: '09171230003', password: 'password123',
+  })
+  customer = reg.body.token
+  customerId = reg.body.user.user_id
+})
+
+const asCustomer = (method, path, body) => call(method, path, body, customer)
+const staff = (path, body) => call('POST', `/staff/orders/${orderId}${path}`, body, operator)
+const LINES = [{ item_id: 1, quantity: 2 }] // Kusina ni Aling Rosa (to buy)
+
+describe('typed address', () => {
+  test('needs the barangay and the town when no barangay is chosen from the list', async () => {
+    const missing = await asCustomer('POST', '/addresses', { barangay_id: null, other_barangay: '', other_city: 'Sipocot', street_address: 'Purok 1' })
+    assert.equal(missing.status, 400)
+    const noTown = await asCustomer('POST', '/addresses', { barangay_id: null, other_barangay: 'Tara', other_city: ' ', street_address: 'Purok 1' })
+    assert.equal(noTown.status, 400)
+  })
+
+  test('saved with unlisted = true and no fee', async () => {
+    const res = await asCustomer('POST', '/addresses', {
+      barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', street_address: 'Purok 1', landmark: 'Across the chapel',
+    })
+    assert.equal(res.status, 201)
+    addressId = res.body.address_id
+    assert.equal(res.body.barangay_name, 'Tara')
+    assert.equal(res.body.city_municipality, 'Sipocot')
+    assert.equal(res.body.delivery_fee, null)
+    assert.equal(res.body.unlisted, true)
+    assert.equal(res.body.barangay_id, null)
+  })
+
+  test('can be changed to a listed barangay and back', async () => {
+    assert.deepEqual((await asCustomer('PUT', `/addresses/${addressId}`, { barangay_id: 5, street_address: 'Purok 1' })).body, { ok: true })
+    let list = (await asCustomer('GET', '/addresses')).body
+    assert.equal(list[0].unlisted, false)
+    assert.equal(list[0].other_barangay, null)
+    assert.equal(list[0].delivery_fee, 250)
+    await asCustomer('PUT', `/addresses/${addressId}`, { barangay_id: null, other_barangay: 'Tara', other_city: 'Sipocot', street_address: 'Purok 1' })
+    list = (await asCustomer('GET', '/addresses')).body
+    assert.equal(list[0].unlisted, true)
+  })
+})
+
+describe('order to an unlisted barangay', () => {
+  test('cash on delivery only', async () => {
+    const res = await asCustomer('POST', '/orders', { address_id: addressId, payment_method: 'gcash', lines: LINES })
+    assert.equal(res.status, 400)
+    assert.equal(res.body.error, 'cod_only')
+  })
+
+  test('placed with a ₱0.00 fee to be confirmed; staff are told to set it', async () => {
+    const res = await asCustomer('POST', '/orders', { address_id: addressId, payment_method: 'cod', lines: LINES })
+    assert.equal(res.status, 201)
+    orderId = res.body.order.order_id
+    assert.equal(res.body.order.unlisted_area, true)
+    assert.equal(res.body.order.fee_set_at, null)
+    assert.equal(res.body.order.base_delivery_fee, 0)
+    assert.equal(res.body.order.dropoff_barangay, 'Tara')
+    const { rows } = await pool.query("SELECT message FROM notifications WHERE order_id = $1 AND type = 'new_order' LIMIT 1", [orderId])
+    assert.match(rows[0].message, /set the delivery fee/)
+  })
+
+  test("can't be confirmed before the fee is set", async () => {
+    const res = await staff('/advance')
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error, 'fee_required')
+  })
+
+  test('staff set the fee: payment amount follows, customer is told; it can be changed until confirmed', async () => {
+    assert.equal((await staff('/delivery-fee', { delivery_fee: -5 })).status, 400)
+    assert.equal((await call('POST', `/staff/orders/${orderId}/delivery-fee`, { delivery_fee: 60 }, customer)).status, 403)
+
+    const res = await staff('/delivery-fee', { delivery_fee: 60 })
+    assert.equal(res.status, 200)
+    assert.equal(res.body.order.base_delivery_fee, 60)
+    assert.ok(res.body.order.fee_set_at)
+    const order = (await asCustomer('GET', `/orders/${orderId}`)).body
+    const subtotal = order.stores.flatMap((s) => s.items).reduce((sum, i) => sum + i.unit_price * i.quantity, 0)
+    assert.equal(order.payment.amount, subtotal + 60)
+    const { rows } = await pool.query('SELECT message FROM notifications WHERE user_id = $1 AND order_id = $2 ORDER BY notification_id DESC LIMIT 1', [customerId, orderId])
+    assert.match(rows[0].message, /Delivery fee to Tara: ₱60\.00/)
+
+    assert.equal((await staff('/delivery-fee', { delivery_fee: 70 })).body.order.base_delivery_fee, 70)
+    const { rows: logs } = await pool.query("SELECT 1 FROM audit_logs WHERE action = 'set_delivery_fee' AND target_id = $1", [orderId])
+    assert.equal(logs.length, 2)
+  })
+
+  test('then it is confirmed; after that the fee is fixed', async () => {
+    assert.equal((await staff('/advance')).body.order.order_status, 'confirmed')
+    assert.equal((await staff('/delivery-fee', { delivery_fee: 80 })).body.error, 'not_allowed')
+  })
+
+  test('a listed barangay has no fee to set', async () => {
+    const listed = await asCustomer('POST', '/addresses', { barangay_id: 5, street_address: 'Zone 3' })
+    const placed = await asCustomer('POST', '/orders', { address_id: listed.body.address_id, payment_method: 'cod', lines: LINES })
+    assert.equal(placed.body.order.unlisted_area, false)
+    const res = await call('POST', `/staff/orders/${placed.body.order.order_id}/delivery-fee`, { delivery_fee: 10 }, operator)
+    assert.equal(res.body.error, 'not_allowed')
+  })
+})

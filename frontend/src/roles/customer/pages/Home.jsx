@@ -7,7 +7,7 @@ import EmptyState from '@shared/components/EmptyState'
 import SearchBox from '@customer/components/SearchBox'
 import RestaurantCard from '@customer/components/RestaurantCard'
 import { getCuisineTypes, getFavoriteRestaurants, getRestaurants, searchMenuItems } from '@api'
-import { formatMoney } from '@shared/utils/format'
+import { formatDeliveryFee } from '@shared/utils/format'
 
 const ALL = 'All'
 const SEARCH_WAIT_MS = 250 // wait until the customer stops typing for a moment before searching the menus
@@ -122,7 +122,7 @@ export default function Home() {
         {address && (
           <p className="text-small text-sonic-muted">
             Delivery to {address.barangay_name}:{' '}
-            <span className="font-display font-bold text-sonic-blue">{formatMoney(address.delivery_fee)}</span>
+            <span className="font-display font-bold text-sonic-blue">{formatDeliveryFee(address.delivery_fee)}</span>
           </p>
         )}
       </div>

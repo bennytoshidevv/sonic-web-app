@@ -95,6 +95,8 @@ export default function OrderTracking() {
   const subtotal = orderItemsSubtotal(allItems)
   const extraFees = orderExtraStoreFees(stores)
   const total = orderTotal(subtotal, order.base_delivery_fee, extraFees)
+  // A barangay that is not on the price list: Sonic sets the delivery fee before confirming (fee_set_at).
+  const feePending = order.unlisted_area && !order.fee_set_at
 
   const lastChange = history[history.length - 1]
   const storeNames = stores.map((s) => s.name).join(' & ')
@@ -106,6 +108,7 @@ export default function OrderTracking() {
   if (payment) {
     if (payment.payment_status === 'paid') paymentText = 'Paid'
     else if (isCancelled) paymentText = 'Not charged'
+    else if (feePending) paymentText = 'Cash on delivery, once Sonic sets the fee'
     else if (payment.payment_method === 'cod') paymentText = `Pay ${formatMoney(total)} to the rider`
     else paymentText = 'Waiting for payment'
   }
@@ -246,6 +249,18 @@ export default function OrderTracking() {
                 )}
               </div>
             </section>
+          )}
+          {feePending && !isCancelled && (
+            <div role="status" className="flex items-start gap-3 rounded-xl bg-sonic-blue-50 p-4 text-sonic-ink shadow-card">
+              <Bike className="mt-0.5 size-5 shrink-0 text-sonic-blue" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="font-display text-base font-semibold">Waiting for your delivery fee</p>
+                <p className="text-small text-sonic-muted">
+                  {order.dropoff_barangay} is not on our price list yet. Sonic will tell you the delivery fee before confirming
+                  your order. You can still cancel while it is pending.
+                </p>
+              </div>
+            </div>
           )}
           {isCancelled && (
             <div role="status" className="flex items-start gap-3 rounded-xl bg-red-50 p-4 text-red-700 shadow-card">
@@ -390,7 +405,7 @@ export default function OrderTracking() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-sonic-muted">Delivery fee ({order.dropoff_barangay})</dt>
-                <dd>{formatMoney(order.base_delivery_fee)}</dd>
+                <dd>{feePending ? 'To be confirmed' : formatMoney(order.base_delivery_fee)}</dd>
               </div>
               {extraFees > 0 && (
                 <div className="flex justify-between gap-3">
@@ -400,7 +415,10 @@ export default function OrderTracking() {
               )}
               <div className="mt-1 flex items-center justify-between gap-3 rounded-lg bg-sonic-blue-50 px-3 py-2">
                 <dt className="font-display text-base font-semibold text-sonic-ink">Total</dt>
-                <dd className="font-display text-h3 font-bold text-sonic-blue">{formatMoney(total)}</dd>
+                <dd className="font-display text-h3 font-bold text-sonic-blue">
+                  {formatMoney(total)}
+                  {feePending && <span className="text-small font-semibold"> + fee</span>}
+                </dd>
               </div>
             </dl>
 

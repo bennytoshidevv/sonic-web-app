@@ -83,12 +83,14 @@ export function getCartItemDetails(item_ids) {
 export const getCustomerAddresses = () => api.get('/addresses')
 
 // Returns the new address (with barangay name, city and delivery fee), like the mock.
-export function addCustomerAddress({ barangay_id, label, street_address, landmark, is_default = false }) {
-  return api.post('/addresses', { barangay_id, label, street_address, landmark, is_default })
+// barangay_id = null with other_barangay + other_city: a barangay that is not on the price list (delivery_fee null,
+// unlisted true; staff set the fee of each order).
+export function addCustomerAddress({ barangay_id, other_barangay = null, other_city = null, label, street_address, landmark, is_default = false }) {
+  return api.post('/addresses', { barangay_id, other_barangay, other_city, label, street_address, landmark, is_default })
 }
 
-export function updateCustomerAddress(address_id, { label, barangay_id, street_address, landmark, is_default }) {
-  return api.put(`/addresses/${address_id}`, { label, barangay_id, street_address, landmark, is_default })
+export function updateCustomerAddress(address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, landmark, is_default }) {
+  return api.put(`/addresses/${address_id}`, { label, barangay_id, other_barangay, other_city, street_address, landmark, is_default })
 }
 
 export const setDefaultAddress = (address_id) => api.put(`/addresses/${address_id}/default`)
@@ -99,7 +101,7 @@ export const deleteCustomerAddress = (address_id) => api.delete(`/addresses/${ad
 // The checkout page passes the same object as for the mock. Only ids and quantities are sent: the API reads
 // prices and fees from the database. The cart's first store is the primary store, so the lines are sent
 // grouped in store order (the API takes the store of the first line as the primary store).
-// Returns { order } or { error: 'unavailable', ... }.
+// Returns { order } or { error: 'unavailable' | 'cod_only', ... } (cod_only: unlisted barangay, pay cash on delivery).
 export function placeOrder({ address, lines, stores, payment_method, order_notes }) {
   const storeOrder = stores.map((s) => s.restaurant_id)
   const sorted = [...lines].sort((a, b) => storeOrder.indexOf(a.restaurant_id) - storeOrder.indexOf(b.restaurant_id))
@@ -172,7 +174,7 @@ export const STAFF_NEXT_STATUS = { pending: 'confirmed', confirmed: 'preparing',
 
 export const getLiveOrders = () => api.get('/staff/orders')
 export const getOrderForStaff = async (order_id) => orNull(await api.get(`/staff/orders/${order_id}`))
-// Returns { order } or { error: 'not_allowed' | 'payment_required' | 'not_sent_to_store' }.
+// Returns { order } or { error: 'not_allowed' | 'payment_required' | 'not_sent_to_store' | 'fee_required' }.
 // A to-buy order stops at confirmed (a rider is auto-assigned); a to-pickup order needs its stores sent before preparing.
 export const advanceOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/advance`)
 // Returns { order } or { error: 'not_allowed' | 'reason_required' }.
@@ -180,6 +182,9 @@ export const rejectOrderByStaff = (order_id, reason) => api.post(`/staff/orders/
 // Step back after a misclick: preparing → confirmed, ready → preparing, delivered → on the way.
 // Returns { order } or { error: 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
 export const undoOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/undo`)
+// Delivery fee of an order to a barangay that is not on the price list, while pending.
+// Returns { order } or { error: 'not_allowed' | 'invalid' }.
+export const setDeliveryFee = (order_id, delivery_fee) => api.post(`/staff/orders/${order_id}/delivery-fee`, { delivery_fee })
 // Returns { ok } or { error: 'not_assignable' | 'rider_unavailable' }.
 export const assignRider = (order_id, rider_id) => api.post(`/staff/orders/${order_id}/assign`, { rider_id })
 export const getRidersOverview = () => api.get('/staff/riders')

@@ -80,12 +80,18 @@ CREATE TABLE barangays (
 CREATE TABLE customer_addresses (
   address_id     SERIAL PRIMARY KEY,
   user_id        integer NOT NULL REFERENCES users (user_id),
-  barangay_id    integer NOT NULL REFERENCES barangays (barangay_id),
+  barangay_id    integer REFERENCES barangays (barangay_id),  -- null = a barangay that is not on the price list
+  other_barangay varchar(100),  -- NEW: typed by the customer when their barangay is not listed
+  other_city     varchar(100),  -- NEW: its town / city
   label          varchar(50),
   street_address varchar(255) NOT NULL,
   landmark       varchar(255),
   is_default     boolean NOT NULL DEFAULT false,
-  is_active      boolean NOT NULL DEFAULT true
+  is_active      boolean NOT NULL DEFAULT true,
+  -- Either a barangay from the price list, or a typed one (with its town), never both.
+  CONSTRAINT customer_addresses_area_check
+  CHECK ((barangay_id IS NOT NULL AND other_barangay IS NULL AND other_city IS NULL)
+      OR (barangay_id IS NULL AND other_barangay IS NOT NULL AND other_city IS NOT NULL))
 );
 -- A customer has at most one default address (among active ones).
 CREATE UNIQUE INDEX one_default_address ON customer_addresses (user_id)
@@ -213,7 +219,9 @@ CREATE TABLE customer_orders (
   dropoff_landmark    varchar(255),
   cancellation_reason text,
   placed_at           timestamptz NOT NULL DEFAULT now(),
-  received_at         timestamptz  -- NEW: the customer confirmed they got it (after delivered)
+  received_at         timestamptz,  -- NEW: the customer confirmed they got it (after delivered)
+  unlisted_area       boolean NOT NULL DEFAULT false,  -- NEW: the address's barangay is not on the price list
+  fee_set_at          timestamptz   -- NEW: when staff set the fee of an unlisted area (null = still to be confirmed)
 );
 
 CREATE TABLE order_restaurants (
@@ -448,7 +456,7 @@ CREATE INDEX ON notifications (user_id, is_read);
 COMMENT ON TABLE users IS 'One account for all roles: customer, rider, operator, admin (owner).';
 COMMENT ON TABLE rider_profiles IS 'Rider-only attributes. Exists only for users with role = rider.';
 COMMENT ON TABLE barangays IS 'Company price list: one delivery fee per customer barangay.';
-COMMENT ON TABLE customer_addresses IS 'Saved delivery addresses. City comes from the barangay.';
+COMMENT ON TABLE customer_addresses IS 'Saved delivery addresses. City comes from the barangay; a barangay not on the price list is typed (other_barangay, other_city) and staff set the fee per order.';
 COMMENT ON TABLE restaurants IS 'Partner restaurants. Managed by operators (restaurants do not log in). fulfillment_type: to_buy = the rider orders and pays at the store; to_pickup = Sonic sends the order by Messenger (messenger_link) and the rider picks it up.';
 COMMENT ON TABLE restaurant_hours IS 'Weekly opening schedule.';
 COMMENT ON TABLE cuisine_types IS 'Lookup: Fast food, Filipino, Drinks, etc.';
@@ -460,7 +468,7 @@ COMMENT ON TABLE cart_items IS 'Customer cart. Primary store = restaurant of the
 COMMENT ON TABLE rate_settings IS 'Configurable rates with history. The latest effective row applies to new orders and deliveries.';
 COMMENT ON TABLE gas_allowance_tiers IS 'Gas allowance by barangay delivery fee range (extra-store fees excluded).';
 COMMENT ON TABLE deduction_types IS 'Rider deductions: Operator fee (per delivery), Box rent (per shift), Rider savings (per shift).';
-COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants. received_at: the customer confirmed receipt; until then the rider (or staff) may undo delivered.';
+COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants. received_at: the customer confirmed receipt; until then the rider (or staff) may undo delivered. unlisted_area: the barangay was typed, so base_delivery_fee is 0 until staff set it (fee_set_at); COD only.';
 COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores. fulfillment_type is copied from the store at checkout; sent_to_store_at/_by record the Messenger hand-off (to_pickup only). Order type is calculated: any to_pickup store makes the whole order to_pickup.';
 COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price.';
 COMMENT ON TABLE order_status_history IS 'Every status change: which status, when, and who.';

@@ -111,6 +111,7 @@ export default function OrderCard({ entry, onReorder }) {
               }`}
             >
               {formatMoney(total)}
+              {order.unlisted_area && !order.fee_set_at && !isCancelled && <span className="text-small font-semibold"> + fee</span>}
             </span>
           </div>
           {isDelivered && rating !== null && (

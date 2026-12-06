@@ -24,10 +24,11 @@ import {
 } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
+import Input from '@shared/components/Input'
 import EmptyState from '@shared/components/EmptyState'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
-import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, undoOrderByStaff } from '@api'
+import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
@@ -67,6 +68,8 @@ export default function OrderDetails() {
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
+  const [feeInput, setFeeInput] = useState('') // delivery fee typed for an unlisted barangay
+  const [feeError, setFeeError] = useState('')
   const [rejectError, setRejectError] = useState('')
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
@@ -102,6 +105,9 @@ export default function OrderDetails() {
   // A to-pickup order can be marked preparing only after every to-pickup store was sent the order.
   const unsentStores = stores.filter((s) => s.fulfillment_type === 'to_pickup' && !s.sent_to_store_at)
   const mustSendFirst = next === 'preparing' && unsentStores.length > 0
+  // The customer typed a barangay that is not on the price list: staff set the fee before confirming.
+  const feeEditable = order.unlisted_area && status === 'pending'
+  const mustSetFee = order.unlisted_area && !order.fee_set_at && status === 'pending'
   // Shown as "Auto-assigned to ..." when the system picked the current rider (history remark from the API)
   const autoAssigned =
     currentAssignment && history.some((h) => h.remarks === `Rider auto-assigned: ${currentAssignment.rider_name}`)
@@ -128,6 +134,26 @@ export default function OrderDetails() {
     setBusy(false)
     const confirmedText = toBuy && next === 'confirmed' ? 'Order confirmed. A free rider is assigned automatically.' : `Order marked as ${ORDER_STATUS_LABELS[next].toLowerCase()}`
     showToast(result.error ? errorText(result, result.message || 'This order cannot be updated right now.') : confirmedText)
+    reload()
+  }
+
+  async function handleSetFee(e) {
+    e.preventDefault()
+    const fee = Number(feeInput)
+    if (feeInput === '' || !(fee >= 0)) {
+      setFeeError('Enter the delivery fee, e.g. 60.')
+      return
+    }
+    setBusy(true)
+    const result = await setDeliveryFee(order.order_id, Math.round(fee * 100) / 100)
+    setBusy(false)
+    if (result.error) {
+      setFeeError(errorText(result, result.message || 'The fee can only be set while the order is pending.'))
+      return
+    }
+    setFeeInput('')
+    setFeeError('')
+    showToast(`Delivery fee set to ${formatMoney(result.order.base_delivery_fee)}. The customer was told.`)
     reload()
   }
 
@@ -245,11 +271,16 @@ export default function OrderDetails() {
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           {next && (
-            <Button onClick={handleNext} disabled={busy || mustSendFirst} title={mustSendFirst ? 'Send the order to every store first' : undefined}>
+            <Button
+              onClick={handleNext}
+              disabled={busy || mustSendFirst || mustSetFee}
+              title={mustSendFirst ? 'Send the order to every store first' : mustSetFee ? 'Set the delivery fee first' : undefined}
+            >
               <CheckCircle2 className="size-5" aria-hidden="true" />
               {NEXT_LABELS[next]}
             </Button>
           )}
+          {mustSetFee && <p className="w-full text-small text-sonic-muted">Set the delivery fee first (below).</p>}
           {mustSendFirst && (
             <p className="w-full text-small text-sonic-muted">Send the order to {unsentStores.map((s) => s.name).join(' and ')} first.</p>
           )}
@@ -285,6 +316,50 @@ export default function OrderDetails() {
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[1fr_380px] xl:items-start">
         {/* ---- Left: stores, money, history ---- */}
         <div className="flex flex-col gap-5">
+          {feeEditable && (
+            <section aria-labelledby="fee-title" className={`${card} flex flex-col gap-3 ring-1 ring-amber-500/40 print:hidden`}>
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h2 id="fee-title" className="font-display text-h3 font-semibold">
+                    Delivery fee to {order.dropoff_barangay}, {order.dropoff_city}
+                  </h2>
+                  <p className="text-small text-sonic-muted">
+                    The customer typed this barangay: it is not on the price list. Set the fee before confirming (cash on
+                    delivery). If Sonic doesn't deliver there, reject the order instead.
+                  </p>
+                  {order.fee_set_at && (
+                    <p className="mt-1 text-small font-semibold text-green-700">
+                      Set: {formatMoney(order.base_delivery_fee)}. You can change it until you confirm.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <form onSubmit={handleSetFee} noValidate className="flex flex-wrap items-start gap-2">
+                <div className="min-w-40 flex-1">
+                  <Input
+                    label="Delivery fee"
+                    id="delivery_fee"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    prefix="₱"
+                    placeholder="e.g. 60"
+                    value={feeInput}
+                    onChange={(e) => {
+                      setFeeInput(e.target.value)
+                      setFeeError('')
+                    }}
+                    error={feeError}
+                  />
+                </div>
+                <Button type="submit" disabled={busy} className="mt-7">
+                  {order.fee_set_at ? 'Change fee' : 'Set fee'}
+                </Button>
+              </form>
+            </section>
+          )}
           {order.fulfillment_type === 'to_pickup' && ASSIGNABLE.includes(status) && (
             <SendToStore orderId={order.order_id} refreshKey={refreshKey} onSent={reload} showToast={showToast} />
           )}
@@ -344,7 +419,7 @@ export default function OrderDetails() {
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-sonic-muted">Delivery fee ({order.dropoff_barangay})</dt>
-                <dd>{formatMoney(order.base_delivery_fee)}</dd>
+                <dd>{mustSetFee ? 'Not set yet' : formatMoney(order.base_delivery_fee)}</dd>
               </div>
               {extraFees > 0 && (
                 <div className="flex justify-between gap-3">

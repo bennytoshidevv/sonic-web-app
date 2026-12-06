@@ -194,15 +194,24 @@ export function readLines(lines) {
 export async function placeOrder({ customerId, addressId, lines, paymentMethod, orderNotes }) {
   return withTransaction(async (db) => {
     // 1. The delivery address must be one of the customer's own saved addresses.
+    //    A barangay typed by the customer (not on the price list) has no fee yet: the order starts with a ₱0.00
+    //    delivery fee and unlisted_area = true, and staff set the fee before confirming (POST /staff/orders/:id/delivery-fee).
+    //    Online payment needs the exact amount up front, so these orders are cash on delivery only.
     const { rows: addressRows } = await db.query(
-      `SELECT a.street_address, a.landmark, b.barangay_name, b.city_municipality, b.delivery_fee, b.is_active AS barangay_active
-         FROM customer_addresses a JOIN barangays b ON b.barangay_id = a.barangay_id
+      `SELECT a.street_address, a.landmark, a.barangay_id IS NULL AS unlisted,
+              COALESCE(b.barangay_name, a.other_barangay) AS barangay_name,
+              COALESCE(b.city_municipality, a.other_city) AS city_municipality,
+              COALESCE(b.delivery_fee, 0) AS delivery_fee, COALESCE(b.is_active, true) AS barangay_active
+         FROM customer_addresses a LEFT JOIN barangays b ON b.barangay_id = a.barangay_id
         WHERE a.address_id = $1 AND a.user_id = $2 AND a.is_active`,
       [addressId, customerId],
     )
     const address = addressRows[0]
     if (!address) throw badRequest('invalid_address', 'Choose one of your saved addresses')
     if (!address.barangay_active) throw badRequest('invalid_address', 'Sonic does not deliver to this barangay right now')
+    if (address.unlisted && paymentMethod !== 'cod') {
+      throw badRequest('cod_only', 'Your barangay is not on our price list yet, so pay cash on delivery: Sonic confirms the delivery fee first')
+    }
 
     // 2. Check every item again right now (the cart page may be old): it must exist, be active and not
     //    sold out, and its restaurant must be active and open. FOR SHARE keeps an operator from marking an
@@ -245,11 +254,11 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const orderNumber = `SSD-${idRows[0].day}-${orderId}`
     const { rows: orderRows } = await db.query(
       `INSERT INTO customer_orders (order_id, order_number, customer_id, base_delivery_fee, order_notes,
-                                    dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                                    dropoff_street, dropoff_barangay, dropoff_city, dropoff_landmark, unlisted_area)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *`,
       [orderId, orderNumber, customerId, address.delivery_fee, orderNotes, address.street_address, address.barangay_name,
-        address.city_municipality, address.landmark],
+        address.city_municipality, address.landmark, address.unlisted],
     )
 
     // Each store's fulfillment_type is copied (snapshot), so changing the store's type later never
@@ -283,7 +292,9 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     await notifyStaff(db, {
       order_id: orderId,
       type: 'new_order',
-      message: `New order ${orderNumber} from ${firstName(customer[0].full_name)} – ${formatMoney(total)}, ${PAYMENT_METHOD_NAMES[paymentMethod]}, ${stores}`,
+      message: address.unlisted
+        ? `New order ${orderNumber} from ${firstName(customer[0].full_name)} to ${address.barangay_name} (not on the price list): set the delivery fee before confirming`
+        : `New order ${orderNumber} from ${firstName(customer[0].full_name)} – ${formatMoney(total)}, ${PAYMENT_METHOD_NAMES[paymentMethod]}, ${stores}`,
     })
 
     return orderRows[0]

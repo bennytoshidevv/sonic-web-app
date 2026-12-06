@@ -60,6 +60,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run db:migrate:v8` (run once). A reset instead rebuilds everything and erases the data.
 - `db/migrations/order-received.sql` – adds `customer_orders.received_at` (the customer's "Yes, I got it", used by
   undo) to a database with data: `npm run db:migrate:received` (run once; already done on the team's Supabase).
+- `db/migrations/unlisted-area.sql` – addresses with a typed barangay that is not on the price list (`other_barangay`,
+  `other_city`) and the order's `unlisted_area` / `fee_set_at`: `npm run db:migrate:unlisted` (run once; done on Supabase).
 - `db/start-data.js` + `scripts/seed-start.js` – the blank start (real starting data, ids from SERIAL, one transaction).
 - `scripts/reset.js` – schema + seed with the safety check; `scripts/test.js` – `npm test` on the test database.
 - `scripts/seed.js` – the **demo and test** data only, loaded straight from the frontend's `frontend/src/mock/mock.js`,
@@ -97,13 +99,13 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/restaurants/:id/favorite` | customer | → `{ favorite }` for the logged-in customer (`isFavoriteRestaurant`) |
 | PUT | `/api/restaurants/:id/favorite` | customer | `{ liked: true|false }` → `{ ok }`; errors `invalid_liked`, 404 for a disabled restaurant (`setFavoriteRestaurant`) |
 | **Customer addresses** (module 2) | | | Own addresses only; someone else's address → 404 `not_found` |
-| GET | `/api/addresses` | customer | → my active addresses with `barangay_name`, `city_municipality`, `delivery_fee` (`getCustomerAddresses`) |
-| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }` → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `too_long` (`addCustomerAddress`) |
+| GET | `/api/addresses` | customer | → my active addresses with `barangay_name`, `city_municipality`, `delivery_fee`, `unlisted` (a typed barangay: `delivery_fee` null) (`getCustomerAddresses`) |
+| POST | `/api/addresses` | customer | `{ label, barangay_id, street_address, landmark, is_default }`, or `barangay_id: null` with `other_barangay` + `other_city` when the barangay is not on the price list → the new address (first one becomes default); errors `missing_fields`, `invalid_barangay`, `too_long` (`addCustomerAddress`) |
 | PUT | `/api/addresses/:id` | customer | same body → `{ ok }` (`updateCustomerAddress`) |
 | PUT | `/api/addresses/:id/default` | customer | → `{ ok }` (`setDefaultAddress`) |
 | DELETE | `/api/addresses/:id` | customer | → `{ ok }`; soft delete, the oldest remaining address becomes default (`deleteCustomerAddress`) |
 | **Customer orders + reviews** (module 3) | | | Own orders only; someone else's order → 404 `not_found` |
-| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity }], payment_method, order_notes }` → `{ order }`. Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item`, `invalid_payment_method`, `invalid_address` (`placeOrder`) |
+| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity }], payment_method, order_notes }` → `{ order }`. Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item`, `invalid_payment_method`, `invalid_address`, 400 `cod_only` (an unlisted barangay: the order starts with `unlisted_area`, a ₱0.00 fee to be set by staff, COD only) (`placeOrder`) |
 | GET | `/api/orders` | customer | → my orders, newest first: `[{ order, stores, history, payment, rider, reviews }]` (`getCustomerOrders`) |
 | GET | `/api/orders/:id` | customer | → `{ order, stores, history, payment, rider }` (`getOrderDetails`) |
 | POST | `/api/orders/:id/cancel` | customer | `{ reason }` → `{ order }`; only while `pending`, else 409 `not_cancellable`. A paid online payment gets a pending `refunds` row (`cancelOrder`) |
@@ -117,6 +119,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/staff/orders/:id` | operator, admin | → one order, same shape; 404 `not_found` (`getOrderForStaff`) |
 | POST | `/api/staff/orders/:id/advance` | operator, admin | → `{ order }`: pending → confirmed → preparing → ready_for_pickup; else 409 `not_allowed`, or 409 `payment_required` when confirming an unpaid online order. **To buy:** staff only confirm (later steps 409 `not_allowed`); confirming auto-assigns a free rider in the same transaction. **To pickup:** preparing only after every to-pickup store is marked sent, else 409 `not_sent_to_store` ("Send the order to <store> first"). Notifies the customer (`advanceOrderByStaff`) |
 | POST | `/api/staff/orders/:id/reject` | operator, admin | `{ reason }` → `{ order }`; until ready_for_pickup (409 `not_allowed`), 400 `reason_required`. Ends the assignment (rider freed), pending refund if paid online, notifies customer + rider (`rejectOrderByStaff`) |
+| POST | `/api/staff/orders/:id/delivery-fee` | operator, admin | `{ delivery_fee }` → `{ order }`: the fee of an order to an unlisted barangay, while pending (can be changed until confirmed; confirming before it is set → 409 `fee_required` on `/advance`). The COD payment amount follows the new total; audit log; tells the customer. 409 `not_allowed` (listed barangay or not pending), 400 `invalid` (`setDeliveryFee`) |
 | POST | `/api/staff/orders/:id/undo` | operator, admin | → `{ order }`: steps back after a misclick: preparing → confirmed, ready_for_pickup → preparing, delivered → on_the_way (puts back COD payment, the rider's pay and per-delivery deductions; the rider is busy again). Confirmed can't be undone. 409 `nothing_to_undo`, `already_received` (customer confirmed), `shift_closed` (the rider's shift ended). History remark `Undo: <step>` (`undoOrderByStaff`) |
 | POST | `/api/staff/orders/:id/assign` | operator, admin | `{ rider_id }` → `{ ok }`; 409 `not_assignable` (not confirmed yet / picked up), 409 `rider_unavailable`. Reassigning ends the old assignment. Notifies the rider. Works for to-buy and to-pickup orders (`assignRider`) |
 | GET | `/api/staff/orders/:id/store-messages` | operator, admin | → `[{ restaurant_id, name, messenger_link, message, sent_to_store_at, sent_by_name }]`, one per to-pickup store; `message` is the text to paste in Messenger (that store's items, notes, rider or "to follow"; no customer phone or address); 404 `not_found` (`getStoreMessages`) |
@@ -280,6 +283,7 @@ Opening an order (customer, staff or rider details page) marks my notifications 
 | 23 | Customer: "not received yet" | The delivering rider + staff | SSD-…: The customer says they have NOT received it yet. If "Delivered" was a mistake, undo it. |
 | 24 | Customer: received | The delivering rider | SSD-…: The customer confirmed they received it. |
 | 25 | Undo of a step | Customer (the status again); staff when the rider undoes delivered; the rider when staff undo it | SSD-…: staff undid "Delivered". It is your delivery again (on the way). |
+| 26 | Order to an unlisted barangay / its fee set | Staff (new order: set the fee) / the customer | SSD-…: Delivery fee to Tara: ₱60.00. New total ₱245.00. |
 
 The customer hears about the rider on **accept**, not on assignment, so a dispatch that is rejected (or auto-assigned to
 someone else) never tells the customer a wrong name. A rider account created by staff gets no notification (the staff

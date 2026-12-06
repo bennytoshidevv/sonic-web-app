@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Home, Landmark, MapPin, Save } from 'lucide-react'
+import { Building2, Home, Info, Landmark, MapPin, Save } from 'lucide-react'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import Input from '@shared/components/Input'
@@ -8,16 +8,21 @@ import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 
 const LABELS = ['Home', 'Work', 'Other']
+const NOT_LISTED = 'other' // the barangay select's value for "My barangay isn't listed"
 
 // Form for adding or editing a customer_addresses row. The barangay decides the delivery fee,
-// so it is shown as soon as one is picked.
+// so it is shown as soon as one is picked. A customer whose barangay is not on the price list picks
+// "My barangay isn't listed" and types it (with the town): Sonic then sets the fee of each order to it.
 //   initial:     values of the address being edited (leave out to add a new one)
 //   showDefault: show the "Set as default address" switch
-// onSave receives { label, barangay_id, street_address, landmark, is_default }, and returns { error } when it was not saved.
+// onSave receives { label, barangay_id (null when typed), other_barangay, other_city, street_address, landmark,
+// is_default }, and returns { error } when it was not saved.
 export default function AddressForm({ barangays, initial, showDefault = false, onSave, onCancel }) {
   const [form, setForm] = useState({
     label: initial?.label || 'Home',
-    barangay_id: initial ? String(initial.barangay_id) : '',
+    barangay_id: initial ? (initial.barangay_id ? String(initial.barangay_id) : NOT_LISTED) : '',
+    other_barangay: initial?.other_barangay || '',
+    other_city: initial?.other_city || 'Sipocot',
     street_address: initial?.street_address || '',
     landmark: initial?.landmark || '',
     is_default: initial?.is_default || false,
@@ -26,6 +31,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
   const [saving, setSaving] = useState(false)
 
   const barangay = barangays.find((b) => b.barangay_id === Number(form.barangay_id))
+  const notListed = form.barangay_id === NOT_LISTED
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -37,6 +43,8 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     e.preventDefault()
     const found = {}
     if (!form.barangay_id) found.barangay_id = 'Please choose your barangay.'
+    if (notListed && !form.other_barangay.trim()) found.other_barangay = 'Please type your barangay.'
+    if (notListed && !form.other_city.trim()) found.other_city = 'Please type your town or city.'
     if (!form.street_address.trim()) found.street_address = 'Street address is required.'
     setErrors(found)
     if (Object.keys(found).length > 0) return
@@ -44,7 +52,9 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     setSaving(true)
     const result = await onSave({
       label: form.label,
-      barangay_id: Number(form.barangay_id),
+      barangay_id: notListed ? null : Number(form.barangay_id),
+      other_barangay: notListed ? form.other_barangay.trim() : null,
+      other_city: notListed ? form.other_city.trim() : null,
       street_address: form.street_address.trim(),
       landmark: form.landmark.trim() || null,
       is_default: form.is_default,
@@ -83,12 +93,49 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
             {b.barangay_name}, {b.city_municipality} — {formatMoney(b.delivery_fee)} fee
           </option>
         ))}
+        <option value={NOT_LISTED}>My barangay isn't listed — type it below</option>
       </Select>
       {barangay && (
         <p className="-mt-2 text-small text-sonic-muted">
           Delivery fee to {barangay.barangay_name}:{' '}
           <span className="font-display font-bold text-sonic-blue">{formatMoney(barangay.delivery_fee)}</span>
         </p>
+      )}
+
+      {notListed && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Your barangay"
+              id="other_barangay"
+              icon={MapPin}
+              placeholder="e.g. Barangay Tara"
+              required
+              maxLength={100}
+              value={form.other_barangay}
+              onChange={handleChange}
+              error={errors.other_barangay}
+            />
+            <Input
+              label="Town / city"
+              id="other_city"
+              icon={Building2}
+              placeholder="e.g. Sipocot"
+              required
+              maxLength={100}
+              value={form.other_city}
+              onChange={handleChange}
+              error={errors.other_city}
+            />
+          </div>
+          <p className="-mt-2 flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">
+            <Info className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
+            <span>
+              Sonic will tell you the delivery fee before your order is confirmed. Orders to this address are paid with cash
+              on delivery.
+            </span>
+          </p>
+        </>
       )}
 
       <Input
@@ -106,8 +153,8 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         label="Landmark"
         id="landmark"
         icon={Landmark}
-        placeholder="e.g. Beside the blue sari-sari store"
-        hint="Optional, but it helps the rider find you."
+        placeholder="e.g. Across the church, beside the 7-Eleven"
+        hint="A well-known place or establishment near you, so the rider finds you faster. Optional."
         value={form.landmark}
         onChange={handleChange}
       />

@@ -306,6 +306,12 @@ export default function LiveOrders() {
                           <div className="mt-1">
                             <FulfillmentBadge order={order} />
                           </div>
+                          {order.unlisted_area && !order.fee_set_at && order.order_status === 'pending' && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-caption font-semibold text-amber-700">
+                              <AlertCircle className="size-3" aria-hidden="true" />
+                              Set delivery fee
+                            </span>
+                          )}
                           {urgent && (
                             <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold text-red-600">
                               <AlertCircle className="size-3" aria-hidden="true" />
@@ -322,7 +328,10 @@ export default function LiveOrders() {
                           {e.stores.length > 1 && <p className="text-caption text-sonic-muted">+{e.stores.length - 1} more store</p>}
                         </td>
                         <td className="px-4 py-3 align-top">{order.dropoff_barangay}</td>
-                        <td className="px-4 py-3 align-top font-display font-semibold">{formatMoney(totalOf(e))}</td>
+                        <td className="px-4 py-3 align-top font-display font-semibold">
+                          {formatMoney(totalOf(e))}
+                          {order.unlisted_area && !order.fee_set_at && <span className="block text-caption font-normal text-sonic-muted">+ fee</span>}
+                        </td>
                         <td className="px-4 py-3 align-top">
                           <p>{e.payment ? PAYMENT_METHOD_LABELS[e.payment.payment_method] : '—'}</p>
                           <p className={`text-caption ${e.payment?.payment_status === 'paid' ? 'text-green-700' : 'text-sonic-muted'}`}>

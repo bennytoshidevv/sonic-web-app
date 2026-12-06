@@ -525,19 +525,23 @@ export async function getCuisineTypes() {
   return cuisine_types
 }
 
+// An address with its barangay name, city and delivery fee. A barangay that is not on the price list was typed by
+// the customer (barangay_id null, other_barangay + other_city): then unlisted = true and delivery_fee = null, because
+// staff set the fee of each order to it before confirming (setDeliveryFee).
+function addressView(a) {
+  const barangay = barangays.find((b) => b.barangay_id === a.barangay_id)
+  return {
+    ...a,
+    barangay_name: barangay ? barangay.barangay_name : a.other_barangay,
+    city_municipality: barangay ? barangay.city_municipality : a.other_city,
+    delivery_fee: barangay ? barangay.delivery_fee : null,
+    unlisted: !barangay,
+  }
+}
+
 // A customer's saved addresses, each with its barangay name and delivery fee.
 export async function getCustomerAddresses(user_id) {
-  return customer_addresses
-    .filter((a) => a.user_id === user_id && a.is_active)
-    .map((a) => {
-      const barangay = barangays.find((b) => b.barangay_id === a.barangay_id)
-      return {
-        ...a,
-        barangay_name: barangay.barangay_name,
-        city_municipality: barangay.city_municipality,
-        delivery_fee: barangay.delivery_fee,
-      }
-    })
+  return customer_addresses.filter((a) => a.user_id === user_id && a.is_active).map(addressView)
 }
 
 // Current data for the items in a cart: each menu item with its restaurant's status, so the cart
@@ -689,13 +693,16 @@ export async function getBarangays() {
 
 // Saves a new address for a customer. The first address becomes the default.
 // Returns the address with its barangay name, city and delivery fee (like getCustomerAddresses).
-export async function addCustomerAddress({ user_id, barangay_id, label, street_address, landmark, is_default = false }) {
+// Either barangay_id (from the price list), or barangay_id = null with the typed other_barangay and other_city.
+export async function addCustomerAddress({ user_id, barangay_id, other_barangay = null, other_city = null, label, street_address, landmark, is_default = false }) {
   const isFirst = !customer_addresses.some((a) => a.user_id === user_id && a.is_active)
   if (is_default) clearDefaultAddress(user_id)
   const address = {
     address_id: customer_addresses.length + 1,
     user_id,
-    barangay_id,
+    barangay_id: barangay_id ?? null,
+    other_barangay: barangay_id ? null : other_barangay,
+    other_city: barangay_id ? null : other_city,
     label,
     street_address,
     landmark,
@@ -703,13 +710,7 @@ export async function addCustomerAddress({ user_id, barangay_id, label, street_a
     is_active: true,
   }
   customer_addresses.push(address)
-  const barangay = barangays.find((b) => b.barangay_id === barangay_id)
-  return {
-    ...address,
-    barangay_name: barangay.barangay_name,
-    city_municipality: barangay.city_municipality,
-    delivery_fee: barangay.delivery_fee,
-  }
+  return addressView(address)
 }
 
 // Places an order: one customer_orders row with an address snapshot, one order_restaurants row per
@@ -717,8 +718,12 @@ export async function addCustomerAddress({ user_id, barangay_id, label, street_a
 // fulfillment_type), the order_items with
 // frozen name and price, the first order_status_history row and a pending payment.
 // Like the real API, it checks again that every item can still be ordered.
-// Returns { order } or { error: 'unavailable' }.
+// An address whose barangay is not on the price list (address.unlisted): the order starts with a ₱0.00 delivery fee
+// and unlisted_area = true; staff set the fee before confirming (setDeliveryFee). Cash on delivery only, because
+// online payment needs the exact amount first.
+// Returns { order } or { error: 'unavailable' | 'cod_only' }.
 export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount }) {
+  if (address.unlisted && payment_method !== 'cod') return { error: 'cod_only' }
   for (const line of lines) {
     const item = menu_items.find((i) => i.item_id === line.item_id)
     const category = item && menu_categories.find((c) => c.menu_category_id === item.menu_category_id)
@@ -738,7 +743,7 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     order_number: `SSD-${datePart}-${order_id}`,
     customer_id,
     order_status: 'pending',
-    base_delivery_fee: address.delivery_fee,
+    base_delivery_fee: address.unlisted ? 0 : address.delivery_fee,
     order_notes: order_notes || null,
     dropoff_street: address.street_address,
     dropoff_barangay: address.barangay_name,
@@ -746,6 +751,9 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     dropoff_landmark: address.landmark || null,
     cancellation_reason: null,
     placed_at: now.toISOString(),
+    received_at: null,
+    unlisted_area: Boolean(address.unlisted),
+    fee_set_at: null,
   }
   customer_orders.push(order)
 
@@ -991,11 +999,19 @@ function findOwnAddress(user_id, address_id) {
   return customer_addresses.find((a) => a.address_id === address_id && a.user_id === user_id && a.is_active)
 }
 
-export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, street_address, landmark, is_default }) {
+export async function updateCustomerAddress(user_id, address_id, { label, barangay_id, other_barangay = null, other_city = null, street_address, landmark, is_default }) {
   const address = findOwnAddress(user_id, address_id)
   if (!address) return { error: 'not_found' }
   if (is_default) clearDefaultAddress(user_id)
-  Object.assign(address, { label, barangay_id, street_address, landmark, is_default: is_default || address.is_default })
+  Object.assign(address, {
+    label,
+    barangay_id: barangay_id ?? null,
+    other_barangay: barangay_id ? null : other_barangay,
+    other_city: barangay_id ? null : other_city,
+    street_address,
+    landmark,
+    is_default: is_default || address.is_default,
+  })
   return { ok: true }
 }
 
@@ -1939,6 +1955,7 @@ export async function advanceOrderByStaff(staff_id, order_id) {
   const order = customer_orders.find((o) => o.order_id === order_id)
   const next = order && STAFF_NEXT_STATUS[order.order_status]
   if (!next) return { error: 'not_allowed' }
+  if (next === 'confirmed' && order.unlisted_area && !order.fee_set_at) return { error: 'fee_required' }
   const stores = order_restaurants.filter((r) => r.order_id === order_id)
   if (next !== 'confirmed' && orderFulfillmentType(stores) === 'to_buy') return { error: 'not_allowed' }
   if (next === 'preparing' && stores.some((r) => r.fulfillment_type === 'to_pickup' && !r.sent_to_store_at)) {
@@ -1946,6 +1963,23 @@ export async function advanceOrderByStaff(staff_id, order_id) {
   }
   order.order_status = next
   addHistory(order_id, next, staff_id)
+  return { order: { ...order } }
+}
+
+// An order to a barangay that is not on the price list (unlisted_area): staff set its delivery fee while it is still
+// pending (it may be changed again until confirmed). The COD payment amount follows the new total, and the customer
+// is told the fee and the new total. If Sonic doesn't deliver there, staff reject the order instead.
+// Returns { order } or { error: 'not_allowed' | 'invalid' }.
+export async function setDeliveryFee(staff_id, order_id, delivery_fee) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  if (!order || !order.unlisted_area || order.order_status !== 'pending') return { error: 'not_allowed' }
+  if (!(delivery_fee >= 0)) return { error: 'invalid' }
+  order.base_delivery_fee = delivery_fee
+  order.fee_set_at = localDateTime(new Date())
+  const items = order_items.filter((i) => i.order_id === order_id)
+  const total = orderTotal(orderItemsSubtotal(items), delivery_fee, orderExtraStoreFees(order_restaurants.filter((r) => r.order_id === order_id)))
+  const payment = payments.filter((p) => p.order_id === order_id).pop()
+  if (payment) payment.amount = total
   return { order: { ...order } }
 }
 

@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { formatMoney, markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
-import { optionalText, toId } from '../../utils/validate.js'
+import { checkMoney, optionalText, toId } from '../../utils/validate.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { getRidersOverview } from '../rider/rider.service.js'
@@ -95,6 +95,9 @@ router.post('/orders/:id/advance', async (req, res) => {
       throw conflict('not_allowed', 'The rider buys a to-buy order at the store, so only the rider moves it forward')
     }
     if (current.order_status === 'pending') await checkOnlinePaid(db, orderId)
+    if (current.order_status === 'pending' && current.unlisted_area && !current.fee_set_at) {
+      throw conflict('fee_required', 'Set the delivery fee first: the customer typed a barangay that is not on the price list')
+    }
     if (next === 'preparing') {
       const unsent = await unsentStores(db, orderId)
       if (unsent.length) throw conflict('not_sent_to_store', `Send the order to ${unsent.join(' and ')} first`)
@@ -110,6 +113,53 @@ router.post('/orders/:id/advance', async (req, res) => {
       const unsent = await unsentStores(db, orderId)
       await notifyStaff(db, { order_id: orderId, type: 'store', message: `Send ${rows[0].order_number} to ${unsent.join(' and ')} on Messenger.`, excludeUserId: req.user.user_id })
     }
+    return rows[0]
+  })
+  res.json({ order })
+})
+
+// POST /api/staff/orders/:id/delivery-fee  { delivery_fee } -> { order } (setDeliveryFee)
+// For an order to a barangay that is not on the price list (unlisted_area): staff set its delivery fee while the
+// order is still pending (it can be changed again until confirmed). The COD payment amount follows the new total,
+// and the customer is told the fee and the new total (they may still cancel while it is pending).
+// If Sonic doesn't deliver there, staff reject the order instead (reason: out of coverage).
+router.post('/orders/:id/delivery-fee', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const fee = checkMoney(req.body?.delivery_fee, 'Delivery fee')
+  const order = await withTransaction(async (db) => {
+    const current = await lockOrder(db, orderId)
+    if (!current.unlisted_area) throw conflict('not_allowed', 'This barangay is on the price list: its fee comes from Settings')
+    if (current.order_status !== 'pending') throw conflict('not_allowed', 'The fee can only be set before the order is confirmed')
+
+    const { rows } = await db.query(
+      'UPDATE customer_orders SET base_delivery_fee = $2, fee_set_at = now() WHERE order_id = $1 RETURNING *',
+      [orderId, fee],
+    )
+    const { rows: totals } = await db.query(
+      `SELECT (SELECT COALESCE(sum(unit_price * quantity), 0) FROM order_items WHERE order_id = $1)
+             + (SELECT COALESCE(sum(extra_store_fee), 0) FROM order_restaurants WHERE order_id = $1) + $2 AS total`,
+      [orderId, fee],
+    )
+    const total = Number(totals[0].total)
+    await db.query(
+      `UPDATE payments SET amount = $2
+        WHERE payment_id = (SELECT payment_id FROM payments WHERE order_id = $1 ORDER BY payment_id DESC LIMIT 1)`,
+      [orderId, total],
+    )
+    await audit(db, {
+      user_id: req.user.user_id,
+      action: 'set_delivery_fee',
+      target_entity: 'customer_orders',
+      target_id: orderId,
+      old_value: { base_delivery_fee: current.base_delivery_fee, fee_set_at: current.fee_set_at },
+      new_value: { base_delivery_fee: fee },
+    })
+    await notify(db, {
+      user_id: current.customer_id,
+      order_id: orderId,
+      type: 'order_status',
+      message: `${current.order_number}: Delivery fee to ${current.dropoff_barangay}: ${formatMoney(fee)}. New total ${formatMoney(total)}.`,
+    })
     return rows[0]
   })
   res.json({ order })

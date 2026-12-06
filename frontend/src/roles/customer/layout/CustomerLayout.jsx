@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useMatch } from 'react-router-dom'
-import { ChevronDown, House, MapPin, ReceiptText, ShoppingBag, User } from 'lucide-react'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
+import { ChevronRight, House, MapPin, ReceiptText, ShoppingBag, User } from 'lucide-react'
 import logo from '@shared/assets/logo.jpg'
 import { useAuth } from '@shared/auth/AuthContext'
 import NotificationBell from '@shared/notifications/NotificationBell'
@@ -30,7 +30,7 @@ function NavIcon({ Icon, count, className }) {
 }
 
 // Shared layout for all customer pages. Handles the responsive behavior:
-// - Phone + tablet: sticky top bar (logo + "Deliver to" address picker), bottom navigation.
+// - Phone + tablet: sticky top bar (logo + "Deliver to" address, which opens the saved addresses), bottom navigation.
 // - Desktop (lg):   the navigation moves into the top bar and the bottom bar is hidden.
 // Content is centered with a max width so it does not stretch on wide screens.
 // The selected delivery address is passed to the pages with <Outlet context>.
@@ -106,31 +106,27 @@ export default function CustomerLayout() {
             ))}
           </nav>
 
-          {/* Delivery address picker (decides the delivery fee) and the notifications bell */}
+          {/* Delivery address (decides the delivery fee): opens the saved addresses on the Profile page, where the
+              customer adds, edits, removes them and picks the one to deliver to. Then the notifications bell. */}
           <div className="flex min-w-0 items-center gap-1">
-          {address ? (
-            <label className="relative flex min-h-11 min-w-0 items-center gap-1.5 rounded-full bg-white pr-8 pl-3 shadow-card focus-within:ring-2 focus-within:ring-sonic-blue/40">
-              <MapPin className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
-              <span className="shrink-0 text-small text-sonic-muted">Deliver to:</span>
-              <select
-                value={addressId}
-                onChange={(e) => setAddressId(Number(e.target.value))}
-                className="min-w-0 cursor-pointer appearance-none truncate bg-transparent text-small font-semibold text-sonic-ink outline-none"
-              >
-                {addresses.map((a) => (
-                  <option key={a.address_id} value={a.address_id}>
-                    {a.label} · {a.barangay_name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 size-4 text-sonic-muted" aria-hidden="true" />
-            </label>
-          ) : (
-            <span className="flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-small text-sonic-muted shadow-card">
-              <MapPin className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
-              No saved address
-            </span>
-          )}
+          <Link
+            to="/customer/profile#addresses"
+            aria-label={address ? `Deliver to ${address.label || 'address'}, ${address.barangay_name}. Manage addresses` : 'Add a delivery address'}
+            className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full bg-white pr-2 pl-3 shadow-card transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
+          >
+            <MapPin className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
+            {address ? (
+              <>
+                <span className="hidden shrink-0 text-small text-sonic-muted sm:inline">Deliver to:</span>
+                <span className="min-w-0 truncate text-small font-semibold text-sonic-ink">
+                  {address.label || 'Address'} · {address.barangay_name}
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-small font-semibold text-sonic-blue">Add address</span>
+            )}
+            <ChevronRight className="size-4 shrink-0 text-sonic-muted" aria-hidden="true" />
+          </Link>
           <NotificationBell />
           </div>
         </div>

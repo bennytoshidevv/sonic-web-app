@@ -13,17 +13,25 @@ const router = Router()
 router.use(requireAuth, requireRole('customer'))
 
 // An address with its barangay name, city and delivery fee (like the mock's getCustomerAddresses).
+// A barangay that is not on the price list was typed by the customer: then unlisted = true and delivery_fee = null
+// (staff set the fee of each order to it before confirming).
 const ADDRESS_WITH_BARANGAY = `
-  SELECT a.*, b.barangay_name, b.city_municipality, b.delivery_fee
+  SELECT a.*, COALESCE(b.barangay_name, a.other_barangay) AS barangay_name,
+         COALESCE(b.city_municipality, a.other_city) AS city_municipality,
+         b.delivery_fee, a.barangay_id IS NULL AS unlisted
     FROM customer_addresses a
-    JOIN barangays b ON b.barangay_id = a.barangay_id`
+    LEFT JOIN barangays b ON b.barangay_id = a.barangay_id`
 
-// Checks the form fields: { label, barangay_id, street_address, landmark, is_default }.
-// The city is not sent: it comes from the barangay.
+// Checks the form fields: { label, barangay_id, other_barangay, other_city, street_address, landmark, is_default }.
+// Either barangay_id (from the price list; the city comes from it), or, when the customer's barangay is not
+// listed, barangay_id = null with the typed other_barangay and other_city.
 function readAddressBody(body) {
+  const listed = body?.barangay_id !== null && body?.barangay_id !== undefined && body?.barangay_id !== ''
   return {
     label: optionalText(body?.label, 'Label', 50),
-    barangay_id: toId(body?.barangay_id, 'barangay'),
+    barangay_id: listed ? toId(body.barangay_id, 'barangay') : null,
+    other_barangay: listed ? null : requiredText(body?.other_barangay, 'Barangay', 100),
+    other_city: listed ? null : requiredText(body?.other_city, 'Town / city', 100),
     street_address: requiredText(body?.street_address, 'Street address', 255),
     landmark: optionalText(body?.landmark, 'Landmark', 255),
     is_default: body?.is_default === true,
@@ -33,7 +41,7 @@ function readAddressBody(body) {
 // New addresses must use a barangay Sonic still delivers to (hidden barangays can't be chosen).
 // An address that already uses a now-hidden barangay may keep it when other fields are edited.
 async function checkBarangay(db, barangayId, currentBarangayId = null) {
-  if (barangayId === currentBarangayId) return
+  if (barangayId === null || barangayId === currentBarangayId) return // typed (unlisted) barangay, or unchanged
   const { rows } = await db.query('SELECT 1 FROM barangays WHERE barangay_id = $1 AND is_active', [barangayId])
   if (!rows[0]) throw badRequest('invalid_barangay', 'Choose a barangay from the list')
 }
@@ -66,7 +74,8 @@ router.get('/', async (req, res) => {
   res.json(rows)
 })
 
-// POST /api/addresses  { label, barangay_id, street_address, landmark, is_default } -> the new address (addCustomerAddress)
+// POST /api/addresses  { label, barangay_id | null, other_barangay, other_city, street_address, landmark, is_default }
+//   -> the new address (addCustomerAddress)
 // The first address always becomes the default, so checkout has an address to start from.
 router.post('/', async (req, res) => {
   const data = readAddressBody(req.body)
@@ -79,9 +88,9 @@ router.post('/', async (req, res) => {
     const isFirst = rows.length === 0
     if (data.is_default) await clearDefault(db, userId)
     const inserted = await db.query(
-      `INSERT INTO customer_addresses (user_id, barangay_id, label, street_address, landmark, is_default)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING address_id`,
-      [userId, data.barangay_id, data.label, data.street_address, data.landmark, isFirst || data.is_default],
+      `INSERT INTO customer_addresses (user_id, barangay_id, other_barangay, other_city, label, street_address, landmark, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING address_id`,
+      [userId, data.barangay_id, data.other_barangay, data.other_city, data.label, data.street_address, data.landmark, isFirst || data.is_default],
     )
     return inserted.rows[0].address_id
   })
@@ -106,9 +115,10 @@ router.put('/:id', async (req, res) => {
     if (data.is_default) await clearDefault(db, userId)
     await db.query(
       `UPDATE customer_addresses
-          SET label = $1, barangay_id = $2, street_address = $3, landmark = $4, is_default = $5
-        WHERE address_id = $6`,
-      [data.label, data.barangay_id, data.street_address, data.landmark, data.is_default || address.is_default, addressId],
+          SET label = $1, barangay_id = $2, other_barangay = $3, other_city = $4, street_address = $5, landmark = $6, is_default = $7
+        WHERE address_id = $8`,
+      [data.label, data.barangay_id, data.other_barangay, data.other_city, data.street_address, data.landmark,
+        data.is_default || address.is_default, addressId],
     )
   })
   res.json({ ok: true })

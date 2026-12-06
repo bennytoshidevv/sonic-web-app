@@ -78,6 +78,10 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   ready and delivered (`backend/src/modules/rider/undo.service.js`). Delivered can be undone only until the customer
   confirms receipt (`customer_orders.received_at`, set by "Yes, I got it" or by rating) and while the rider's shift is open;
   undoing it puts back the COD payment, the pay snapshot and per-delivery deductions. Existing DB: `npm run db:migrate:received`.
+- Unlisted barangays: a customer may type a barangay that is not on the price list (`customer_addresses.other_barangay`,
+  `other_city`, `barangay_id` null; the API returns `unlisted: true`, `delivery_fee: null`). Its orders are COD only, start
+  with a ₱0.00 fee and `unlisted_area`; staff set the fee while pending (`/staff/orders/:id/delivery-fee`, `fee_set_at`)
+  and can't confirm before. Existing DB: `npm run db:migrate:unlisted`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

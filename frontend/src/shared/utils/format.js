@@ -5,6 +5,12 @@ export function formatMoney(amount) {
   return '₱' + Number(amount).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+// An address's delivery fee: "₱60.00", or "To be confirmed" for a barangay that is not on the price list
+// (delivery_fee null: Sonic sets the fee of the order before confirming it).
+export function formatDeliveryFee(fee) {
+  return fee === null || fee === undefined ? 'To be confirmed' : formatMoney(fee)
+}
+
 // "07:30:00" (MySQL TIME) → "7:30 AM"
 export function formatTime(time) {
   const [hours, minutes] = time.split(':').map(Number)

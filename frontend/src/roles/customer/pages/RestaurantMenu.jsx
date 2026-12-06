@@ -22,7 +22,7 @@ import {
 } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { averageRating } from '@shared/utils/calc'
-import { formatHoursRange, formatMoney, formatTodayHours } from '@shared/utils/format'
+import { formatDeliveryFee, formatHoursRange, formatMoney, formatTodayHours } from '@shared/utils/format'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const WEEK = [1, 2, 3, 4, 5, 6, 0] // show Monday first
@@ -320,7 +320,7 @@ export default function RestaurantMenu() {
                   <Bike className="mt-px size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
                   <span>
                     Delivery to {address.barangay_name}:{' '}
-                    <span className="font-display font-bold text-sonic-blue">{formatMoney(address.delivery_fee)}</span>
+                    <span className="font-display font-bold text-sonic-blue">{formatDeliveryFee(address.delivery_fee)}</span>
                   </span>
                 </li>
               )}

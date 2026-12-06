@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import {
   Bike,
   Briefcase,
@@ -41,7 +41,7 @@ import {
 } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { average, minutesBetween } from '@shared/utils/calc'
-import { formatMoney, formatPhoneNumber } from '@shared/utils/format'
+import { formatDeliveryFee, formatPhoneNumber } from '@shared/utils/format'
 import { isValidEmail, isValidPhMobile } from '@shared/utils/validate'
 
 const LABEL_ICONS = { Home: House, Work: Briefcase }
@@ -119,7 +119,9 @@ function ProfileForm({ user, onSave, onCancel }) {
 export default function Profile() {
   const navigate = useNavigate()
   const { user, signIn, signOut } = useAuth()
-  const { addresses, reloadAddresses } = useOutletContext() // from CustomerLayout
+  // From CustomerLayout: the saved addresses and the one the delivery fee uses ("Deliver to" in the top bar)
+  const { address: deliveryAddress, addresses, setAddressId, reloadAddresses } = useOutletContext()
+  const { hash } = useLocation()
 
   const [orders, setOrders] = useState(null)
   const [barangays, setBarangays] = useState([])
@@ -134,6 +136,11 @@ export default function Profile() {
   }, [user.user_id])
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+
+  // "Deliver to" in the top bar opens /customer/profile#addresses: scroll to the saved addresses.
+  useEffect(() => {
+    if (hash === '#addresses') document.getElementById('addresses')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [hash])
 
   function showToast(message) {
     setToast(message)
@@ -205,6 +212,11 @@ export default function Profile() {
     showToast(`${address.label || 'Address'} is now your default address`)
   }
 
+  function deliverHere(address) {
+    setAddressId(address.address_id)
+    showToast(`Delivering to ${address.label || 'this address'} · ${address.barangay_name}`)
+  }
+
   async function confirmDelete() {
     const result = await deleteCustomerAddress(selectedAddress.address_id)
     if (result.error) return showToast(errorText(result, 'Could not delete the address.'))
@@ -271,7 +283,7 @@ export default function Profile() {
       </section>
 
       {/* 2. Saved addresses */}
-      <section aria-labelledby="addresses-title" className="flex flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <section id="addresses" aria-labelledby="addresses-title" className="flex scroll-mt-20 flex-col gap-3 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <h2 id="addresses-title" className="font-display text-h3 font-bold">
@@ -291,10 +303,11 @@ export default function Profile() {
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           {sortedAddresses.map((address) => {
             const LabelIcon = LABEL_ICONS[address.label] || MapPin
+            const deliveringHere = deliveryAddress?.address_id === address.address_id
             return (
               <article
                 key={address.address_id}
-                className={`flex flex-col gap-3 rounded-xl bg-white p-4 shadow-card ${address.is_default ? 'ring-1 ring-sonic-blue/40' : ''}`}
+                className={`flex flex-col gap-3 rounded-xl bg-white p-4 shadow-card ${deliveringHere ? 'ring-2 ring-sonic-blue' : address.is_default ? 'ring-1 ring-sonic-blue/40' : ''}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -351,10 +364,26 @@ export default function Profile() {
                   )}
                 </div>
 
-                <p className="flex items-center gap-1.5 border-t border-sonic-border pt-2 text-small text-sonic-muted">
-                  <Bike className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
-                  Delivery fee: <span className="font-display font-bold text-sonic-blue">{formatMoney(address.delivery_fee)}</span>
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-sonic-border pt-2">
+                  <p className="flex items-center gap-1.5 text-small text-sonic-muted">
+                    <Bike className="size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
+                    Delivery fee: <span className="font-display font-bold text-sonic-blue">{formatDeliveryFee(address.delivery_fee)}</span>
+                  </p>
+                  {deliveringHere ? (
+                    <span className="flex items-center gap-1 rounded-full bg-sonic-blue px-2.5 py-1 text-caption font-semibold text-white">
+                      <MapPin className="size-3.5" aria-hidden="true" />
+                      Delivering here
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => deliverHere(address)}
+                      className="min-h-10 rounded-full border border-sonic-blue px-3 font-display text-caption font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
+                    >
+                      Deliver here
+                    </button>
+                  )}
+                </div>
               </article>
             )
           })}

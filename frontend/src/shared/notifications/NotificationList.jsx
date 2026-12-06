@@ -68,7 +68,7 @@ export function NotificationList({ items, onOpen }) {
                 <Icon className="size-4" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block text-small ${n.is_read ? 'text-sonic-ink' : 'font-semibold text-sonic-ink'}`}>{n.message}</span>
+                <span className={`block text-small break-words ${n.is_read ? 'text-sonic-ink' : 'font-semibold text-sonic-ink'}`}>{n.message}</span>
                 <span className="mt-0.5 block text-caption text-sonic-muted">{formatTimeAgo(n.created_at)}</span>
               </span>
               {!n.is_read && (
@@ -101,7 +101,7 @@ export function ReminderList({ reminders, onOpen }) {
               }`}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">{r.message}</span>
+              <span className="min-w-0 flex-1 break-words">{r.message}</span>
               <span className="flex shrink-0 items-center font-display font-semibold">
                 View
                 <ChevronRight className="size-4" aria-hidden="true" />

@@ -1,10 +1,15 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 // Dialog that slides up from the bottom on phones and shows as a centered box from tablet up.
 // Closes with the Escape key or by tapping the dark background.
 // icon: optional Lucide icon shown in a circle next to the title and description.
 // children: the action buttons, shown full width below.
 // wide: a wider dialog from tablet up (for bigger staff forms).
+//
+// It is drawn straight into <body> (a "portal"), not where it is written. Our top bars use a blur effect
+// (backdrop-blur), and CSS places "fixed" elements inside such a box relative to the box instead of the screen:
+// the notification sheet, opened from the bell in the top bar, was squeezed into the top bar on phones.
 export default function BottomSheet({ open, onClose, title, description, icon: Icon, wide = false, children }) {
   useEffect(() => {
     if (!open) return
@@ -17,7 +22,7 @@ export default function BottomSheet({ open, onClose, title, description, icon: I
 
   if (!open) return null
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-sonic-ink/50 md:items-center md:p-6" onClick={onClose}>
       <div
         role="dialog"
@@ -42,6 +47,7 @@ export default function BottomSheet({ open, onClose, title, description, icon: I
         </div>
         <div className="mt-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

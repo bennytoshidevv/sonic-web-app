@@ -19,8 +19,9 @@ export default function MenuItemCard({ item: single, sizes, quantity, canOrder, 
 
   return (
     <article className={`flex h-full flex-col overflow-hidden rounded-xl bg-white shadow-card ${soldOut ? 'opacity-65' : ''}`}>
-      {/* Photo (or a placeholder until staff add one), with the sold-out / in-cart badges on top of it */}
-      <div className={`relative aspect-4/3 bg-sonic-blue-50 ${soldOut ? 'grayscale' : ''}`}>
+      {/* Photo (or a placeholder until staff add one), with the sold-out / in-cart badges on top of it.
+          overflow-hidden keeps the frame exactly 4:3: without it a square photo pushes the frame into a square. */}
+      <div className={`relative aspect-4/3 overflow-hidden bg-sonic-blue-50 ${soldOut ? 'grayscale' : ''}`}>
         {item.photo_url ? (
           <img src={item.photo_url} alt={item.name} loading="lazy" className="size-full object-cover" />
         ) : (

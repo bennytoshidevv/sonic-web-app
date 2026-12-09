@@ -72,6 +72,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   then `npm run tag:variants` (preview) / `npm run tag:variants -- --apply` fills them from the names (done on Supabase).
 - `db/migrations/order-receiver.sql` – "Who will receive the order?": `receiver_name` / `receiver_contact` on orders:
   `npm run db:migrate:receiver` (done on Supabase).
+- `db/migrations/rider-location.sql` – "See rider's location": `rider_latitude` / `rider_longitude` / `rider_location_at` on deliveries:
+  `npm run db:migrate:rider-location` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/address-location.sql` – the exact GPS point ("Use my current location"): `latitude`/`longitude` on addresses and
   `dropoff_latitude`/`dropoff_longitude` on orders, plus `house_description` / `dropoff_house_description`:
   `npm run db:migrate:location` (done on Supabase)
@@ -151,6 +153,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | POST | `/api/rider/deliveries/:orderId/undo` | rider | → `{ order }`: undoes my latest step: on_the_way → picked_up, picked_up → the status before pickup, delivered → on_the_way (same reversal as the staff undo), only until the customer confirms receipt and while my shift is open. 404 `not_assigned`, 409 `nothing_to_undo`, `already_received`, `shift_closed`, `not_allowed` (`undoDelivery`) |
 | GET | `/api/rider/deliveries/:orderId` | rider | → order + `{ assignment, earning, shiftPettyCash, orderPurchases, shiftIsOpen, tiers, rate }` (`getRiderDeliveryDetails`) |
 | POST | `/api/rider/deliveries/:orderId/purchases` | rider | `{ amount }` → `{ ok }`; 404 `not_assigned`, 409 `no_open_shift`, 400 `invalid_amount`, 409 `not_enough` (`recordPettyPurchase`) |
+| POST | `/api/rider/deliveries/:orderId/location` | rider | `{ latitude, longitude }` → `{ ok, rider_location_at }`: "See rider's location", the phone's GPS point while picked_up / on_the_way (latest point only, erased on delivered / cancelled); 404 `not_assigned`, 409 `not_on_the_way`, 400 `invalid_location` (`shareRiderLocation`). Order details (customer, rider, staff) show it as `rider_location` `{ latitude, longitude, updated_at }` or null |
 | GET | `/api/rider/history` | rider | → `[{ shift, runs, deductions, settlement, pettyCash }]`, newest first (`getRiderHistory`) |
 | GET | `/api/rider/wallet` | rider | → `{ shift, pettyCash, savings, savingsPerShift }` (`getRiderWallet`) |
 | **Operator management** (module 6) | | | Operator and admin only; every change is written to `audit_logs` |

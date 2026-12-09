@@ -82,7 +82,10 @@ Resets stop when the database has any order or more than one user; `-- --force` 
   each error code) → `npm test` → update the API table in `README.md` → add the matching
   function in `frontend/src/api/index.js` if a page needs it → wait for OK.
 - Run one test file: `npm test -- test/<module>.test.js` (plain `node --test` is refused: it would use the working DB).
-- One commit per module, on `main` (the old `backend` branch is merged). Don't push unless asked.
+- Never commit or push straight to `main`: it is the live site (a merge deploys the API on Render, the website on Vercel).
+  Every change: a branch from `main` (`fix-<what>`) → `npm test` → pull request → merge (README "Making changes after
+  the site is live"). Don't push unless asked.
+- A change that needs a new `db/migrations/*.sql`: say so first. It runs on Supabase (back up first) **before** the merge.
 - Ask before changing `db/schema.sql`; if approved, keep `scripts/seed.js` and `scripts/seed-start.js` working and say what to update
   in the dbdiagram.io ERD. Never commit `.env` or keys.
 

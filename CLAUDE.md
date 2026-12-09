@@ -110,3 +110,5 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).
 Don't commit `.env` files or keys. Don't push unless asked.
+`main` is the live site: work on a branch and merge through a pull request (README "Making changes after the site is
+live"). `backend/.env` = the local database; `backend/.env.supabase` = the live one, used only on purpose.

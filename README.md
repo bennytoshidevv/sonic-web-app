@@ -344,6 +344,13 @@ Copy-Item .env.local-backup .env; Remove-Item .env.local-backup   # back to loca
 ```
 Local fresh start: `npm run db:reset` (blank) or `npm run db:reset:demo` (demo accounts, password `sonic1234`).
 
+**Test with the real data:** `npm run db:copy-live` in `backend/` copies the live data (from `SUPABASE_DATABASE_URL`)
+into your local database (`DATABASE_URL`, must be `localhost`). Supabase is only read. It backs up the local database
+first, replaces everything in one transaction (an error changes nothing), and refuses if the two have different tables
+(run the missing migration first). `npm run db:copy-live -- --dry-run` only shows the row counts. Afterwards log in
+with the live passwords; photos still load from Supabase Storage. The copy holds real customers' details: keep it on
+your laptop. It is a snapshot: run it again to get newer orders and menus.
+
 ### Steps for every change
 
 1. `git checkout main; git pull`, then a branch: `git checkout -b fix-<what>`.

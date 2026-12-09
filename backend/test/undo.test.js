@@ -148,7 +148,10 @@ describe('customer: received or not', () => {
     assert.equal((await riderUndo(orderId)).body.error, 'already_received')
     assert.equal((await staffUndo(orderId)).body.error, 'already_received')
     assert.equal((await call('POST', `/orders/${orderId}/not-received`, null, customer)).body.error, 'already_received')
-    assert.equal((await customerOrder(orderId)).order.received_at, res.body.order.received_at)
+    // Same moment, written two ways ("…22:24+08:00" from the order details, "…14:24Z" from "yes, I got it"):
+    // compare the times, not the text.
+    const savedAt = (await customerOrder(orderId)).order.received_at
+    assert.equal(new Date(savedAt).getTime(), new Date(res.body.order.received_at).getTime())
   })
 
   test("someone else's order answers 404", async () => {

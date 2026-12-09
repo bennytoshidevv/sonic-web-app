@@ -205,7 +205,10 @@ describe('users', () => {
   })
 
   test('operators list and user names', async () => {
-    assert.deepEqual((await staff('GET', '/users/operators')).body.map((u) => u.email), ['operator@sonic.ph'])
+    // Other test files add their own operators (e-mails ending in @test.ph, e.g. delete-account.test.js reactivates
+    // one), so only the demo accounts are compared: the result no longer depends on which test file ran first.
+    const operators = (await staff('GET', '/users/operators')).body.map((u) => u.email)
+    assert.deepEqual(operators.filter((e) => !e.endsWith('@test.ph')), ['operator@sonic.ph'])
     const names = (await staff('GET', '/users/names?ids=3,4,99999')).body
     assert.deepEqual(names, { 3: 'Ana Villanueva', 4: names[4], 99999: 'System' })
   })

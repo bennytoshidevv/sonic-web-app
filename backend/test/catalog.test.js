@@ -24,7 +24,8 @@ describe('barangays and cuisines', () => {
   test('cuisine types', async () => {
     const { body } = await call('GET', '/cuisine-types')
     assert.equal(body.length, 6)
-    assert.deepEqual(Object.keys(body[0]).sort(), ['cuisine_id', 'cuisine_name'])
+    // image_url = the category's photo on the Home tab (null until staff upload one)
+    assert.deepEqual(Object.keys(body[0]).sort(), ['cuisine_id', 'cuisine_name', 'image_url'])
   })
 })
 

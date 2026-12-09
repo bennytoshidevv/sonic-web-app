@@ -183,7 +183,8 @@ describe('rejecting', () => {
     // the customer is told the reason and where to ask about it
     const { rows: told } = await pool.query(
       "SELECT message FROM notifications WHERE order_id = $1 AND message LIKE '%Sonic cancelled your order%' LIMIT 1", [order.order_id])
-    assert.match(told[0].message, /Reason: Store ran out of chicken. Questions? Open the order to contact Sonic./)
+    // includes(), not a regular expression: there "?" and "." are special characters, so "Questions?" never matched
+    assert.ok(told[0].message.includes('Reason: Store ran out of chicken. Questions? Open the order to contact Sonic.'), told[0].message)
     const { rows } = await pool.query('SELECT availability_status FROM rider_profiles WHERE user_id = 8')
     assert.equal(rows[0].availability_status, 'available')
     assert.ok((await notifications(customerId, order.order_id)).some((n) => /cancelled/.test(n.message)))

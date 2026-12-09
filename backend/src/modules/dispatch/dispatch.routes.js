@@ -239,7 +239,9 @@ router.post('/orders/:id/reject', async (req, res) => {
     })
 
     const { rows: deliveries } = await db.query(
-      "UPDATE deliveries SET delivery_status = 'cancelled' WHERE order_id = $1 RETURNING delivery_id",
+      // Cancelled: the rider's last location (if any) is erased too (privacy)
+      `UPDATE deliveries SET delivery_status = 'cancelled', rider_latitude = NULL, rider_longitude = NULL, rider_location_at = NULL
+        WHERE order_id = $1 RETURNING delivery_id`,
       [orderId],
     )
     if (deliveries[0]) {

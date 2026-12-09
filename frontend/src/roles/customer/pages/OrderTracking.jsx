@@ -7,6 +7,7 @@ import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
 import OrderStepper from '@customer/components/OrderStepper'
 import StatusBadge from '@shared/components/StatusBadge'
+import RiderLocationLink from '@shared/components/RiderLocationLink'
 import { useAuth } from '@shared/auth/AuthContext'
 import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
@@ -52,6 +53,15 @@ export default function OrderTracking() {
       setRefreshing(false)
     })
   }, [orderId, user.user_id, refreshKey])
+
+  // While the rider is on the way, reload the order every 30 s (quietly), so the status and
+  // "See rider's location" stay fresh without pressing Refresh.
+  const riderMoving = ['picked_up', 'on_the_way'].includes(data?.order.order_status)
+  useEffect(() => {
+    if (!riderMoving) return
+    const timer = setInterval(() => setRefreshKey((key) => key + 1), 30 * 1000)
+    return () => clearInterval(timer)
+  }, [riderMoving])
 
   function refresh() {
     setRefreshing(true)
@@ -308,41 +318,45 @@ export default function OrderTracking() {
 
           {/* Rider */}
           {rider && !isCancelled && (
-            <section aria-labelledby="rider-title" className={`${cardClass} flex items-center justify-between gap-3`}>
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-sonic-blue-50">
-                  <Bike className="size-6 text-sonic-blue" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-caption text-sonic-muted">Your rider</p>
-                  <h2 id="rider-title" className="truncate font-display text-base font-semibold">
-                    {rider.full_name}
-                  </h2>
-                  <p className="truncate text-small text-sonic-muted">
-                    {rider.vehicle_type}
-                    {rider.plate_number && ` · ${rider.plate_number}`}
-                  </p>
-                  <p className="text-small text-sonic-ink">{formatPhone(rider.contact_number)}</p>
+            <section aria-labelledby="rider-title" className={`${cardClass} flex flex-col gap-3`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-sonic-blue-50">
+                    <Bike className="size-6 text-sonic-blue" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-caption text-sonic-muted">Your rider</p>
+                    <h2 id="rider-title" className="truncate font-display text-base font-semibold">
+                      {rider.full_name}
+                    </h2>
+                    <p className="truncate text-small text-sonic-muted">
+                      {rider.vehicle_type}
+                      {rider.plate_number && ` · ${rider.plate_number}`}
+                    </p>
+                    <p className="text-small text-sonic-ink">{formatPhone(rider.contact_number)}</p>
+                  </div>
                 </div>
+                {status !== 'delivered' && (
+                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                    <a
+                      href={`sms:${rider.contact_number}`}
+                      className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-sonic-blue bg-white px-4 font-display text-small font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                    >
+                      <MessageSquareText className="size-4" aria-hidden="true" />
+                      Text
+                    </a>
+                    <a
+                      href={`tel:${rider.contact_number}`}
+                      className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                    >
+                      <Phone className="size-4 fill-white" aria-hidden="true" />
+                      Call
+                    </a>
+                  </div>
+                )}
               </div>
-              {status !== 'delivered' && (
-                <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                  <a
-                    href={`sms:${rider.contact_number}`}
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-sonic-blue bg-white px-4 font-display text-small font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
-                  >
-                    <MessageSquareText className="size-4" aria-hidden="true" />
-                    Text
-                  </a>
-                  <a
-                    href={`tel:${rider.contact_number}`}
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
-                  >
-                    <Phone className="size-4 fill-white" aria-hidden="true" />
-                    Call
-                  </a>
-                </div>
-              )}
+              {/* Picked up / on the way: where the rider's phone was last (opens Google Maps) */}
+              <RiderLocationLink location={data.rider_location} />
             </section>
           )}
         </div>

@@ -100,6 +100,8 @@ describe('a full shift', () => {
     assert.equal(body.active.length, 1)
     assert.equal(body.availability, 'busy')
     assert.equal((await r('POST', '/shift/end')).body.error, 'delivery_in_progress')
+    // Accepted but not picked up yet: the location is not shared
+    assert.equal((await r('POST', `/deliveries/${orderId}/location`, { latitude: 13.77, longitude: 122.98 })).body.error, 'not_on_the_way')
   })
 
   // Both stores of this order are "to buy": the rider orders and pays at the store, so staff don't mark it
@@ -127,13 +129,53 @@ describe('a full shift', () => {
     assert.equal(details.earning, null)
   })
 
+  test("rider's location: shared while picked up / on the way; the customer and staff see the latest point", async () => {
+    const customerView = async () => (await call('GET', `/orders/${orderId}`, null, customer)).body
+    const staffView = async () => (await call('GET', `/staff/orders/${orderId}`, null, operator)).body
+    assert.equal((await customerView()).rider_location, null) // picked up, but the phone sent nothing yet
+
+    // A real point is required
+    for (const bad of [{}, { latitude: 13.77 }, { latitude: 'abc', longitude: 122.98 }, { latitude: 91, longitude: 122.98 }, { latitude: 13.77, longitude: 181 }]) {
+      const res = await r('POST', `/deliveries/${orderId}/location`, bad)
+      assert.equal(res.status, 400, JSON.stringify(bad))
+      assert.equal(res.body.error, 'invalid_location')
+    }
+
+    const first = await r('POST', `/deliveries/${orderId}/location`, { latitude: 13.7680123, longitude: 122.9774319 })
+    assert.equal(first.status, 200)
+    assert.equal(first.body.ok, true)
+    assert.ok(first.body.rider_location_at)
+    // Only the latest point is kept
+    await r('POST', `/deliveries/${orderId}/location`, { latitude: 13.771, longitude: 122.981 })
+    const seen = (await customerView()).rider_location
+    assert.deepEqual([seen.latitude, seen.longitude], [13.771, 122.981])
+    assert.ok(seen.updated_at)
+    assert.deepEqual((await staffView()).rider_location, seen)
+
+    // Nobody else can send this order's location
+    const marcelo = await loginAs('rider@sonic.ph')
+    const other = await call('POST', `/rider/deliveries/${orderId}/location`, { latitude: 1, longitude: 1 }, marcelo)
+    assert.equal(other.status, 404)
+    assert.equal(other.body.error, 'not_assigned')
+    assert.equal((await call('POST', `/rider/deliveries/${orderId}/location`, { latitude: 1, longitude: 1 }, customer)).status, 403)
+    assert.deepEqual((await customerView()).rider_location, seen) // unchanged
+  })
+
   test('delivered: COD paid, pay snapshot, per-delivery deduction, rider free again', async () => {
     assert.equal((await r('POST', `/deliveries/${orderId}/advance`)).body.order.order_status, 'on_the_way')
+    // On the way: still shared
+    assert.equal((await r('POST', `/deliveries/${orderId}/location`, { latitude: 13.772, longitude: 122.982 })).status, 200)
+    assert.equal((await call('GET', `/orders/${orderId}`, null, customer)).body.rider_location.latitude, 13.772)
     const done = await r('POST', `/deliveries/${orderId}/advance`)
     assert.equal(done.body.order.order_status, 'delivered')
     assert.equal((await r('POST', `/deliveries/${orderId}/advance`)).status, 404) // assignment completed
+    // Delivered: the location is erased and can't be sent any more
+    const { rows: point } = await pool.query('SELECT rider_latitude, rider_longitude, rider_location_at FROM deliveries WHERE order_id = $1', [orderId])
+    assert.deepEqual(point[0], { rider_latitude: null, rider_longitude: null, rider_location_at: null })
+    assert.equal((await r('POST', `/deliveries/${orderId}/location`, { latitude: 13.77, longitude: 122.98 })).body.error, 'not_assigned')
 
     const order = (await call('GET', `/orders/${orderId}`, null, customer)).body
+    assert.equal(order.rider_location, null)
     assert.equal(order.payment.payment_status, 'paid')
     assert.deepEqual(order.history.slice(-3).map((h) => h.status), ['picked_up', 'on_the_way', 'delivered'])
     assert.equal(order.rider.user_id, riderId)

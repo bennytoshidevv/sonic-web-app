@@ -30,6 +30,7 @@
     "db:migrate:location": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/address-location.sql",
     "db:migrate:receiver": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/order-receiver.sql",
     "db:migrate:zone": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/address-zone-sitio.sql",
+    "db:migrate:rider-location": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/rider-location.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"
   },
   "engines": {

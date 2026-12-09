@@ -106,6 +106,10 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   Existing DB: `npm run db:migrate:receiver`.
 - Addresses: `zone` (zone / purok) is required by the API, `sitio` and `street_address` (house no.) are optional; checkout copies "street, zone, sitio" into `dropoff_street`
   (`formatStreetLine()` in format.js shows the same line for saved addresses). Existing DB: `npm run db:migrate:zone`.
+- See rider's location: while an order is picked up / on the way and the rider's delivery page is open, the phone sends its GPS
+  point every 30 s (`useShareLocation`, `POST /api/rider/deliveries/:orderId/location`); only the latest point is kept on
+  `deliveries.rider_latitude/longitude/location_at`, erased on delivered / cancelled. Customer and operator pages link to it
+  in Google Maps with "Updated X min ago" (`RiderLocationLink`); no map is drawn. Existing DB: `npm run db:migrate:rider-location`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

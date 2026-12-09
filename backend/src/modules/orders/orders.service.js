@@ -88,7 +88,14 @@ function orderDetailsSql({ storeContacts = false, historyNames = false, waitingF
        WHERE d.order_id = o.order_id
          AND ((a.ended_at IS NULL AND a.response_status = 'accepted') OR a.end_reason = 'completed')
        ORDER BY (a.ended_at IS NULL) DESC, a.assignment_id DESC
-       LIMIT 1)
+       LIMIT 1),
+    -- "See rider's location": the rider's latest GPS point, only while the order is picked up or on the way
+    -- (null otherwise, or when the rider's phone has not sent one). Same for the customer, the rider and staff.
+    'rider_location', (
+      SELECT jsonb_build_object('latitude', d.rider_latitude, 'longitude', d.rider_longitude, 'updated_at', d.rider_location_at)
+        FROM deliveries d
+       WHERE d.order_id = o.order_id AND d.rider_latitude IS NOT NULL
+         AND o.order_status IN ('picked_up', 'on_the_way'))
   )`
 }
 

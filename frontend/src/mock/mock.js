@@ -681,7 +681,9 @@ export const payments = [
 // ---------- deliveries + delivery_assignments ----------
 // The current rider of a delivery is the assignment with ended_at = null.
 export const deliveries = [
-  { delivery_id: 1, order_id: 1001, delivery_status: 'on_the_way', created_at: todayAt('10:28'), picked_up_at: todayAt('10:35'), delivered_at: null },
+  // rider_latitude/longitude/location_at: the rider's latest point ("See rider's location"), near Sipocot town
+  { delivery_id: 1, order_id: 1001, delivery_status: 'on_the_way', created_at: todayAt('10:28'), picked_up_at: todayAt('10:35'), delivered_at: null,
+    rider_latitude: 13.768012, rider_longitude: 122.977431, rider_location_at: todayAt('10:41') },
   { delivery_id: 2, order_id: 1002, delivery_status: 'delivered', created_at: '2026-11-20T18:25:00', picked_up_at: '2026-11-20T18:31:00', delivered_at: '2026-11-20T18:49:00' },
   { delivery_id: 3, order_id: 1005, delivery_status: 'delivered', created_at: '2026-11-15T15:45:00', picked_up_at: '2026-11-15T15:50:00', delivered_at: '2026-11-15T16:04:00' },
 ]
@@ -878,7 +880,13 @@ export async function getOrderDetails(order_id, customer_id) {
     }
   }
 
-  return { order: { ...order, fulfillment_type: orderFulfillmentType(stores) }, stores, history: orderHistory, payment, rider }
+  // "See rider's location": the rider's latest GPS point, only while picked up / on the way (else null).
+  const rider_location =
+    delivery && delivery.rider_latitude != null && ['picked_up', 'on_the_way'].includes(order.order_status)
+      ? { latitude: delivery.rider_latitude, longitude: delivery.rider_longitude, updated_at: delivery.rider_location_at }
+      : null
+
+  return { order: { ...order, fulfillment_type: orderFulfillmentType(stores) }, stores, history: orderHistory, payment, rider, rider_location }
 }
 
 // Customers can cancel only while the order is pending.
@@ -1526,6 +1534,7 @@ export async function advanceDelivery(rider_id, order_id) {
 
   if (next === 'delivered') {
     delivery.delivered_at = now
+    clearRiderLocation(delivery) // no longer needed once delivered (privacy)
     assignment.ended_at = now
     assignment.end_reason = 'completed'
     const payment = payments.filter((p) => p.order_id === order_id).pop()
@@ -1569,6 +1578,37 @@ function reopenDelivery(order, rider_id = null) {
   const profile = rider_profiles.find((p) => p.user_id === assignment.rider_id)
   if (profile.availability_status === 'available') profile.availability_status = 'busy'
   return assignment.rider_id
+}
+
+// "See rider's location": the rider's phone sends its GPS point while the order is picked up or on the way (every 30 s
+// while the delivery page is open, and on each step). Only the latest point is kept on the delivery; the customer and
+// staff see it as order details' rider_location and open it in Google Maps. No notification (too frequent).
+// Returns { ok: true, rider_location_at } or { error: 'not_assigned' | 'not_on_the_way' | 'invalid_location' }.
+export async function shareRiderLocation(rider_id, order_id, latitude, longitude) {
+  const lat = Number(latitude)
+  const lng = Number(longitude)
+  if (latitude == null || longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return { error: 'invalid_location' }
+  }
+  const delivery = deliveries.find((d) => d.order_id === order_id)
+  const assignment =
+    delivery &&
+    delivery_assignments.find((a) => a.delivery_id === delivery.delivery_id && a.rider_id === rider_id && a.ended_at === null && a.response_status === 'accepted')
+  if (!assignment) return { error: 'not_assigned' }
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  if (!['picked_up', 'on_the_way'].includes(order.order_status)) return { error: 'not_on_the_way' }
+
+  delivery.rider_latitude = Math.round(lat * 1e6) / 1e6
+  delivery.rider_longitude = Math.round(lng * 1e6) / 1e6
+  delivery.rider_location_at = new Date().toISOString()
+  return { ok: true, rider_location_at: delivery.rider_location_at }
+}
+
+// Delivered or cancelled: the rider's last point is erased.
+function clearRiderLocation(delivery) {
+  delivery.rider_latitude = null
+  delivery.rider_longitude = null
+  delivery.rider_location_at = null
 }
 
 // The rider undoes their latest step: on_the_way → picked_up, picked_up → the status before pickup (confirmed,
@@ -2141,6 +2181,7 @@ export async function rejectOrderByStaff(staff_id, order_id, reason) {
   const delivery = deliveries.find((d) => d.order_id === order_id)
   if (delivery) {
     delivery.delivery_status = 'cancelled'
+    clearRiderLocation(delivery)
     for (const a of delivery_assignments.filter((x) => x.delivery_id === delivery.delivery_id && x.ended_at === null)) {
       a.ended_at = now
       a.end_reason = 'cancelled'

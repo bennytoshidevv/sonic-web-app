@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { pettyCashOnHand } from '../../utils/calc.js'
 import { markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
-import { toId } from '../../utils/validate.js'
+import { checkLocation, toId } from '../../utils/validate.js'
 import { assignWaitingOrders, autoAssignOrder } from '../dispatch/autoAssign.js'
 import { ORDER_DETAILS, RIDER_ORDER_DETAILS, orderTypeSql } from '../orders/orders.service.js'
 import {
@@ -318,7 +318,11 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
     await db.query(
       `UPDATE deliveries SET delivery_status = $2::delivery_status,
               picked_up_at = CASE WHEN $2::delivery_status = 'picked_up' THEN now() ELSE picked_up_at END,
-              delivered_at = CASE WHEN $2::delivery_status = 'delivered' THEN now() ELSE delivered_at END
+              delivered_at = CASE WHEN $2::delivery_status = 'delivered' THEN now() ELSE delivered_at END,
+              -- Delivered: the rider's location is no longer needed, so it is erased (privacy)
+              rider_latitude = CASE WHEN $2::delivery_status = 'delivered' THEN NULL ELSE rider_latitude END,
+              rider_longitude = CASE WHEN $2::delivery_status = 'delivered' THEN NULL ELSE rider_longitude END,
+              rider_location_at = CASE WHEN $2::delivery_status = 'delivered' THEN NULL ELSE rider_location_at END
         WHERE delivery_id = $1`,
       [assignment.delivery_id, next],
     )
@@ -385,6 +389,32 @@ router.post('/deliveries/:orderId/undo', async (req, res) => {
     return rows[0]
   })
   res.json({ order })
+})
+
+// POST /api/rider/deliveries/:orderId/location  { latitude, longitude } -> { ok, rider_location_at } (shareRiderLocation)
+// "See rider's location": the rider's phone sends its GPS point while the order is picked up or on the way (every
+// 30 s while the delivery page is open, and on each step). Only the latest point is kept, on the delivery row; the
+// customer and staff open it in Google Maps. Only the accepted rider of this order (404 not_assigned), only while
+// picked_up / on_the_way (409 not_on_the_way), a real point (400 invalid_location). No notification: it is too frequent.
+router.post('/deliveries/:orderId/location', async (req, res) => {
+  const orderId = toId(req.params.orderId, 'order id')
+  const riderId = req.user.user_id
+  const { latitude, longitude } = checkLocation(req.body?.latitude, req.body?.longitude)
+  if (latitude === null) throw badRequest('invalid_location', 'Send latitude and longitude')
+  const savedAt = await withTransaction(async (db) => {
+    const assignment = await lockAcceptedAssignment(db, riderId, orderId)
+    const { rows } = await db.query('SELECT order_status FROM customer_orders WHERE order_id = $1', [orderId])
+    if (!['picked_up', 'on_the_way'].includes(rows[0]?.order_status)) {
+      throw conflict('not_on_the_way', 'Your location is shared only while the order is picked up or on the way')
+    }
+    const { rows: saved } = await db.query(
+      `UPDATE deliveries SET rider_latitude = $2, rider_longitude = $3, rider_location_at = now()
+        WHERE delivery_id = $1 RETURNING rider_location_at`,
+      [assignment.delivery_id, latitude, longitude],
+    )
+    return saved[0].rider_location_at
+  })
+  res.json({ ok: true, rider_location_at: savedAt })
 })
 
 // GET /api/rider/deliveries/:orderId -> one delivery of mine (getRiderDeliveryDetails):

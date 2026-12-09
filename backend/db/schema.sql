@@ -291,7 +291,15 @@ CREATE TABLE deliveries (
   delivery_status delivery_status NOT NULL DEFAULT 'assigned',
   created_at      timestamptz NOT NULL DEFAULT now(),
   picked_up_at    timestamptz,
-  delivered_at    timestamptz
+  delivered_at    timestamptz,
+  -- NEW: the rider's latest GPS point while the order is picked up / on the way ("See rider's location").
+  -- Only the latest point is kept (no history); cleared when the order is delivered.
+  rider_latitude    numeric(9,6),
+  rider_longitude   numeric(9,6),
+  rider_location_at timestamptz,
+  CONSTRAINT deliveries_rider_location_check
+  CHECK ((rider_latitude IS NULL) = (rider_longitude IS NULL) AND (rider_latitude IS NULL) = (rider_location_at IS NULL)
+     AND (rider_latitude IS NULL OR (rider_latitude BETWEEN -90 AND 90 AND rider_longitude BETWEEN -180 AND 180)))
 );
 
 CREATE TABLE delivery_assignments (

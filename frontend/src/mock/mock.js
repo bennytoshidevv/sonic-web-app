@@ -386,12 +386,16 @@ function findUserByEmail(email) {
 // ---------- data access ----------
 
 // Returns { user } on success or { error } with 'invalid', 'suspended' or 'inactive'.
-export async function login(email, password) {
+// role (optional) = the login page used: each page accepts only its own role. A correct password on the wrong page
+// returns { error: 'wrong_login_page', role } (the account's role, so the page can link to the right login); checked
+// after the password, so a wrong password never reveals the role.
+export async function login(email, password, role) {
   const user = findUserByEmail(email)
   if (!user) return { error: 'invalid' }
 
   const hash = await hashPassword(password)
   if (hash !== user.password_hash) return { error: 'invalid' }
+  if (role && user.role !== role) return { error: 'wrong_login_page', role: user.role }
 
   if (user.account_status === 'suspended') return { error: 'suspended' }
   if (user.account_status === 'inactive') return { error: 'inactive' }

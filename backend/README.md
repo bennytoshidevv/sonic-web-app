@@ -91,7 +91,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | Method | Path | Who | Body → Response |
 |---|---|---|---|
 | GET | `/api/health` | anyone | → `{ ok }` |
-| POST | `/api/auth/login` | anyone | `{ email, password }` → `{ token, user }`; errors `invalid`, `suspended`, `inactive` |
+| POST | `/api/auth/login` | anyone | `{ email, password, role? }` → `{ token, user }`; errors `invalid`, `suspended`, `inactive`; with `role` (the login page) another role gets 403 `wrong_login_page` + the account's `role`, no token |
 | POST | `/api/auth/register` | anyone | `{ full_name, email, contact_number, password }` → `{ token, user }` (customer, active) |
 | POST | `/api/auth/apply` | anyone | `{ role: rider\|operator, ..., vehicle_type?, plate_number? }` → `{ ok }` (inactive until approved) |
 | GET | `/api/auth/me` | logged in | → `{ user }` |

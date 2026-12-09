@@ -76,7 +76,9 @@ src/
 - `/` is a welcome page: a big "Order food" button for customers, smaller entries for riders and staff (operator, admin).
 - Each role has its own section and login: `/customer` (`/customer/login`), `/rider` (`/rider/login`),
   `/operator` (`/operator/login`), `/admin` (`/admin/login`). All use the shared LoginPage with a per-role title.
-- Any account may log in on any login page; after login the user goes to their own role's home (`users.role`).
+- Each login page accepts only its own role (decision Dec 10, 2026): another role's account is not logged in and sees
+  "This is the Customer login. Your account is a rider account." with a link to its own login page (API: `role` in
+  `POST /auth/login`, 403 `wrong_login_page`, checked after the password). After login the user goes to their role's home.
 - Sign-up: customers sign up at `/customer/register` (active right away). Riders (`/rider/apply`) and operators
   (`/operator/apply`) send an application: the account is created `inactive` until staff approve it
   (rider → an operator approves, operator → the admin approves). Admin has no public sign-up.

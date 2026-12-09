@@ -6,7 +6,7 @@ import Alert from '@shared/components/Alert'
 import Button from '@shared/components/Button'
 import Input from '@shared/components/Input'
 import { login } from '@api'
-import { HOME_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
+import { HOME_BY_ROLE, LOGIN_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
 import { isValidEmail } from '@shared/utils/validate'
 
 // Title and sign-up link of each role's login page (/customer/login, /rider/login, ...)
@@ -53,8 +53,12 @@ const BLOCKED_MESSAGES = {
 // Any other answer (e.g. the server crashed).
 const OTHER_ERROR = { title: 'Something went wrong.', text: 'Please try again in a moment.' }
 
-// One login form for every role. Any account can log in here; after login the user goes to
-// their own role's home page (a rider who logs in on /customer/login goes to /rider).
+// Names used in the "wrong login page" message.
+const ROLE_NAMES = { customer: 'Customer', rider: 'Rider', operator: 'Operator', admin: 'Admin' }
+
+// One login form for every role. Each page accepts only its own role: a rider who enters their details on
+// /customer/login is NOT logged in; the page says it is a rider account and links to the Rider login.
+// (The API checks this too, after the password, and gives no token: 403 wrong_login_page.)
 export default function LoginPage({ role }) {
   const navigate = useNavigate()
   const { signIn } = useAuth()
@@ -63,6 +67,7 @@ export default function LoginPage({ role }) {
   const [form, setForm] = useState({ email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [blocked, setBlocked] = useState(null) // 'suspended' | 'inactive' | null
+  const [otherRole, setOtherRole] = useState(null) // the account's role when it is the wrong login page
   const [submitting, setSubmitting] = useState(false)
 
   function handleChange(e) {
@@ -82,17 +87,20 @@ export default function LoginPage({ role }) {
   async function handleSubmit(e) {
     e.preventDefault()
     setBlocked(null)
+    setOtherRole(null)
 
     const found = validate()
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
     setSubmitting(true)
-    const result = await login(form.email, form.password)
+    const result = await login(form.email, form.password, role)
     setSubmitting(false)
 
     if (result.error === 'invalid') {
       setErrors({ password: 'Incorrect email or password.' })
+    } else if (result.error === 'wrong_login_page' && ROLE_NAMES[result.role]) {
+      setOtherRole(result.role)
     } else if (result.error) {
       setBlocked(result.error)
     } else {
@@ -107,6 +115,17 @@ export default function LoginPage({ role }) {
         <div className="mb-5">
           <Alert variant="error" title={(BLOCKED_MESSAGES[blocked] || OTHER_ERROR).title}>
             {(BLOCKED_MESSAGES[blocked] || OTHER_ERROR).text}
+          </Alert>
+        </div>
+      )}
+
+      {otherRole && (
+        <div className="mb-5">
+          <Alert variant="error" title={`This is the ${ROLE_NAMES[role]} login.`}>
+            Your account is {/^[aeiou]/.test(otherRole) ? 'an' : 'a'} {otherRole} account.{' '}
+            <Link to={LOGIN_BY_ROLE[otherRole]} className="font-semibold underline hover:no-underline">
+              Go to the {ROLE_NAMES[otherRole]} login
+            </Link>
           </Alert>
         </div>
       )}

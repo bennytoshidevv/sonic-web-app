@@ -605,8 +605,8 @@ export default function OrderDetails() {
                     : 'No rider assigned yet.'}
               </p>
             )}
-            {/* Picked up / on the way: where the rider's phone was last (opens Google Maps) */}
-            {entry.rider_location && (
+            {/* Picked up / on the way: where the rider's phone was last (opens Google Maps), or "waiting" until it sends one */}
+            {['picked_up', 'on_the_way'].includes(status) && (
               <div className="mt-3 print:hidden">
                 <RiderLocationLink location={entry.rider_location} />
               </div>

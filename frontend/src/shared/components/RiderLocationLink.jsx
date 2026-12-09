@@ -8,14 +8,27 @@ function isOld(updatedAt, now = new Date()) {
   return (now - new Date(updatedAt)) / 60000 > OLD_AFTER_MINUTES
 }
 
-// "See rider's location": opens the rider's latest GPS point in Google Maps (no map is drawn in the app).
-// location = order details' rider_location { latitude, longitude, updated_at }, sent by the rider's phone while the
-// order is picked up or on the way; null otherwise (then nothing is shown). "Updated 2 min ago" is always shown,
-// because the point only moves while the rider has the Sonic page open.
+// "See rider's location" (customer and operator order pages). The page shows it while the order is picked up or
+// on the way. location = order details' rider_location { latitude, longitude, updated_at }, sent by the rider's phone:
+// - a point: a button that opens it in Google Maps (no map is drawn in the app), with "Updated 2 min ago", because
+//   the point only moves while the rider has the Sonic page open;
+// - null (the rider's phone has not sent one yet): a "waiting" card, so people always see that the feature is there.
 export default function RiderLocationLink({ location }) {
-  if (!location) return null
-  const old = isOld(location.updated_at)
+  if (!location) {
+    return (
+      <div className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-sonic-border px-3 py-2" aria-live="polite">
+        <LocateFixed className="size-5 shrink-0 text-sonic-muted" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-small font-semibold text-sonic-ink">Rider's location</span>
+          <span className="block text-caption text-sonic-muted">
+            Waiting for the rider to share it. It shows here as soon as their phone sends it.
+          </span>
+        </span>
+      </div>
+    )
+  }
 
+  const old = isOld(location.updated_at)
   return (
     <a
       href={mapsLink(location.latitude, location.longitude)}

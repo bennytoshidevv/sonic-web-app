@@ -290,6 +290,13 @@ export default function OrderTracking() {
               </div>
               <StatusBadge status={status} />
             </div>
+            {/* Picked up / on the way: where the rider's phone was last (opens Google Maps), at the top so it is easy
+                to find. Before the rider's phone has sent a point it says it is waiting, so the customer knows it exists. */}
+            {riderMoving && (
+              <div className="mt-3">
+                <RiderLocationLink location={data.rider_location} />
+              </div>
+            )}
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-sonic-border pt-3">
               <p className="text-small text-sonic-muted">Last updated {formatTimestampTime(lastUpdated)}</p>
               <button
@@ -355,8 +362,6 @@ export default function OrderTracking() {
                   </div>
                 )}
               </div>
-              {/* Picked up / on the way: where the rider's phone was last (opens Google Maps) */}
-              <RiderLocationLink location={data.rider_location} />
             </section>
           )}
         </div>

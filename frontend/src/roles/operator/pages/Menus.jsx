@@ -21,6 +21,7 @@ import {
 import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 import PhotoPicker from '@operator/components/PhotoPicker'
+import { MENU_PHOTO } from '@shared/utils/photo'
 import { menuCards } from '@shared/utils/menu'
 
 // Small on/off switch for "available" (is_available = false means sold out)
@@ -103,6 +104,7 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
       <PhotoPicker
         label="Item photo"
         folder="menu-items"
+        fit={MENU_PHOTO}
         value={form.photo_url}
         onChange={(url) => setForm({ ...form, photo_url: url })}
         onUploading={setUploading}

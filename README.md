@@ -320,6 +320,45 @@ Every `git push` to `main` updates both. Vercel rebuilds the website; Render red
 - Online payment (PayMongo, optional): add `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` on Render
   (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`.
 
+## Making changes after the site is live
+
+Editing files on your laptop never changes the live site. Only a push (or a merged pull request) to `main` does.
+But **your `backend/.env` decides which database your laptop uses**, and the Supabase one is the live one.
+
+### Local vs live database
+
+Work on your local database every day. Use the live one only on purpose.
+
+| File in `backend/` | `DATABASE_URL` | `UPLOAD_DRIVER` | Use it for |
+|---|---|---|---|
+| `.env` | your local PostgreSQL (`localhost`) | `local` | everyday coding and testing: click anything, break anything |
+| `.env.supabase` | the Supabase address | `supabase` | live data on purpose: a migration, a backup, fixing a real record |
+
+Both files are git-ignored. To make `.env.supabase` once: copy your Supabase `.env` to `.env.supabase`, then switch
+`.env` back to the local lines. To use the live database for one task, in PowerShell in `backend/`:
+```powershell
+Copy-Item .env .env.local-backup; Copy-Item .env.supabase .env   # LIVE from here
+npm run db:backup                                                # always back up first
+# ... the one live task, e.g. npm run db:migrate:<name> ...
+Copy-Item .env.local-backup .env; Remove-Item .env.local-backup   # back to local
+```
+Local fresh start: `npm run db:reset` (blank) or `npm run db:reset:demo` (demo accounts, password `sonic1234`).
+
+### Steps for every change
+
+1. `git checkout main; git pull`, then a branch: `git checkout -b fix-<what>`.
+2. Code and click through it locally (local `.env`).
+3. Check: `npm test` (backend), `npm run lint` and `npm run build` (frontend). If the build fails here, it fails on
+   Vercel too.
+4. `git push -u origin fix-<what>`. Vercel makes a **preview link** for the branch (the live site is untouched).
+   Note: the preview website still talks to the live API, so keep tests there to looking around.
+5. Open a pull request, a groupmate reviews it, **merge into `main`** → it goes live.
+6. **The change needs a new `db/migrations/*.sql`?** Back up and run the migration on Supabase (above) **before**
+   merging. New code on old tables crashes.
+
+Something broke after a merge? Vercel → Deployments → an older one → **Promote to Production**; Render → **Rollback**.
+Or `git revert <commit>` and push. Code goes back easily; data does not, so back up before every live database task.
+
 ## Troubleshooting
 
 | Problem | Fix |

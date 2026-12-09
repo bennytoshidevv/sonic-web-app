@@ -6,6 +6,7 @@ import Button from '@shared/components/Button'
 import Input from '@shared/components/Input'
 import EmptyState from '@shared/components/EmptyState'
 import StatusBadge from '@shared/components/StatusBadge'
+import RiderLocationLink from '@shared/components/RiderLocationLink'
 import Toast from '@shared/components/Toast'
 import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
@@ -603,6 +604,12 @@ export default function OrderDetails() {
                     ? 'No rider on this order now.'
                     : 'No rider assigned yet.'}
               </p>
+            )}
+            {/* Picked up / on the way: where the rider's phone was last (opens Google Maps) */}
+            {entry.rider_location && (
+              <div className="mt-3 print:hidden">
+                <RiderLocationLink location={entry.rider_location} />
+              </div>
             )}
             {ASSIGNABLE.includes(status) && (
               <Button fullWidth size="sm" className="mt-3 print:hidden" onClick={() => setAssigning(true)}>

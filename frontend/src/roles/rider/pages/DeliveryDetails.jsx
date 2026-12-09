@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Banknote, BellRing, Bike, Check, CheckCircle2, ChevronDown, Circle, Copy, Flag, Info, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, Receipt, Store, Undo2, Wallet, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, BellRing, Bike, Check, CheckCircle2, ChevronDown, Circle, Copy, Flag, Info, LocateFixed, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, Receipt, Store, Undo2, Wallet, Zap } from 'lucide-react'
 import Alert from '@shared/components/Alert'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -23,13 +23,35 @@ import {
   pettyCashOnHand,
   sumAmounts,
 } from '@shared/utils/calc'
-import { formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
+import { formatMoney, formatPhoneNumber, formatTimeAgo, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
+import useShareLocation from '@rider/hooks/useShareLocation'
 
 // "Liza Bautista" → "LB"
 function initials(name) {
   const words = name.trim().split(/\s+/)
   return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
+}
+
+// One line telling the rider whether the customer can see where they are (useShareLocation).
+function LocationStatus({ state, sentAt }) {
+  const ok = state === 'sharing'
+  const text = {
+    waiting: 'Getting your location…',
+    sharing: `The customer can see your location · sent ${sentAt ? formatTimeAgo(sentAt) : 'just now'}. Keep this page open.`,
+    denied: 'Location is blocked. Allow location for this site in your browser so the customer can see where you are.',
+    unavailable: "Can't get your location right now. Turn on GPS (Location) on your phone.",
+    error: "Your location couldn't be sent. It will try again in 30 seconds.",
+  }[state]
+  return (
+    <p
+      className={`flex items-center gap-2 rounded-xl p-3 text-small ${ok ? 'bg-sonic-blue-50 text-sonic-ink' : 'bg-amber-500/10 text-amber-700'}`}
+      aria-live="polite"
+    >
+      <LocateFixed className={`size-4 shrink-0 ${ok ? 'text-sonic-blue' : ''}`} aria-hidden="true" />
+      {text}
+    </p>
+  )
 }
 
 // Pickups → Transit → Drop-off. Returns how many of the 3 steps are done.
@@ -70,6 +92,13 @@ export default function DeliveryDetails() {
   }, [user.user_id, orderId, refreshKey])
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
+
+  // "See rider's location": share the phone's GPS point while this order is picked up or on the way
+  const sharingLocation =
+    data?.assignment.response_status === 'accepted' &&
+    data.assignment.ended_at === null &&
+    ['picked_up', 'on_the_way'].includes(data.order.order_status)
+  const location = useShareLocation(orderId, sharingLocation, refreshKey)
 
   function showToast(message) {
     setToast(message)
@@ -368,6 +397,7 @@ export default function DeliveryDetails() {
             {error}
           </p>
         )}
+        {location.state !== 'idle' && <LocationStatus {...location} />}
       </div>
 
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_380px] lg:items-start lg:gap-6">

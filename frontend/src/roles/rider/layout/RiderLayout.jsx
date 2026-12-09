@@ -20,7 +20,10 @@ export default function RiderLayout() {
   const { user } = useAuth()
   const initials = user.full_name
     .trim()
-    .split(/s+/)
+    // Split on spaces (\s). It used to be /s+/, which split on the LETTER s: names like "Reyes" left an empty
+    // last word and the whole page crashed (blank). filter(Boolean) drops empty words, so no name can crash it.
+    .split(/\s+/)
+    .filter(Boolean)
     .filter((word, i, words) => i === 0 || i === words.length - 1)
     .map((word) => word[0].toUpperCase())
     .join('')

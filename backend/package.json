@@ -15,6 +15,7 @@
     "db:reset:clean": "npm run db:reset --",
     "db:backup": "node --env-file-if-exists=.env scripts/backup.js backup",
     "db:restore": "node --env-file-if-exists=.env scripts/backup.js restore",
+    "db:copy-live": "node --env-file-if-exists=.env scripts/copy-live.js",
     "import:menus": "node --env-file-if-exists=.env scripts/import-menus.js",
     "import:photos": "node --env-file-if-exists=.env scripts/import-photos.js",
     "supabase:check": "node --env-file-if-exists=.env scripts/supabase-check.js",

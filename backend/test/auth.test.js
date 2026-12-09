@@ -50,6 +50,31 @@ describe('login', () => {
     assert.equal((await login('suspended@sonic.ph')).body.error, 'suspended')
     assert.equal((await login('ramon@sonic.ph')).body.error, 'inactive')
   })
+
+  test('each login page accepts only its own role', async () => {
+    const onPage = (email, role, password = 'sonic1234') => call('POST', '/auth/login', { email, password, role })
+    // The right page: logged in
+    for (const [email, role] of [['customer@sonic.ph', 'customer'], ['rider@sonic.ph', 'rider'], ['operator@sonic.ph', 'operator'], ['admin@sonic.ph', 'admin']]) {
+      const { status, body } = await onPage(email, role)
+      assert.equal(status, 200, `${email} on the ${role} page`)
+      assert.equal(body.user.role, role)
+    }
+    // A rider on the customer page (and the admin on the operator page): refused, no token, told which page to use
+    const rider = await onPage('rider@sonic.ph', 'customer')
+    assert.equal(rider.status, 403)
+    assert.deepEqual(Object.keys(rider.body).sort(), ['error', 'message', 'role'])
+    assert.equal(rider.body.error, 'wrong_login_page')
+    assert.equal(rider.body.role, 'rider')
+    const admin = await onPage('admin@sonic.ph', 'operator')
+    assert.equal(admin.body.error, 'wrong_login_page')
+    assert.equal(admin.body.role, 'admin')
+    // A wrong password never reveals the role
+    const guess = await onPage('rider@sonic.ph', 'customer', 'wrong-password')
+    assert.equal(guess.status, 401)
+    assert.deepEqual(guess.body, (await login('nobody@sonic.ph')).body)
+    // An unknown page name
+    assert.equal((await onPage('customer@sonic.ph', 'boss')).body.error, 'invalid_role')
+  })
 })
 
 describe('register and apply', () => {

@@ -18,8 +18,10 @@ const orEmpty = (result) => (isMissing(result) ? [] : result)
 // ---------- Auth and profile ----------
 
 // Returns { user, token } or { error: 'invalid' | 'suspended' | 'inactive' }.
-export function login(email, password) {
-  return api.post('/auth/login', { email, password })
+// role = the login page (customer, rider, operator, admin): another role's account gets
+// { error: 'wrong_login_page', role: <the account's role> } and is not logged in.
+export function login(email, password, role) {
+  return api.post('/auth/login', { email, password, role })
 }
 
 // Customer sign-up (active right away). Returns { user, token } or { error: 'email_taken', ... }.

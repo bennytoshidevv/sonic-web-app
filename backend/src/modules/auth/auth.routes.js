@@ -12,6 +12,7 @@ import { notifyStaff } from '../../utils/notify.js'
 
 const router = Router()
 const BCRYPT_ROUNDS = 10
+const ROLES = ['customer', 'rider', 'operator', 'admin'] // the four login pages
 
 // Columns safe to send to the browser (never password_hash).
 const USER_COLUMNS = 'user_id, full_name, email, contact_number, role, account_status, created_at, updated_at'
@@ -21,8 +22,8 @@ async function emailTaken(email, exceptUserId = 0) {
   return rows.length > 0
 }
 
-// POST /api/auth/login  { email, password } -> { token, user }
-// Errors: 401 invalid, 403 suspended, 403 inactive
+// POST /api/auth/login  { email, password, role? } -> { token, user }
+// Errors: 401 invalid, 403 wrong_login_page (+ the account's role), 403 suspended, 403 inactive, 400 invalid_role
 router.post('/login', async (req, res) => {
   requireFields(req.body, ['email', 'password'])
   const email = String(req.body.email).trim().toLowerCase()
@@ -33,6 +34,16 @@ router.post('/login', async (req, res) => {
   // find out which emails have accounts.
   if (!found || !(await bcrypt.compare(req.body.password, found.password_hash))) {
     throw unauthorized('invalid', 'Wrong email or password')
+  }
+  // Each login page only accepts its own role (role = the page: customer, rider, operator or admin).
+  // Checked AFTER the password, so nobody can find out an email's role without knowing its password.
+  // No token is given; `role` tells the page which login page this account should use.
+  // Without `role` (scripts like import-api.js) any account may log in, as before.
+  if (req.body.role !== undefined) {
+    if (!ROLES.includes(req.body.role)) throw badRequest('invalid_role', 'role must be customer, rider, operator or admin')
+    if (found.role !== req.body.role) {
+      return res.status(403).json({ error: 'wrong_login_page', message: `This is a ${found.role} account: log in on the ${found.role} login page`, role: found.role })
+    }
   }
   if (found.account_status === 'suspended') throw forbidden('suspended', 'Account suspended')
   if (found.account_status === 'inactive') throw forbidden('inactive', 'Account not active yet')

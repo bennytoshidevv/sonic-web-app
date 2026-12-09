@@ -56,7 +56,8 @@ export async function request(method, path, body) {
     return { error: 'network', message: 'Cannot reach the server. Check your connection.' }
   }
   const data = await res.json().catch(() => null)
-  if (!res.ok) return { error: data?.error || 'server_error', message: data?.message, status: res.status }
+  // Extra fields of a refusal are kept (e.g. `role` on wrong_login_page).
+  if (!res.ok) return { ...data, error: data?.error || 'server_error', message: data?.message, status: res.status }
   if (data === null) return { error: 'server_error' } // not JSON: something else answered, not our API
   return data
 }

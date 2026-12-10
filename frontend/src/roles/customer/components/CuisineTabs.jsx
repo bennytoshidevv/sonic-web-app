@@ -9,7 +9,7 @@ import { ALL_CUISINES as ALL } from '@shared/utils/cuisines'
 export default function CuisineTabs({ options, value, onChange }) {
   return (
     <div
-      className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 py-2 md:mx-0 md:px-0"
+      className="scrollbar-none relative -mx-4 flex gap-2 overflow-x-auto px-4 py-2 md:mx-0 md:px-0"
       role="group"
       aria-label="Food categories"
     >

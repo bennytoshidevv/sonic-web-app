@@ -363,6 +363,10 @@ export default function Restaurants() {
                         {r.open_status === 'open' ? 'Open' : 'Closed'}
                       </span>
                     </button>
+                    {/* Switched on, but past its hours: customers see it closed (the API closes it automatically) */}
+                    {r.is_active && r.open_status === 'open' && r.open_now === false && (
+                      <p className="mt-1 text-caption whitespace-nowrap text-amber-700">Closed now: outside its hours</p>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-0.5 text-caption font-semibold ${r.is_active ? 'bg-green-600/10 text-green-700' : 'bg-sonic-bg text-sonic-muted'}`}>

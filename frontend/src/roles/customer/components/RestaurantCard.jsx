@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Clock, Heart, Store } from 'lucide-react'
 import StatusBadge from '@shared/components/StatusBadge'
-import { formatTodayHours } from '@shared/utils/format'
+import { formatClosedNote, formatTodayHours } from '@shared/utils/format'
 
 // Restaurant card from DESIGN.md: 16:9 photo with Open/Closed badge, name, cuisine chips, today's hours.
-// Closed restaurants are faded and say they are not accepting orders.
+// Closed restaurants are faded, say they are not accepting orders and when they open again ("Closed now · Opens
+// tomorrow at 7:30 AM": the API closes a store outside its hours even if staff forgot to switch it off).
 // `favorite` (the customer liked it) adds a red heart on the photo.
 export default function RestaurantCard({ restaurant, favorite = false }) {
   const isClosed = restaurant.open_status === 'closed'
@@ -59,7 +60,7 @@ export default function RestaurantCard({ restaurant, favorite = false }) {
 
         <p className={`flex items-center gap-1.5 pt-0.5 text-small font-medium ${isClosed ? 'text-red-600' : 'text-sonic-muted'}`}>
           <Clock className="size-4 shrink-0" aria-hidden="true" />
-          {formatTodayHours(restaurant.hours)}
+          {isClosed ? formatClosedNote(restaurant) : formatTodayHours(restaurant.hours)}
         </p>
       </div>
     </Link>

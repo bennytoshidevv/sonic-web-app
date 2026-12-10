@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../../db.js'
 import { badRequest, conflict } from '../../middleware/errors.js'
 import { orderTotal } from '../../utils/calc.js'
+import { openNowSql } from '../../utils/openHours.js'
 import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../../utils/notify.js'
 
 // Order logic shared by the customer, operator and rider routes.
@@ -225,11 +226,11 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     }
 
     // 2. Check every item again right now (the cart page may be old): it must exist, be active and not
-    //    sold out, and its restaurant must be active and open. FOR SHARE keeps an operator from marking an
+    //    sold out, and its restaurant must be active and open right now (switch + hours, utils/openHours.js). FOR SHARE keeps an operator from marking an
     //    item sold out halfway through this checkout.
     const { rows: items } = await db.query(
       `SELECT i.item_id, i.name, i.price, i.is_active, i.is_available, r.restaurant_id,
-              r.is_active AS restaurant_active, r.open_status, r.fulfillment_type
+              r.is_active AS restaurant_active, ${openNowSql('r')} AS open_now, r.fulfillment_type
          FROM menu_items i
          JOIN menu_categories c ON c.menu_category_id = i.menu_category_id
          JOIN restaurants r ON r.restaurant_id = c.restaurant_id
@@ -240,7 +241,7 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const byId = new Map(items.map((i) => [i.item_id, i]))
     for (const line of lines) {
       const item = byId.get(line.item_id)
-      if (!item || !item.is_active || !item.is_available || !item.restaurant_active || item.open_status !== 'open') {
+      if (!item || !item.is_active || !item.is_available || !item.restaurant_active || !item.open_now) {
         throw conflict('unavailable', 'Some items just became unavailable. Please check your cart.')
       }
     }

@@ -23,6 +23,15 @@ import { riderNextAction } from '@shared/utils/labels'
 const PROGRESS = ['picked_up', 'on_the_way', 'delivered']
 const PROGRESS_LABELS = { picked_up: 'Picked up', on_the_way: 'On the way', delivered: 'Delivered' }
 
+// The card area adapts to how many cards there are (on a phone it is always one card under another):
+// 1 card → one card in the middle; 2 → side by side, centered; 3 or more → a full grid (3 across on big screens).
+// The New dispatches / In transit tabs above are centered too, so everything lines up in the middle.
+function cardGrid(count) {
+  if (count === 1) return 'mx-auto w-full max-w-xl'
+  if (count === 2) return 'mx-auto w-full max-w-5xl md:grid-cols-2'
+  return 'md:grid-cols-2 xl:grid-cols-3'
+}
+
 function totalOf(entry) {
   return orderTotal(orderItemsSubtotal(entry.stores.flatMap((s) => s.items)), entry.order.base_delivery_fee, orderExtraStoreFees(entry.stores))
 }
@@ -405,7 +414,7 @@ export default function Deliveries() {
       </div>
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Deliveries" className="flex rounded-full bg-white p-1 shadow-card md:max-w-md">
+      <div role="tablist" aria-label="Deliveries" className="mx-auto flex w-full max-w-xl rounded-full bg-white p-1 shadow-card">
         {tabs.map(({ key, label, count }) => {
           const selected = currentTab === key
           return (
@@ -456,7 +465,7 @@ export default function Deliveries() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <div className={`grid grid-cols-1 items-start gap-4 ${cardGrid(shown.length)}`}>
             {shown.map((entry) =>
               currentTab === 'new' ? (
                 <NewDispatchCard

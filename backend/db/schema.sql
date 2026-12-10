@@ -270,7 +270,28 @@ CREATE TABLE order_items (
   quantity      integer NOT NULL CHECK (quantity > 0),
   unit_price    numeric(10,2) NOT NULL CHECK (unit_price >= 0),
   item_name     varchar(150) NOT NULL,
-  UNIQUE (order_id, item_id)
+  unavailable_at timestamptz,  -- NEW: the store said this item is not available (null = fine); the order waits for the customer
+  unavailable_by integer REFERENCES users (user_id),  -- NEW: who reported it (operator, admin or the order's rider)
+  UNIQUE (order_id, item_id),
+  CONSTRAINT order_items_unavailable_check CHECK ((unavailable_at IS NULL) = (unavailable_by IS NULL))
+);
+
+-- NEW: what happened to items the store did not have (history; the order's items themselves are changed).
+-- unavailable = reported; available = it was there after all; removed = the order continues without it;
+-- replaced = swapped for new_item_* (another item of the same store).
+CREATE TABLE order_item_changes (
+  change_id      SERIAL PRIMARY KEY,
+  order_id       integer NOT NULL REFERENCES customer_orders (order_id),
+  action         varchar(20) NOT NULL CHECK (action IN ('unavailable', 'available', 'removed', 'replaced')),
+  item_name      varchar(150) NOT NULL,
+  quantity       integer NOT NULL CHECK (quantity > 0),
+  unit_price     numeric(10,2) NOT NULL CHECK (unit_price >= 0),
+  new_item_name  varchar(150),
+  new_quantity   integer CHECK (new_quantity > 0),
+  new_unit_price numeric(10,2) CHECK (new_unit_price >= 0),
+  changed_by     integer NOT NULL REFERENCES users (user_id),
+  changed_at     timestamptz NOT NULL DEFAULT now(),
+  CHECK ((action = 'replaced') = (new_item_name IS NOT NULL AND new_quantity IS NOT NULL AND new_unit_price IS NOT NULL))
 );
 
 CREATE TABLE order_status_history (
@@ -474,6 +495,7 @@ CREATE INDEX ON menu_items (menu_category_id);
 CREATE INDEX ON customer_orders (customer_id);
 CREATE INDEX ON customer_orders (order_status);
 CREATE INDEX ON order_items (order_id);
+CREATE INDEX ON order_item_changes (order_id);
 CREATE INDEX ON order_status_history (order_id);
 CREATE INDEX ON delivery_assignments (rider_id);
 CREATE INDEX ON payments (order_id);
@@ -499,7 +521,8 @@ COMMENT ON TABLE gas_allowance_tiers IS 'Gas allowance by barangay delivery fee 
 COMMENT ON TABLE deduction_types IS 'Rider deductions: Operator fee (per delivery), Box rent (per shift), Rider savings (per shift).';
 COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants. received_at: the customer confirmed receipt; until then the rider (or staff) may undo delivered. unlisted_area: the barangay was typed, so base_delivery_fee is 0 until staff set it (fee_set_at); COD only.';
 COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores. fulfillment_type is copied from the store at checkout; sent_to_store_at/_by record the Messenger hand-off (to_pickup only). Order type is calculated: any to_pickup store makes the whole order to_pickup.';
-COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price.';
+COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price. unavailable_at: the store did not have it; the order waits for the customer (continue without it, replace it, or cancel).';
+COMMENT ON TABLE order_item_changes IS 'History of items the store did not have: reported, available after all, removed or replaced (who and when).';
 COMMENT ON TABLE order_status_history IS 'Every status change: which status, when, and who.';
 COMMENT ON TABLE deliveries IS 'Fulfilment record (one per order) with its own status.';
 COMMENT ON TABLE delivery_assignments IS 'Rider history of a delivery. Current rider = row with ended_at null.';

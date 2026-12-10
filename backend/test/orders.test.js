@@ -33,8 +33,10 @@ describe('order details (demo data)', () => {
   test('a 2-store order: primary store first, items per store, history, payment, rider', async () => {
     const { status, body } = await call('GET', '/orders/1001', null, maria)
     assert.equal(status, 200)
-    assert.deepEqual(Object.keys(body).sort(), ['history', 'order', 'payment', 'rider', 'rider_location', 'stores'])
+    assert.deepEqual(Object.keys(body).sort(), ['history', 'item_changes', 'order', 'payment', 'rider', 'rider_location', 'stores'])
     assert.equal(body.order.order_status, 'on_the_way')
+    assert.equal(body.order.waiting_for_customer, false) // no item the store didn't have
+    assert.deepEqual(body.item_changes, [])
     // The demo rider's latest point (mock.js deliveries), shown while on the way
     assert.deepEqual([body.rider_location.latitude, body.rider_location.longitude], [13.768012, 122.977431])
     assert.deepEqual(body.stores.map((s) => [s.name, s.is_primary, s.extra_store_fee]), [

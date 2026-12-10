@@ -8,7 +8,8 @@ import EmptyState from '@shared/components/EmptyState'
 import StatusBadge from '@shared/components/StatusBadge'
 import RiderLocationLink from '@shared/components/RiderLocationLink'
 import Toast from '@shared/components/Toast'
-import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, rejectOrderByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
+import UnavailableItems, { ItemChangeList } from '@shared/components/UnavailableItems'
+import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, markItemUnavailable, rejectOrderByStaff, resolveItemByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
@@ -85,6 +86,9 @@ export default function OrderDetails() {
   // A to-pickup order can be marked preparing only after every to-pickup store was sent the order.
   const unsentStores = stores.filter((s) => s.fulfillment_type === 'to_pickup' && !s.sent_to_store_at)
   const mustSendFirst = next === 'preparing' && unsentStores.length > 0
+  // The store didn't have an item: the order waits for the customer's choice (or staff's, after calling them)
+  const waitingForCustomer = Boolean(order.waiting_for_customer) && REJECTABLE.includes(status)
+  const canReportItems = REJECTABLE.includes(status)
   // The customer typed a barangay that is not on the price list: staff set the fee before confirming.
   const feeEditable = order.unlisted_area && status === 'pending'
   const mustSetFee = order.unlisted_area && !order.fee_set_at && status === 'pending'
@@ -156,6 +160,28 @@ export default function OrderDetails() {
         ? (messages[result.error] ?? errorText(result, 'This step can no longer be undone.'))
         : `Undone. Back to "${ORDER_STATUS_LABELS[result.order.order_status]}"`,
     )
+    reload()
+  }
+
+  function openReject() {
+    setReason('')
+    setNote('')
+    setRejectError('')
+    setRejecting(true)
+  }
+
+  // The store said (on Messenger or to the rider) that an item is not available: the customer is told and chooses
+  async function handleItemUnavailable(item) {
+    if (!window.confirm(`Mark ${item.item_name} ×${item.quantity} as not available? The customer is told and chooses: continue without it, another item, or cancel.`)) return
+    setBusy(true)
+    const result = await markItemUnavailable(order.order_id, item.order_item_id)
+    setBusy(false)
+    const messages = {
+      payment_required: 'Wait for the online payment first (or reject the order).',
+      already_reported: 'This item is already marked not available.',
+      not_allowed: 'The order was already picked up: items can no longer change.',
+    }
+    showToast(result.error ? (messages[result.error] ?? errorText(result, result.message)) : 'Marked not available. The customer was told.')
     reload()
   }
 
@@ -254,12 +280,23 @@ export default function OrderDetails() {
           {next && (
             <Button
               onClick={handleNext}
-              disabled={busy || mustSendFirst || mustSetFee}
-              title={mustSendFirst ? 'Send the order to every store first' : mustSetFee ? 'Set the delivery fee first' : undefined}
+              disabled={busy || mustSendFirst || mustSetFee || waitingForCustomer}
+              title={
+                waitingForCustomer
+                  ? 'An item is not available: wait for the customer to choose'
+                  : mustSendFirst
+                    ? 'Send the order to every store first'
+                    : mustSetFee
+                      ? 'Set the delivery fee first'
+                      : undefined
+              }
             >
               <CheckCircle2 className="size-5" aria-hidden="true" />
               {NEXT_LABELS[next]}
             </Button>
+          )}
+          {waitingForCustomer && next && (
+            <p className="w-full text-small text-sonic-muted">An item is not available: the customer chooses first (below).</p>
           )}
           {mustSetFee && <p className="w-full text-small text-sonic-muted">Set the delivery fee first (below).</p>}
           {mustSendFirst && (
@@ -269,15 +306,7 @@ export default function OrderDetails() {
             <p className="w-full text-small text-sonic-muted">To buy: the rider buys the food at the store and moves the order forward.</p>
           )}
           {REJECTABLE.includes(status) && (
-            <Button
-              variant="danger-outline"
-              onClick={() => {
-                setReason('')
-                setNote('')
-                setRejectError('')
-                setRejecting(true)
-              }}
-            >
+            <Button variant="danger-outline" onClick={openReject}>
               <XCircle className="size-5" aria-hidden="true" />
               Reject order
             </Button>
@@ -297,6 +326,18 @@ export default function OrderDetails() {
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[1fr_380px] xl:items-start">
         {/* ---- Left: stores, money, history ---- */}
         <div className="flex flex-col gap-5">
+          {waitingForCustomer && (
+            <div className="print:hidden">
+              <UnavailableItems
+                stores={stores}
+                asStaff
+                customerPhone={customer.contact_number}
+                onChoose={(orderItemId, action, replacement) => resolveItemByStaff(order.order_id, orderItemId, action, replacement)}
+                onCancel={openReject}
+                onDone={reload}
+              />
+            </div>
+          )}
           {feeEditable && (
             <section aria-labelledby="fee-title" className={`${card} flex flex-col gap-3 ring-1 ring-amber-500/40 print:hidden`}>
               <div className="flex items-start gap-3">
@@ -367,9 +408,28 @@ export default function OrderDetails() {
                   {store.items.map((item) => (
                     <tr key={item.order_item_id}>
                       <td className="py-2 pr-2 font-semibold">{item.quantity}×</td>
-                      <td className="py-2">{item.item_name}</td>
+                      <td className="py-2">
+                        {item.item_name}
+                        {item.unavailable_at && status !== 'cancelled' && (
+                          <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
+                        )}
+                      </td>
                       <td className="py-2 text-right text-sonic-muted">{formatMoney(item.unit_price)} each</td>
                       <td className="py-2 pl-3 text-right font-display font-semibold">{formatMoney(orderItemsSubtotal([item]))}</td>
+                      {canReportItems && (
+                        <td className="py-2 pl-3 text-right print:hidden">
+                          {!item.unavailable_at && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleItemUnavailable(item)}
+                              className="min-h-9 rounded-full border border-red-600 px-3 text-caption font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-sonic-blue disabled:opacity-60"
+                            >
+                              Not available
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -387,6 +447,12 @@ export default function OrderDetails() {
               </div>
             </section>
           ))}
+
+          {entry.item_changes?.length > 0 && (
+            <section className={card}>
+              <ItemChangeList changes={entry.item_changes} />
+            </section>
+          )}
 
           <section aria-labelledby="money-title" className={card}>
             <h2 id="money-title" className="flex items-center gap-2 font-display text-base font-bold">

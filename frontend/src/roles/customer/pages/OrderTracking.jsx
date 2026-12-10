@@ -8,8 +8,9 @@ import EmptyState from '@shared/components/EmptyState'
 import OrderStepper from '@customer/components/OrderStepper'
 import StatusBadge from '@shared/components/StatusBadge'
 import RiderLocationLink from '@shared/components/RiderLocationLink'
+import UnavailableItems, { ItemChangeList } from '@shared/components/UnavailableItems'
 import { useAuth } from '@shared/auth/AuthContext'
-import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, startOnlinePayment } from '@api'
+import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, resolveUnavailableItem, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
@@ -25,7 +26,7 @@ export default function OrderTracking() {
   const orderId = Number(useParams().orderId)
   const { user } = useAuth()
 
-  const [data, setData] = useState(null) // { order, stores, history, payment, rider }
+  const [data, setData] = useState(null) // { order, stores, history, item_changes, payment, rider }
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0) // +1 reloads the order
@@ -57,11 +58,13 @@ export default function OrderTracking() {
   // While the rider is on the way, reload the order every 30 s (quietly), so the status and
   // "See rider's location" stay fresh without pressing Refresh.
   const riderMoving = ['picked_up', 'on_the_way'].includes(data?.order.order_status)
+  // Also while an item waits for the customer's choice: staff may choose for them after calling.
+  const waitingNow = Boolean(data?.order.waiting_for_customer)
   useEffect(() => {
-    if (!riderMoving) return
+    if (!riderMoving && !waitingNow) return
     const timer = setInterval(() => setRefreshKey((key) => key + 1), 30 * 1000)
     return () => clearInterval(timer)
-  }, [riderMoving])
+  }, [riderMoving, waitingNow])
 
   function refresh() {
     setRefreshing(true)
@@ -87,6 +90,9 @@ export default function OrderTracking() {
   const cancelStep = isCancelled ? history.findLast((h) => h.status === 'cancelled') : null
   const rejectedBySonic = Boolean(cancelStep) && cancelStep.changed_by !== order.customer_id
   const waitingForReceipt = status === 'delivered' && !order.received_at
+  // The store didn't have an item: the order waits for the customer's choice, who may also cancel it (until pickup)
+  const waitingForMe = Boolean(order.waiting_for_customer) && !isCancelled
+  const canCancel = status === 'pending' || waitingForMe
 
   // Totals from the frozen order data (calc.js)
   const allItems = stores.flatMap((store) => store.items)
@@ -247,6 +253,14 @@ export default function OrderTracking() {
                 )}
               </div>
             </section>
+          )}
+          {waitingForMe && (
+            <UnavailableItems
+              stores={stores}
+              onChoose={(orderItemId, action, replacement) => resolveUnavailableItem(order.order_id, orderItemId, action, replacement)}
+              onCancel={openCancel}
+              onDone={refresh}
+            />
           )}
           {feePending && !isCancelled && (
             <div role="status" className="flex items-start gap-3 rounded-xl bg-sonic-blue-50 p-4 text-sonic-ink shadow-card">
@@ -429,6 +443,9 @@ export default function OrderTracking() {
                     <li key={item.order_item_id} className="flex justify-between gap-3 text-body">
                       <span className="min-w-0">
                         {item.item_name} <span className="text-sonic-muted">×{item.quantity}</span>
+                        {item.unavailable_at && !isCancelled && (
+                          <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
+                        )}
                       </span>
                       <span className="shrink-0 font-display text-small font-semibold">
                         {formatMoney(orderItemsSubtotal([item]))}
@@ -438,6 +455,8 @@ export default function OrderTracking() {
                 </ul>
               </div>
             ))}
+
+            <ItemChangeList changes={data.item_changes} forCustomer />
 
             <dl className="flex flex-col gap-1.5 text-small">
               <div className="flex justify-between gap-3">
@@ -501,8 +520,9 @@ export default function OrderTracking() {
             </div>
           )}
 
-          {/* Actions: cancel only while pending, rate once the customer confirmed they got it */}
-          {status === 'pending' && (
+          {/* Actions: cancel while pending (or while an item waits for the customer's choice), rate once received */}
+          {/* While an item waits, the card above has "Cancel the whole order" */}
+          {canCancel && !waitingForMe && (
             <Button variant="danger" fullWidth onClick={openCancel}>
               <XCircle className="size-5" aria-hidden="true" />
               Cancel order

@@ -5,6 +5,8 @@ import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/notify.js'
 import { checkReceiver, optionalText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
+import { cancelOrder } from './cancel.service.js'
+import { BEFORE_PICKUP, hasUnavailableItem, resolveUnavailable } from './items.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
 
 // Customer orders and reviews (module 3). Mounted at /api.
@@ -58,36 +60,40 @@ router.get('/orders/:id', ...customerOnly, async (req, res) => {
 })
 
 // POST /api/orders/:id/cancel  { reason } -> { order } (cancelOrder)
-// Customers may cancel only while the order is still pending (before the operator confirms it).
-// If an online payment was already paid, a pending refund is recorded for staff to process
-// (same rule as when staff reject a paid order).
+// Customers may cancel while the order is still pending (before the operator confirms it), and later until pickup
+// when the store didn't have an item and the order waits for their answer ("Cancel the whole order", items.service.js).
+// cancel.service.js does the rest: the rider is freed and a paid online payment gets a pending refund for staff to
+// process (same rule as when staff reject a paid order).
 router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
   const reason = optionalText(req.body?.reason, 'Reason', 300)
   const order = await withTransaction(async (db) => {
     const current = await lockOwnOrder(db, orderId, req.user.user_id)
-    if (current.order_status !== 'pending') throw conflict('not_cancellable', 'Only pending orders can be cancelled')
-
-    const { rows } = await db.query(
-      `UPDATE customer_orders SET order_status = 'cancelled', cancellation_reason = $2 WHERE order_id = $1 RETURNING *`,
-      [orderId, reason],
-    )
-    await db.query(
-      "INSERT INTO order_status_history (order_id, status, changed_by, remarks) VALUES ($1, 'cancelled', $2, $3)",
-      [orderId, req.user.user_id, reason],
-    )
-    await db.query(
-      `INSERT INTO refunds (payment_id, amount, reason)
-       SELECT payment_id, amount, 'Order cancelled by the customer'
-         FROM payments WHERE order_id = $1 AND payment_status = 'paid'`,
-      [orderId],
-    )
-    // Event 3: staff stop working on it
-    await notifyStaff(db, { order_id: orderId, type: 'order_status', message: `${current.order_number} was cancelled by the customer.` })
-    return rows[0]
+    const waitingForMe = BEFORE_PICKUP.includes(current.order_status) && (await hasUnavailableItem(db, orderId))
+    if (current.order_status !== 'pending' && !waitingForMe) throw conflict('not_cancellable', 'Only pending orders can be cancelled')
+    return cancelOrder(db, current, { reason, byUserId: req.user.user_id, byCustomer: true })
   })
   closeCheckout(orderId) // not awaited: the customer shouldn't wait for PayMongo (it never throws)
   res.json({ order })
+})
+
+// ---------- An item the store didn't have ----------
+
+// POST /api/orders/:id/items/:orderItemId/resolve  { action, replacement? } -> { ok, total, refund } (resolveUnavailableItem)
+// The customer's answer when the store didn't have an item (items.service.js): action 'remove' (continue without it)
+// or 'replace' with replacement { item_id, quantity } from the same store. "Cancel the whole order" is POST .../cancel.
+// Errors: 409 not_unavailable, last_item (cancel instead), over_paid_amount (paid online, too expensive), not_allowed;
+// 400 invalid_action, invalid_item, invalid_quantity; 404 for someone else's order or item.
+router.post('/orders/:id/items/:orderItemId/resolve', ...customerOnly, async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const orderItemId = toId(req.params.orderItemId, 'item id')
+  const action = req.body?.action
+  if (!['remove', 'replace'].includes(action)) throw badRequest('invalid_action', 'Choose remove or replace')
+  const result = await withTransaction(async (db) => {
+    const order = await lockOwnOrder(db, orderId, req.user.user_id)
+    return resolveUnavailable(db, { order, orderItemId, action, replacement: req.body?.replacement, userId: req.user.user_id, by: 'customer' })
+  })
+  res.json({ ok: true, ...result })
 })
 
 // ---------- Received or not ----------

@@ -6,6 +6,8 @@ import { audit } from '../../utils/audit.js'
 import { formatMoney, markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
 import { addPlaceToList, notifyPlaceListed } from '../../utils/places.js'
 import { checkMoney, optionalText, toId } from '../../utils/validate.js'
+import { cancelOrder } from '../orders/cancel.service.js'
+import { checkNotWaitingForCustomer, reportUnavailable, resolveUnavailable } from '../orders/items.service.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { getRidersOverview } from '../rider/rider.service.js'
@@ -98,6 +100,7 @@ router.post('/orders/:id/advance', async (req, res) => {
       throw conflict('not_allowed', 'The rider buys a to-buy order at the store, so only the rider moves it forward')
     }
     if (current.order_status === 'pending') await checkOnlinePaid(db, orderId)
+    await checkNotWaitingForCustomer(db, orderId) // an item isn't available: the customer chooses first
     if (current.order_status === 'pending' && current.unlisted_area && !current.fee_set_at) {
       throw conflict('fee_required', 'Set the delivery fee first: the customer typed a barangay that is not on the price list')
     }
@@ -175,6 +178,33 @@ router.post('/orders/:id/delivery-fee', async (req, res) => {
   res.json({ order })
 })
 
+// POST /api/staff/orders/:id/items/:orderItemId/unavailable -> { ok } (markItemUnavailable)
+// The store said (on Messenger or to the rider) that an item is not available. The order waits for the customer's
+// choice, who is notified (items.service.js). Before pickup only (409 not_allowed); 409 already_reported,
+// payment_required (unpaid online order); 404 when the item is not in this order.
+router.post('/orders/:id/items/:orderItemId/unavailable', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const orderItemId = toId(req.params.orderItemId, 'item id')
+  await withTransaction(async (db) => {
+    const order = await lockOrder(db, orderId)
+    await reportUnavailable(db, { order, orderItemId, userId: req.user.user_id })
+  })
+  res.json({ ok: true })
+})
+
+// POST /api/staff/orders/:id/items/:orderItemId/resolve  { action, replacement? } -> { ok, total, refund } (resolveItemByStaff)
+// Staff decide for the customer, after calling them: 'remove', 'replace' (replacement { item_id, quantity }) or
+// 'available' (the store has it after all). Same rules and errors as the customer's choice (items.service.js).
+router.post('/orders/:id/items/:orderItemId/resolve', async (req, res) => {
+  const orderId = toId(req.params.id, 'order id')
+  const orderItemId = toId(req.params.orderItemId, 'item id')
+  const result = await withTransaction(async (db) => {
+    const order = await lockOrder(db, orderId)
+    return resolveUnavailable(db, { order, orderItemId, action: req.body?.action, replacement: req.body?.replacement, userId: req.user.user_id, by: 'staff' })
+  })
+  res.json({ ok: true, ...result })
+})
+
 // The staff steps that can be undone, and the status they go back to.
 // Confirmed is not in it: confirming may already have auto-assigned a rider (to buy) or sent the order to the store.
 const STAFF_UNDO_STATUS = { preparing: 'confirmed', ready_for_pickup: 'preparing', delivered: 'on_the_way' }
@@ -224,44 +254,7 @@ router.post('/orders/:id/reject', async (req, res) => {
     const current = await lockOrder(db, orderId)
     if (!REJECTABLE.includes(current.order_status)) throw conflict('not_allowed', 'Orders can only be rejected before pickup')
     if (!reason) throw badRequest('reason_required', 'Write the reason for the customer')
-
-    const { rows } = await db.query(
-      "UPDATE customer_orders SET order_status = 'cancelled', cancellation_reason = $2 WHERE order_id = $1 RETURNING *",
-      [orderId, reason],
-    )
-    await addHistory(db, orderId, 'cancelled', req.user.user_id, reason)
-    // The customer reads the reason and where to ask about it (the order page shows Sonic's Facebook page and number).
-    await notify(db, {
-      user_id: current.customer_id,
-      order_id: orderId,
-      type: 'order_status',
-      message: `${current.order_number}: Sonic cancelled your order. Reason: ${reason}. Questions? Open the order to contact Sonic.`,
-    })
-
-    const { rows: deliveries } = await db.query(
-      // Cancelled: the rider's last location (if any) is erased too (privacy)
-      `UPDATE deliveries SET delivery_status = 'cancelled', rider_latitude = NULL, rider_longitude = NULL, rider_location_at = NULL
-        WHERE order_id = $1 RETURNING delivery_id`,
-      [orderId],
-    )
-    if (deliveries[0]) {
-      const riders = await endActiveAssignments(db, deliveries[0].delivery_id, 'cancelled')
-      for (const riderId of riders) {
-        await notify(db, { user_id: riderId, order_id: orderId, type: 'order_status', message: `${current.order_number} was cancelled by Sonic.` })
-      }
-      // A freed rider can take a to-buy order that is waiting for a rider.
-      if (riders.length) await assignWaitingOrders(db)
-    }
-    const { rows: refunds } = await db.query(
-      `INSERT INTO refunds (payment_id, amount, reason)
-       SELECT payment_id, amount, $2 FROM payments WHERE order_id = $1 AND payment_status = 'paid'
-       RETURNING amount`,
-      [orderId, `Order rejected: ${reason}`],
-    )
-    if (refunds[0]) {
-      await notify(db, { user_id: current.customer_id, order_id: orderId, type: 'payment', message: `${current.order_number}: Your payment of ${formatMoney(refunds[0].amount)} will be refunded.` })
-    }
-    return rows[0]
+    return cancelOrder(db, current, { reason, byUserId: req.user.user_id, byCustomer: false })
   })
   closeCheckout(orderId) // not awaited: staff shouldn't wait for PayMongo (it never throws)
   res.json({ order })

@@ -876,6 +876,8 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
 //   history = order_status_history, oldest first
 //   payment = the latest payments row
 //   rider   = the current (or completing) rider with vehicle details, or null if none yet
+//   item_changes = order_item_changes (items the store didn't have), oldest first, with changed_by_role;
+//   order.waiting_for_customer = an item is not available and the customer has not chosen yet
 export async function getOrderDetails(order_id, customer_id) {
   const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
   if (!order) return null
@@ -929,14 +931,27 @@ export async function getOrderDetails(order_id, customer_id) {
       ? { latitude: delivery.rider_latitude, longitude: delivery.rider_longitude, updated_at: delivery.rider_location_at }
       : null
 
-  return { order: { ...order, fulfillment_type: orderFulfillmentType(stores) }, stores, history: orderHistory, payment, rider, rider_location }
+  const item_changes = order_item_changes
+    .filter((c) => c.order_id === order_id)
+    .map((c) => ({ ...c, changed_by_role: users.find((u) => u.user_id === c.changed_by)?.role }))
+  return {
+    order: { ...order, fulfillment_type: orderFulfillmentType(stores), waiting_for_customer: hasUnavailableItem(order_id) },
+    stores, history: orderHistory, item_changes, payment, rider, rider_location,
+  }
 }
 
-// Customers can cancel only while the order is pending.
+// Customers can cancel while the order is pending, and until pickup when the store didn't have an item and the order
+// waits for their choice ("Cancel the whole order"). Like staff rejecting it: the rider is freed and a paid online
+// payment gets a pending refund of what was not refunded yet (the API's cancel.service.js).
 // Returns { order } or { error: 'not_cancellable' }.
 export async function cancelOrder(order_id, customer_id, reason) {
   const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
-  if (!order || order.order_status !== 'pending') return { error: 'not_cancellable' }
+  const waitingForMe = order && BEFORE_PICKUP.includes(order.order_status) && hasUnavailableItem(order_id)
+  if (!order || (order.order_status !== 'pending' && !waitingForMe)) return { error: 'not_cancellable' }
+  for (const item of order_items.filter((i) => i.order_id === order_id)) {
+    item.unavailable_at = null
+    item.unavailable_by = null
+  }
 
   order.order_status = 'cancelled'
   order.cancellation_reason = reason
@@ -949,6 +964,159 @@ export async function cancelOrder(order_id, customer_id, reason) {
     remarks: reason,
   })
   return { order: { ...order } }
+}
+
+// ---------- An item the store didn't have (decision Dec 10, 2026; the API's items.service.js) ----------
+// The store says, after the order was placed, that an item is not available: the operator hears it on Messenger (to
+// pickup), the rider sees it at the store (to buy). Staff or the order's accepted rider REPORT it (unavailable_at); the
+// order waits (staff advance and the rider's pickup: 'waiting_for_customer'). The customer CHOOSES: continue without it,
+// another item of the same store, or cancel the whole order (cancelOrder). Staff may choose for them after calling
+// (a reminder shows after 5 minutes); staff or the rider may say it is available after all. The order's items change
+// (totals, store message, rider pay stay right) and every step is kept in order_item_changes. The payment follows:
+// COD gets the new amount; a paid online order gets a pending refund of the difference, and a replacement may not
+// cost more than what was paid ('over_paid_amount').
+// Notifications (API): report → the customer ("Kusina doesn't have Tapsilog ×2 right now. Open your order to choose…")
+// + staff and the rider; a choice → staff and the rider (by the customer) or the customer (by staff).
+export const order_item_changes = []
+// Pending refunds (the API's refunds table; staff process them on Payments). No demo rows.
+export const refunds = []
+export const BEFORE_PICKUP = ['pending', 'confirmed', 'preparing', 'ready_for_pickup']
+
+function hasUnavailableItem(order_id) {
+  return order_items.some((i) => i.order_id === order_id && i.unavailable_at)
+}
+
+function storeOfItem(item_id) {
+  const item = menu_items.find((m) => m.item_id === item_id)
+  return menu_categories.find((c) => c.menu_category_id === item.menu_category_id).restaurant_id
+}
+
+function logItemChange(order_id, action, item, changed_by, replacement = null) {
+  order_item_changes.push({
+    change_id: order_item_changes.length + 1, order_id, action,
+    item_name: item.item_name, quantity: item.quantity, unit_price: item.unit_price,
+    new_item_name: replacement?.name ?? null, new_quantity: replacement?.quantity ?? null, new_unit_price: replacement?.price ?? null,
+    changed_by, changed_at: new Date().toISOString(),
+  })
+}
+
+function orderTotalNow(order) {
+  const items = order_items.filter((i) => i.order_id === order.order_id)
+  const fees = order_restaurants.filter((r) => r.order_id === order.order_id).reduce((sum, r) => sum + r.extra_store_fee, 0)
+  return orderTotal(items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0), order.base_delivery_fee, fees)
+}
+
+function isAcceptedRider(rider_id, order_id) {
+  const delivery = deliveries.find((d) => d.order_id === order_id)
+  return !!delivery && delivery_assignments.some((a) => a.delivery_id === delivery.delivery_id && a.rider_id === rider_id && a.ended_at === null && a.response_status === 'accepted')
+}
+
+// Report: { ok } or { error: 'not_found' | 'not_allowed' | 'already_reported' | 'payment_required' }
+function reportItem(user_id, order, order_item_id) {
+  if (!BEFORE_PICKUP.includes(order.order_status)) return { error: 'not_allowed' }
+  const payment = payments.filter((p) => p.order_id === order.order_id).at(-1)
+  if (payment && payment.payment_method !== 'cod' && payment.payment_status !== 'paid') return { error: 'payment_required' }
+  const item = order_items.find((i) => i.order_id === order.order_id && i.order_item_id === order_item_id)
+  if (!item) return { error: 'not_found' }
+  if (item.unavailable_at) return { error: 'already_reported' }
+  item.unavailable_at = new Date().toISOString()
+  item.unavailable_by = user_id
+  logItemChange(order.order_id, 'unavailable', item, user_id)
+  return { ok: true }
+}
+
+// Choose: action 'remove' | 'replace' (replacement { item_id, quantity }) | 'available'.
+// Returns { ok, total, refund } or { error: 'invalid_action' | 'not_found' | 'not_allowed' | 'not_unavailable' |
+// 'last_item' | 'invalid_item' | 'invalid_quantity' | 'over_paid_amount' }.
+function resolveItem(user_id, order, order_item_id, action, replacement) {
+  if (!['remove', 'replace', 'available'].includes(action)) return { error: 'invalid_action' }
+  if (!BEFORE_PICKUP.includes(order.order_status)) return { error: 'not_allowed' }
+  const item = order_items.find((i) => i.order_id === order.order_id && i.order_item_id === order_item_id)
+  if (!item) return { error: 'not_found' }
+  if (!item.unavailable_at) return { error: 'not_unavailable' }
+  const total = () => orderTotalNow(order)
+  const payment = payments.filter((p) => p.order_id === order.order_id).at(-1)
+  const refunded = () => refunds.filter((r) => r.payment_id === payment?.payment_id).reduce((sum, r) => sum + r.amount, 0)
+
+  if (action === 'available') {
+    item.unavailable_at = null
+    item.unavailable_by = null
+    logItemChange(order.order_id, 'available', item, user_id)
+    return { ok: true, total: total(), refund: 0 }
+  }
+  let chosen = null
+  if (action === 'remove') {
+    if (order_items.filter((i) => i.order_id === order.order_id).length === 1) return { error: 'last_item' }
+  } else {
+    const menuItem = menu_items.find((m) => m.item_id === Number(replacement?.item_id))
+    const quantity = Number(replacement?.quantity ?? item.quantity)
+    if (!menuItem || menuItem.item_id === item.item_id || storeOfItem(menuItem.item_id) !== storeOfItem(item.item_id)) return { error: 'invalid_item' }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return { error: 'invalid_quantity' }
+    if (!menuItem.is_active || !menuItem.is_available) return { error: 'invalid_item' }
+    chosen = { item_id: menuItem.item_id, name: menuItem.name, price: menuItem.price, quantity }
+    const newTotal = total() - item.unit_price * item.quantity + chosen.price * quantity
+    if (payment?.payment_status === 'paid' && newTotal > payment.amount - refunded()) return { error: 'over_paid_amount' }
+  }
+  logItemChange(order.order_id, action === 'remove' ? 'removed' : 'replaced', item, user_id, chosen)
+  const same = chosen && order_items.find((i) => i.order_id === order.order_id && i.item_id === chosen.item_id)
+  if (!chosen || same) {
+    if (same) same.quantity += chosen.quantity
+    order_items.splice(order_items.indexOf(item), 1)
+  } else {
+    Object.assign(item, { item_id: chosen.item_id, item_name: chosen.name, unit_price: chosen.price, quantity: chosen.quantity, unavailable_at: null, unavailable_by: null })
+  }
+  // A store with no items left leaves the order; the next store becomes the main one (no extra-store fee)
+  const stores = order_restaurants.filter((r) => r.order_id === order.order_id)
+  for (const store of stores) {
+    if (!order_items.some((i) => i.order_id === order.order_id && storeOfItem(i.item_id) === store.restaurant_id)) {
+      order_restaurants.splice(order_restaurants.indexOf(store), 1)
+    }
+  }
+  const left = order_restaurants.filter((r) => r.order_id === order.order_id)
+  if (!left.some((r) => r.is_primary)) Object.assign(left.sort((a, b) => a.restaurant_id - b.restaurant_id)[0], { is_primary: true, extra_store_fee: 0 })
+
+  const newTotal = total()
+  let refund = 0
+  if (payment?.payment_status === 'paid') {
+    refund = Math.max(Math.round((payment.amount - refunded() - newTotal) * 100) / 100, 0)
+    if (refund > 0) refunds.push({ refund_id: refunds.length + 1, payment_id: payment.payment_id, amount: refund, reason: `Item not available: ${item.item_name} ×${item.quantity}`, refund_status: 'pending', processed_by: null, created_at: new Date().toISOString(), processed_at: null })
+  } else if (payment) {
+    payment.amount = newTotal
+  }
+  return { ok: true, total: newTotal, refund }
+}
+
+// Staff: the store said an item is not available (POST /staff/orders/:id/items/:orderItemId/unavailable)
+export async function markItemUnavailable(staff_id, order_id, order_item_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  return order ? reportItem(staff_id, order, order_item_id) : { error: 'not_found' }
+}
+
+// The order's accepted rider, at the store (POST /rider/deliveries/:orderId/items/:orderItemId/unavailable)
+export async function markItemUnavailableByRider(rider_id, order_id, order_item_id) {
+  if (!isAcceptedRider(rider_id, order_id)) return { error: 'not_assigned' }
+  return reportItem(rider_id, customer_orders.find((o) => o.order_id === order_id), order_item_id)
+}
+
+// The rider: it was there after all (POST /rider/deliveries/:orderId/items/:orderItemId/available)
+export async function markItemAvailableByRider(rider_id, order_id, order_item_id) {
+  if (!isAcceptedRider(rider_id, order_id)) return { error: 'not_assigned' }
+  const result = resolveItem(rider_id, customer_orders.find((o) => o.order_id === order_id), order_item_id, 'available')
+  return result.error ? result : { ok: true }
+}
+
+// The customer's choice: 'remove' or 'replace' (POST /orders/:id/items/:orderItemId/resolve)
+export async function resolveUnavailableItem(customer_id, order_id, order_item_id, action, replacement = null) {
+  const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
+  if (!order) return { error: 'not_found' }
+  if (!['remove', 'replace'].includes(action)) return { error: 'invalid_action' }
+  return resolveItem(customer_id, order, order_item_id, action, replacement)
+}
+
+// Staff choose for the customer after calling: 'remove' | 'replace' | 'available' (POST /staff/orders/:id/items/:orderItemId/resolve)
+export async function resolveItemByStaff(staff_id, order_id, order_item_id, action, replacement = null) {
+  const order = customer_orders.find((o) => o.order_id === order_id)
+  return order ? resolveItem(staff_id, order, order_item_id, action, replacement) : { error: 'not_found' }
 }
 
 // "Yes, I got it" on a delivered order: saves received_at (once). After that "Delivered" can no longer be undone.
@@ -1566,6 +1734,7 @@ export async function advanceDelivery(rider_id, order_id) {
   const steps = orderTypeOf(order_id) === 'to_buy' ? TO_BUY_NEXT_DELIVERY_STATUS : NEXT_DELIVERY_STATUS
   const next = steps[order.order_status]
   if (!next) return { error: 'not_ready' }
+  if (next === 'picked_up' && hasUnavailableItem(order_id)) return { error: 'waiting_for_customer' } // the customer chooses first
   const shift = rider_shifts.find((s) => s.rider_id === rider_id && s.status === 'open')
   if (!shift) return { error: 'no_open_shift' }
 
@@ -2095,6 +2264,7 @@ export async function advanceOrderByStaff(staff_id, order_id) {
   const order = customer_orders.find((o) => o.order_id === order_id)
   const next = order && STAFF_NEXT_STATUS[order.order_status]
   if (!next) return { error: 'not_allowed' }
+  if (hasUnavailableItem(order_id)) return { error: 'waiting_for_customer' } // the customer chooses first
   if (next === 'confirmed' && order.unlisted_area && !order.fee_set_at) return { error: 'fee_required' }
   const stores = order_restaurants.filter((r) => r.order_id === order_id)
   if (next !== 'confirmed' && orderFulfillmentType(stores) === 'to_buy') return { error: 'not_allowed' }

@@ -9,7 +9,7 @@ import Input from '@shared/components/Input'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
 import { useAuth } from '@shared/auth/AuthContext'
-import { advanceDelivery, getRiderDeliveryDetails, recordPettyPurchase, undoDelivery } from '@api'
+import { advanceDelivery, getRiderDeliveryDetails, markItemAvailableByRider, markItemUnavailableByRider, recordPettyPurchase, undoDelivery } from '@api'
 import { errorText } from '@shared/utils/errors'
 import {
   cashOptions,
@@ -110,6 +110,14 @@ export default function DeliveryDetails() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
+  // An item isn't available: reload every 15 s, so the rider sees the customer's choice without doing anything
+  const waitingNow = Boolean(data?.order.waiting_for_customer)
+  useEffect(() => {
+    if (!waitingNow) return
+    const timer = setInterval(() => setRefreshKey((key) => key + 1), 15 * 1000)
+    return () => clearInterval(timer)
+  }, [waitingNow])
+
   // "See rider's location": share the phone's GPS point while this order is picked up or on the way
   const sharingLocation =
     data?.assignment.response_status === 'accepted' &&
@@ -143,6 +151,10 @@ export default function DeliveryDetails() {
   const inProgress = assignment.response_status === 'accepted' && !isDelivered
   // To-buy orders: "Bought and picked up" right after confirmation (the rider buys the food at the store)
   const action = inProgress ? riderNextAction(order) : null
+  // At the store, before pickup: the rider may report an item the store doesn't have. The customer chooses
+  // (continue without it, another item, or cancel) and the order can't be picked up until then.
+  const beforePickup = inProgress && ['confirmed', 'preparing', 'ready_for_pickup'].includes(status)
+  const waitingForCustomer = beforePickup && Boolean(order.waiting_for_customer)
 
   // Money (calc.js)
   const extraFees = orderExtraStoreFees(stores)
@@ -182,6 +194,27 @@ export default function DeliveryDetails() {
     } else {
       showToast(action.done)
     }
+    setRefreshKey(refreshKey + 1)
+  }
+
+  async function itemUnavailable(item) {
+    if (!window.confirm(`${item.item_name} ×${item.quantity} is not available at the store? The customer is told and chooses what to do. Wait before buying the rest.`)) return
+    setError('')
+    setBusy(true)
+    const result = await markItemUnavailableByRider(order.order_id, item.order_item_id)
+    setBusy(false)
+    if (result.error) setError(errorText(result, result.message || 'This item can no longer be changed.'))
+    else showToast('The customer was told. Wait for their choice here.')
+    setRefreshKey(refreshKey + 1)
+  }
+
+  async function itemAvailable(item) {
+    setError('')
+    setBusy(true)
+    const result = await markItemAvailableByRider(order.order_id, item.order_item_id)
+    setBusy(false)
+    if (result.error) setError(errorText(result, 'This was already decided. The order was updated.'))
+    else showToast('Marked available. The order goes on as placed.')
     setRefreshKey(refreshKey + 1)
   }
 
@@ -312,7 +345,15 @@ export default function DeliveryDetails() {
   }
 
   // Main action (bottom bar on phone/tablet, in the side column on desktop)
-  const mainAction = action ? (
+  const mainAction = waitingForCustomer ? (
+    <div role="status" className="flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-small text-amber-700">
+      <Info className="mt-px size-4 shrink-0" aria-hidden="true" />
+      <span>
+        An item is not available. Wait for the customer to choose (Sonic calls them if they don't answer). This page
+        updates by itself.
+      </span>
+    </div>
+  ) : action ? (
     <Button size="lg" fullWidth onClick={handleMainAction} disabled={busy}>
       {status === 'on_the_way' ? 'Arrived · Mark as delivered' : action.label}
       <Zap className="size-5 fill-sonic-bolt text-sonic-bolt" aria-hidden="true" />
@@ -479,7 +520,32 @@ export default function DeliveryDetails() {
                       ) : (
                         <Circle className="size-4 shrink-0 text-sonic-border" aria-hidden="true" />
                       )}
-                      <span className="font-semibold">{item.quantity}×</span> {item.item_name}
+                      <span className="min-w-0 flex-1">
+                        <span className="font-semibold">{item.quantity}×</span> {item.item_name}
+                        {item.unavailable_at && (
+                          <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
+                        )}
+                      </span>
+                      {beforePickup && !item.unavailable_at && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => itemUnavailable(item)}
+                          className="min-h-9 shrink-0 rounded-full border border-red-600 px-3 text-caption font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-sonic-blue disabled:opacity-60"
+                        >
+                          Not available
+                        </button>
+                      )}
+                      {beforePickup && item.unavailable_at && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => itemAvailable(item)}
+                          className="min-h-9 shrink-0 rounded-full border border-sonic-blue px-3 text-caption font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue disabled:opacity-60"
+                        >
+                          Found it
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

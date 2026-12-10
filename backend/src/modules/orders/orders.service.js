@@ -13,6 +13,7 @@ import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../..
 //   order   = customer_orders row + fulfillment_type ('to_buy' | 'to_pickup', calculated)
 //   stores  = order_restaurants (primary first) + restaurant name + that store's order_items
 //   history = order_status_history, oldest first
+//   item_changes = order_item_changes (items the store didn't have), oldest first; order.waiting_for_customer
 //   payment = the latest payments row
 //   rider   = the current rider who accepted, else the rider who completed it, else null
 // These are SQL expressions used as `SELECT ${ORDER_DETAILS} FROM customer_orders o`.
@@ -58,6 +59,17 @@ function storesSql(withContacts) {
        WHERE orr.order_id = o.order_id), '[]')`
 }
 
+// Items the store didn't have and what was decided (order_item_changes), oldest first, with the role of who did it
+// ('customer' | 'rider' | 'operator' | 'admin'). Staff also see the name.
+function itemChangesSql(withNames) {
+  return `COALESCE((
+      SELECT jsonb_agg(to_jsonb(c) || jsonb_build_object('changed_by_role', cu.role${withNames ? ", 'changed_by_name', cu.full_name" : ''})
+                       ORDER BY c.changed_at, c.change_id)
+        FROM order_item_changes c
+        JOIN users cu ON cu.user_id = c.changed_by
+       WHERE c.order_id = o.order_id), '[]')`
+}
+
 // The status history, oldest first. Staff also see who made each change ('System' = no user, e.g. a payment webhook).
 function historySql(withNames) {
   return `COALESCE((
@@ -71,10 +83,14 @@ function historySql(withNames) {
 function orderDetailsSql({ storeContacts = false, historyNames = false, waitingFlag = false } = {}) {
   return `
   jsonb_build_object(
-    'order', to_jsonb(o) || jsonb_build_object('fulfillment_type', ${orderTypeSql('o')}
+    'order', to_jsonb(o) || jsonb_build_object('fulfillment_type', ${orderTypeSql('o')},
+                                               -- an item the store didn't have waits for the customer's choice (items.service.js)
+                                               'waiting_for_customer', EXISTS (SELECT 1 FROM order_items wi
+                                                                                WHERE wi.order_id = o.order_id AND wi.unavailable_at IS NOT NULL)
                                                ${waitingFlag ? `, 'waiting_for_rider', ${WAITING_FOR_RIDER}` : ''}),
     'stores', ${storesSql(storeContacts)},
     'history', ${historySql(historyNames)},
+    'item_changes', ${itemChangesSql(historyNames)},
     'payment', (
       SELECT to_jsonb(p) FROM payments p
        WHERE p.order_id = o.order_id

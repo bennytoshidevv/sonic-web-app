@@ -116,6 +116,15 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   point every 30 s (`useShareLocation`, `POST /api/rider/deliveries/:orderId/location`); only the latest point is kept on
   `deliveries.rider_latitude/longitude/location_at`, erased on delivered / cancelled. Customer and operator pages link to it
   in Google Maps with "Updated X min ago" (`RiderLocationLink`); no map is drawn. Existing DB: `npm run db:migrate:rider-location`.
+- Item not available (decision Dec 10, 2026): after checkout a store may not have an item. Staff (Messenger reply) or the
+  order's accepted rider (at the store) mark it (`order_items.unavailable_at`, before pickup); the customer is notified and
+  chooses on the order page: continue without it, another item of the same store, or cancel the whole order (customer
+  cancel is allowed until pickup while an item waits). The order waits meanwhile (staff advance / rider pickup: 409
+  `waiting_for_customer`); after 5 min staff get a reminder to call and may choose for them; staff or the rider may say it
+  is available after all. The order's items change (totals stay calculated), each step is kept in `order_item_changes`;
+  COD amount follows the new total, a paid online order gets a pending refund (a replacement may not cost more:
+  409 `over_paid_amount`). Logic: `backend/src/modules/orders/items.service.js` (+ shared `cancel.service.js`), UI:
+  `frontend/src/shared/components/UnavailableItems.jsx`. Existing DB: `npm run db:migrate:item-unavailable`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

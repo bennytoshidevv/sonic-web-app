@@ -125,7 +125,7 @@ export function placeOrder({ address, lines, stores, payment_method, order_notes
 export const startOnlinePayment = (order_id) => api.post(`/payments/orders/${order_id}/checkout`)
 
 export const getCustomerOrders = () => api.get('/orders')
-// { order, stores, history, payment, rider }, or null when it isn't this customer's order.
+// { order, stores, history, item_changes, payment, rider }, or null when it isn't this customer's order.
 export const getOrderDetails = async (order_id) => orNull(await api.get(`/orders/${order_id}`))
 
 // Returns { order } or { error: 'not_cancellable' }.
@@ -133,6 +133,12 @@ export async function cancelOrder(order_id, reason) {
   const result = await api.post(`/orders/${order_id}/cancel`, { reason })
   return result.error === 'not_found' ? { error: 'not_cancellable' } : result
 }
+
+// The store didn't have an item: the customer continues without it (action 'remove') or picks another item of the same
+// store ('replace', replacement { item_id, quantity }). Returns { ok, total, refund } or { error: 'last_item' |
+// 'over_paid_amount' | 'not_unavailable' | 'invalid_item' | ... }. Cancelling the whole order is cancelOrder().
+export const resolveUnavailableItem = (order_id, order_item_id, action, replacement = null) =>
+  api.post(`/orders/${order_id}/items/${order_item_id}/resolve`, { action, replacement })
 
 // "Yes, I got it" after the rider marked it delivered. Returns { order } or { error: 'not_delivered' }.
 export const confirmOrderReceived = (order_id) => api.post(`/orders/${order_id}/received`)
@@ -167,6 +173,9 @@ export const advanceDelivery = (order_id) => api.post(`/rider/deliveries/${order
 // Undo my latest step (picked up, on the way, or delivered until the customer confirms receipt).
 // Returns { order } or { error: 'not_assigned' | 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
 export const undoDelivery = (order_id) => api.post(`/rider/deliveries/${order_id}/undo`)
+// At the store: an item is not available (the customer chooses), or it is there after all. Returns { ok } or { error }.
+export const markItemUnavailableByRider = (order_id, order_item_id) => api.post(`/rider/deliveries/${order_id}/items/${order_item_id}/unavailable`)
+export const markItemAvailableByRider = (order_id, order_item_id) => api.post(`/rider/deliveries/${order_id}/items/${order_item_id}/available`)
 // One delivery, or null when it isn't this rider's.
 export const getRiderDeliveryDetails = async (order_id) => orNull(await api.get(`/rider/deliveries/${order_id}`))
 // Returns { ok } or { error: 'not_assigned' | 'no_open_shift' | 'invalid_amount' | 'not_enough' }.
@@ -192,6 +201,12 @@ export const getOrderForStaff = async (order_id) => orNull(await api.get(`/staff
 export const advanceOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/advance`)
 // Returns { order } or { error: 'not_allowed' | 'reason_required' }.
 export const rejectOrderByStaff = (order_id, reason) => api.post(`/staff/orders/${order_id}/reject`, { reason })
+// The store said an item is not available (the customer is told and chooses). Returns { ok } or { error }.
+export const markItemUnavailable = (order_id, order_item_id) => api.post(`/staff/orders/${order_id}/items/${order_item_id}/unavailable`)
+// Staff choose for the customer after calling: 'remove' | 'replace' (replacement { item_id, quantity }) | 'available'.
+// Returns { ok, total, refund } or { error }.
+export const resolveItemByStaff = (order_id, order_item_id, action, replacement = null) =>
+  api.post(`/staff/orders/${order_id}/items/${order_item_id}/resolve`, { action, replacement })
 // Step back after a misclick: preparing → confirmed, ready → preparing, delivered → on the way.
 // Returns { order } or { error: 'nothing_to_undo' | 'already_received' | 'not_allowed' | 'shift_closed' }.
 export const undoOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/undo`)

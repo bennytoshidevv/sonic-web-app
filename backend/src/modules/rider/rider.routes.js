@@ -6,6 +6,7 @@ import { pettyCashOnHand } from '../../utils/calc.js'
 import { markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
 import { checkLocation, toId } from '../../utils/validate.js'
 import { assignWaitingOrders, autoAssignOrder } from '../dispatch/autoAssign.js'
+import { checkNotWaitingForCustomer, reportUnavailable, resolveUnavailable } from '../orders/items.service.js'
 import { ORDER_DETAILS, RIDER_ORDER_DETAILS, orderTypeSql } from '../orders/orders.service.js'
 import {
   SHIFT_VIEW,
@@ -310,6 +311,7 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
     const steps = orderRows[0].fulfillment_type === 'to_buy' ? TO_BUY_NEXT_DELIVERY_STATUS : NEXT_DELIVERY_STATUS
     const next = steps[orderRows[0].order_status]
     if (!next) throw conflict('not_ready', 'The store has not marked this order ready yet')
+    if (next === 'picked_up') await checkNotWaitingForCustomer(db, orderId) // an item isn't available: the customer chooses first
     const shift = await findOpenShift(db, riderId)
     if (!shift) throw conflict('no_open_shift', 'Start your shift first')
 
@@ -349,6 +351,37 @@ router.post('/deliveries/:orderId/advance', async (req, res) => {
     return rows[0]
   })
   res.json({ order })
+})
+
+// POST /api/rider/deliveries/:orderId/items/:orderItemId/unavailable -> { ok } (markItemUnavailableByRider)
+// At the store (to buy, or a to-pickup store that is missing something): the accepted rider reports that an item is
+// not available. The customer is told and chooses; the order can't be picked up until then (items.service.js).
+// 404 not_assigned (not their order), 409 not_allowed (already picked up), already_reported.
+router.post('/deliveries/:orderId/items/:orderItemId/unavailable', async (req, res) => {
+  const orderId = toId(req.params.orderId, 'order id')
+  const orderItemId = toId(req.params.orderItemId, 'item id')
+  await withTransaction(async (db) => {
+    // Same locking order as "advance" (the order first, then the assignment), so two clicks wait for each other
+    const { rows } = await db.query('SELECT * FROM customer_orders WHERE order_id = $1 FOR UPDATE', [orderId])
+    await lockAcceptedAssignment(db, req.user.user_id, orderId)
+    await reportUnavailable(db, { order: rows[0], orderItemId, userId: req.user.user_id })
+  })
+  res.json({ ok: true })
+})
+
+// POST /api/rider/deliveries/:orderId/items/:orderItemId/available -> { ok } (markItemAvailableByRider)
+// The rider marked an item by mistake, or the store found it: the item stays as ordered and the order goes on.
+// 409 not_unavailable when it was not marked.
+router.post('/deliveries/:orderId/items/:orderItemId/available', async (req, res) => {
+  const orderId = toId(req.params.orderId, 'order id')
+  const orderItemId = toId(req.params.orderItemId, 'item id')
+  await withTransaction(async (db) => {
+    // Same locking order as "advance" (the order first, then the assignment), so two clicks wait for each other
+    const { rows } = await db.query('SELECT * FROM customer_orders WHERE order_id = $1 FOR UPDATE', [orderId])
+    await lockAcceptedAssignment(db, req.user.user_id, orderId)
+    await resolveUnavailable(db, { order: rows[0], orderItemId, action: 'available', userId: req.user.user_id, by: 'rider' })
+  })
+  res.json({ ok: true })
 })
 
 // POST /api/rider/deliveries/:orderId/undo -> { order } (undoDelivery)

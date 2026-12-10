@@ -19,6 +19,7 @@ export const REMINDER_LIMITS = {
   noRiderMinutes: 5, // a confirmed order without a rider
   unansweredDispatchMinutes: 3, // a rider who doesn't accept or reject
   stuckDeliveryMinutes: 20, // an accepted delivery whose status hasn't moved
+  unansweredItemMinutes: 5, // an item the store didn't have, the customer hasn't chosen: call them
   endOfServiceTime: '20:30', // after this (Manila time) a rider still on shift is reminded to end it
   rateWithinDays: 3, // delivered orders the customer may still rate
 }
@@ -38,7 +39,7 @@ async function staffReminders(user) {
   const L = REMINDER_LIMITS
   const base = staffBase(user.role)
   const orderPath = (id) => `${base}/orders/${id}`
-  const [pending, paidPending, noRider, unanswered, notSent, unsettled, applications, refunds, feeRequests] = await Promise.all([
+  const [pending, paidPending, noRider, unanswered, notSent, unsettled, applications, refunds, feeRequests, itemWaiting] = await Promise.all([
     // COD orders nobody confirmed yet. Unpaid online orders are left out: they wait for the customer, not staff.
     query(
       `SELECT o.order_id, o.placed_at < now() - make_interval(mins => $2) AS urgent
@@ -108,6 +109,14 @@ async function staffReminders(user) {
         WHERE a.barangay_id IS NULL AND a.is_active AND u.account_status = 'active'
         GROUP BY lower(trim(a.other_barangay)), lower(trim(a.other_city))`,
     ),
+    // An item the store didn't have and the customer hasn't chosen yet: staff call them and choose for them
+    query(
+      `SELECT DISTINCT o.order_id, o.placed_at FROM customer_orders o JOIN order_items oi ON oi.order_id = o.order_id
+        WHERE oi.unavailable_at < now() - make_interval(mins => $1)
+          AND o.order_status IN ('pending', 'confirmed', 'preparing', 'ready_for_pickup')
+        ORDER BY o.placed_at`,
+      [L.unansweredItemMinutes],
+    ),
   ])
 
   const reminders = []
@@ -128,6 +137,13 @@ async function staffReminders(user) {
     paidPending.rows.some((r) => r.urgent) ? 'urgent' : 'warning',
     `${n(paidPending.rows)} paid online ${plural(n(paidPending.rows), 'order', 'orders')} waiting to be confirmed`,
     orderOrList(paidPending.rows, orderPath, liveOrdersPath(user.role)),
+  )
+  add(
+    'item_unavailable',
+    itemWaiting.rows,
+    'urgent',
+    `${n(itemWaiting.rows)} ${plural(n(itemWaiting.rows), "customer hasn't", "customers haven't")} answered about an item the store didn't have for more than ${L.unansweredItemMinutes} minutes: call and choose for them`,
+    orderOrList(itemWaiting.rows, orderPath, liveOrdersPath(user.role)),
   )
   add(
     'no_rider',

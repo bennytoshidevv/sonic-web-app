@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Banknote, BellRing, Bike, Check, CheckCircle2, ChevronDown, Circle, Copy, Flag, Info, LocateFixed, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, Receipt, Store, Undo2, Wallet, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Banknote, BellRing, Bike, Check, CheckCircle2, ChevronDown, Circle, Copy, Flag, Info, LocateFixed, MapPin, MessageSquareText, Navigation, Paintbrush, Phone, Receipt, RefreshCw, Store, Undo2, Wallet, Zap } from 'lucide-react'
 import Alert from '@shared/components/Alert'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
@@ -33,24 +33,41 @@ function initials(name) {
   return (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase()
 }
 
-// One line telling the rider whether the customer can see where they are (useShareLocation).
-function LocationStatus({ state, sentAt }) {
+// The rider's location card (useShareLocation): whether the customer can see where they are, and a button to send
+// the location right now (e.g. after a long stop or a turn), on top of the automatic update every 30 seconds.
+function LocationStatus({ state, sentAt, updating, updateNow }) {
   const ok = state === 'sharing'
   const text = {
     waiting: 'Getting your location…',
-    sharing: `The customer can see your location · updated ${sentAt ? formatTimeAgo(sentAt) : 'just now'}. Keep this page open with the screen on.`,
-    denied: 'Location is blocked. Allow location for this site in your browser so the customer can see where you are.',
-    unavailable: "Can't get your location right now. Turn on GPS (Location) on your phone.",
-    error: "Your location couldn't be sent. It will try again in 30 seconds.",
+    sharing: `The customer can see where you are · updated ${sentAt ? formatTimeAgo(sentAt) : 'just now'}. Keep this page open with the screen on.`,
+    denied: 'Location is blocked. Allow location for this site in your browser, then tap the button below.',
+    unavailable: "Can't get your location right now. Turn on GPS (Location) on your phone, then tap the button below.",
+    error: "Your location couldn't be sent. Tap the button below to try again.",
   }[state]
   return (
-    <p
-      className={`flex items-center gap-2 rounded-xl p-3 text-small ${ok ? 'bg-sonic-blue-50 text-sonic-ink' : 'bg-amber-500/10 text-amber-700'}`}
-      aria-live="polite"
+    <section
+      aria-labelledby="my-location-title"
+      className={`flex flex-col gap-3 rounded-xl p-3 ${ok ? 'bg-sonic-blue-50' : 'bg-amber-500/10'}`}
     >
-      <LocateFixed className={`size-4 shrink-0 ${ok ? 'text-sonic-blue' : ''}`} aria-hidden="true" />
-      {text}
-    </p>
+      <div className="flex items-start gap-2">
+        <LocateFixed className={`mt-0.5 size-5 shrink-0 ${ok ? 'text-sonic-blue' : 'text-amber-700'}`} aria-hidden="true" />
+        <div className="min-w-0">
+          <h2 id="my-location-title" className="font-display text-small font-semibold text-sonic-ink">
+            Your location for the customer
+          </h2>
+          <p className={`text-small ${ok ? 'text-sonic-ink' : 'text-amber-700'}`} aria-live="polite">
+            {updating ? 'Updating your location…' : text}
+          </p>
+        </div>
+      </div>
+      <Button variant="secondary" size="sm" fullWidth onClick={updateNow} disabled={updating || state === 'waiting'}>
+        <RefreshCw className={`size-4 ${updating ? 'animate-spin' : ''}`} aria-hidden="true" />
+        {updating ? 'Updating…' : 'Update my location now'}
+      </Button>
+      <p className="-mt-1 text-center text-caption text-sonic-muted">
+        Sends where you are right now. It also updates by itself every 30 seconds.
+      </p>
+    </section>
   )
 }
 

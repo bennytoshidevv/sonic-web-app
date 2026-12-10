@@ -47,11 +47,51 @@ export function formatHoursRange(row) {
   return `${formatTime(row.open_time)} – ${formatTime(row.close_time)}`
 }
 
+// Sonic's service hours: a store with no hours saved follows them (the same rule as the API, utils/openHours.js)
+export const SERVICE_HOURS = { open_time: '07:30:00', close_time: '20:30:00' }
+
+// A store's weekly hours: its own restaurant_hours rows, or Sonic's service hours every day when it has none
+export function storeHours(hours) {
+  if (hours.length > 0) return hours
+  return [0, 1, 2, 3, 4, 5, 6].map((day_of_week) => ({ day_of_week, ...SERVICE_HOURS }))
+}
+
 // restaurant_hours rows → "Today: 7:30 AM – 8:00 PM" (or "Closed today" if there is no row for today)
 export function formatTodayHours(hours, date = new Date()) {
-  const today = hours.find((row) => row.day_of_week === date.getDay())
+  const today = storeHours(hours).find((row) => row.day_of_week === date.getDay())
   if (!today) return 'Closed today'
   return `Today: ${formatHoursRange(today)}`
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+// When a store opens next: "Opens today at 10:00 AM" / "Opens tomorrow at 7:30 AM" / "Opens Monday at 10:00 AM"
+// (null if it has no opening in the coming week)
+export function formatNextOpening(hours, date = new Date()) {
+  const now = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:00`
+  const rows = storeHours(hours)
+  for (let offset = 0; offset <= 7; offset++) {
+    const day = (date.getDay() + offset) % 7
+    const next = rows
+      .filter((row) => row.day_of_week === day && (offset > 0 || row.open_time > now))
+      .sort((a, b) => a.open_time.localeCompare(b.open_time))[0]
+    if (next) {
+      const when = offset === 0 ? 'today' : offset === 1 ? 'tomorrow' : WEEKDAYS[day]
+      return `Opens ${when} at ${formatTime(next.open_time)}`
+    }
+  }
+  return null
+}
+
+// Why a store can't take orders now (customers): past its hours → "Closed now · Opens tomorrow at 7:30 AM";
+// switched off by staff → "Closed right now". Open → null.
+export function formatClosedNote(restaurant, date = new Date()) {
+  if (restaurant.open_status === 'open') return null
+  if (restaurant.closed_reason === 'outside_hours') {
+    const next = formatNextOpening(restaurant.hours || [], date)
+    return next ? `Closed now · ${next}` : 'Closed now'
+  }
+  return 'Closed right now'
 }
 
 // Timestamp (ISO) → "10:05 AM"

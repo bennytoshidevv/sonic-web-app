@@ -423,11 +423,54 @@ export async function registerCustomer({ full_name, email, contact_number, passw
   return { user: withoutPassword(newUser) }
 }
 
-// Adds the cuisine names and opening hours to a restaurant row
+// "Is this store open right now?" (decision Dec 10, 2026: staff sometimes forget to switch a store to Closed).
+// Open now = staff switched it to Open AND it is within its hours today (Philippine time); a store without hours uses
+// Sonic's service hours. The system closes a store outside its hours but never opens one by itself.
+// open_time = close_time: open all day; close_time before open_time: closes after midnight (still open under
+// yesterday's row). Same rule in the API: backend/src/utils/openHours.js.
+export const SERVICE_HOURS = { open: '07:30:00', close: '20:30:00' }
+function withinHours(time, open, close) {
+  if (open === close) return true
+  if (open < close) return time >= open && time < close
+  return time >= open
+}
+export function isOpenNow(r, date = new Date()) {
+  if (r.open_status !== 'open') return false
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  )
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday)
+  const time = `${parts.hour}:${parts.minute}:${parts.second}`
+  const hours = restaurant_hours.filter((h) => h.restaurant_id === r.restaurant_id)
+  if (hours.length === 0) return time >= SERVICE_HOURS.open && time < SERVICE_HOURS.close
+  const yesterday = (day + 6) % 7
+  return hours.some(
+    (h) =>
+      (h.day_of_week === day && withinHours(time, h.open_time, h.close_time)) ||
+      (h.day_of_week === yesterday && h.close_time < h.open_time && time < h.close_time),
+  )
+}
+
+// What customers see: open_status = open right now, closed_reason = 'closed' (switched off) | 'outside_hours' | null.
+function customerStatus(r) {
+  if (isOpenNow(r)) return { open_status: 'open', closed_reason: null }
+  return { open_status: 'closed', closed_reason: r.open_status === 'open' ? 'outside_hours' : 'closed' }
+}
+
+// A restaurant as customers see it: with details and the open-right-now status.
+function forCustomers(r) {
+  return { ...withDetails(r), ...customerStatus(r) }
+}
+
+// Adds the cuisine names, opening hours and open_now to a restaurant row
 // (like the API will return it: restaurants joined with restaurant_cuisines and restaurant_hours).
+// open_status stays the staff switch here; customers get forCustomers().
 function withDetails(r) {
   return {
     ...r,
+    open_now: isOpenNow(r),
     cuisines: restaurant_cuisines
       .filter((rc) => rc.restaurant_id === r.restaurant_id)
       .map((rc) => cuisine_types.find((c) => c.cuisine_id === rc.cuisine_id).cuisine_name),
@@ -437,13 +480,13 @@ function withDetails(r) {
 
 // Active restaurants for the customer Home screen.
 export async function getRestaurants() {
-  return restaurants.filter((r) => r.is_active).map(withDetails)
+  return restaurants.filter((r) => r.is_active).map(forCustomers)
 }
 
 // One active restaurant, or null if it does not exist or is disabled.
 export async function getRestaurant(restaurant_id) {
   const restaurant = restaurants.find((r) => r.restaurant_id === restaurant_id && r.is_active)
-  return restaurant ? withDetails(restaurant) : null
+  return restaurant ? forCustomers(restaurant) : null
 }
 
 // A restaurant's active menu categories (in display order), each with its active items.
@@ -513,7 +556,7 @@ export async function getFavoriteRestaurants(user_id) {
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .map((f) => restaurants.find((r) => r.restaurant_id === f.restaurant_id && r.is_active))
     .filter(Boolean)
-    .map(withDetails)
+    .map(forCustomers)
 }
 
 // Like (true) or unlike (false) a restaurant.
@@ -564,7 +607,7 @@ export async function getCartItemDetails(item_ids) {
           restaurant_id: r.restaurant_id,
           name: r.name,
           description: r.description,
-          open_status: r.open_status,
+          ...customerStatus(r),
           is_active: r.is_active,
         },
       }
@@ -745,7 +788,7 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     const item = menu_items.find((i) => i.item_id === line.item_id)
     const category = item && menu_categories.find((c) => c.menu_category_id === item.menu_category_id)
     const restaurant = category && restaurants.find((r) => r.restaurant_id === category.restaurant_id)
-    if (!item || !item.is_active || !item.is_available || !restaurant.is_active || restaurant.open_status !== 'open') {
+    if (!item || !item.is_active || !item.is_available || !restaurant.is_active || !isOpenNow(restaurant)) {
       return { error: 'unavailable' }
     }
   }

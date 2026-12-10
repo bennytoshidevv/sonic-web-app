@@ -3,6 +3,7 @@ import { query } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { toId } from '../../utils/validate.js'
+import { customerOpenStatus, openNowSql } from '../../utils/openHours.js'
 
 // Catalog (customer side): barangays, cuisines, restaurants, menus, reviews, current rates,
 // favorites and the cart's item details. Mounted at /api.
@@ -19,8 +20,11 @@ const router = Router()
 // Cuisines have no order column, so they are sorted by name to always come back the same way.
 // average_rating = average of restaurant_reviews.rating rounded to 1 decimal (null when there are no
 // reviews), the same rule as calc.js averageRating. It is calculated on every read, never stored.
-export const RESTAURANT_WITH_DETAILS = `
+// open_now = open right now (the switch AND its hours, utils/openHours.js). A function, not a constant, because the
+// current time is written into the SQL each time.
+export const restaurantWithDetails = () => `
   SELECT r.*,
+         ${openNowSql('r')} AS open_now,
          (SELECT round(avg(rr.rating), 1) FROM restaurant_reviews rr WHERE rr.restaurant_id = r.restaurant_id) AS average_rating,
          (SELECT count(*)::int FROM restaurant_reviews rr WHERE rr.restaurant_id = r.restaurant_id) AS review_count,
          COALESCE((SELECT json_agg(ct.cuisine_name ORDER BY ct.cuisine_name)
@@ -34,13 +38,14 @@ export const RESTAURANT_WITH_DETAILS = `
 
 // Only active restaurants can be opened or liked by customers (disabled = hidden).
 async function findActiveRestaurant(restaurantId) {
-  const { rows } = await query(`${RESTAURANT_WITH_DETAILS} WHERE r.restaurant_id = $1 AND r.is_active`, [restaurantId])
+  const { rows } = await query(`${restaurantWithDetails()} WHERE r.restaurant_id = $1 AND r.is_active`, [restaurantId])
   return rows[0] ? forCustomers(rows[0]) : null
 }
 
 // The store's Messenger link is for Sonic staff (sending to-pickup orders), not for customers.
-function forCustomers({ messenger_link, ...restaurant }) {
-  return restaurant
+// Customers see open_status = open right now (the switch AND its hours) and why it is closed (closed_reason).
+function forCustomers({ messenger_link, open_now, ...restaurant }) {
+  return { ...restaurant, ...customerOpenStatus({ open_status: restaurant.open_status, open_now }) }
 }
 
 // Customers only see active restaurants: a missing or disabled one answers 404 for its menu and reviews too.
@@ -64,7 +69,7 @@ router.get('/cuisine-types', async (req, res) => {
 
 // GET /api/restaurants -> active restaurants with cuisines, hours, open_status and average_rating (getRestaurants)
 router.get('/restaurants', async (req, res) => {
-  const { rows } = await query(`${RESTAURANT_WITH_DETAILS} WHERE r.is_active ORDER BY r.restaurant_id`)
+  const { rows } = await query(`${restaurantWithDetails()} WHERE r.is_active ORDER BY r.restaurant_id`)
   res.json(rows.map(forCustomers))
 })
 
@@ -154,7 +159,10 @@ router.get('/menu-items', async (req, res) => {
   const { rows } = await query(
     `SELECT i.*,
             json_build_object('restaurant_id', r.restaurant_id, 'name', r.name, 'description', r.description,
-                              'open_status', r.open_status, 'is_active', r.is_active) AS restaurant
+                              'open_status', CASE WHEN ${openNowSql('r')} THEN 'open' ELSE 'closed' END,
+                              'closed_reason', CASE WHEN ${openNowSql('r')} THEN NULL
+                                                    WHEN r.open_status = 'open' THEN 'outside_hours' ELSE 'closed' END,
+                              'is_active', r.is_active) AS restaurant
        FROM menu_items i
        JOIN menu_categories c ON c.menu_category_id = i.menu_category_id
        JOIN restaurants r ON r.restaurant_id = c.restaurant_id
@@ -171,7 +179,7 @@ router.get('/menu-items', async (req, res) => {
 // Same fields as GET /api/restaurants. Disabled restaurants are left out (customers can't open them).
 router.get('/favorites', requireAuth, requireRole('customer'), async (req, res) => {
   const { rows } = await query(
-    `${RESTAURANT_WITH_DETAILS}
+    `${restaurantWithDetails()}
        JOIN favorite_restaurants f ON f.restaurant_id = r.restaurant_id AND f.user_id = $1
       WHERE r.is_active
       ORDER BY f.created_at DESC, r.restaurant_id`,

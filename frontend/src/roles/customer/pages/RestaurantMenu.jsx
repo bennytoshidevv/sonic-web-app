@@ -24,7 +24,7 @@ import {
 } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { averageRating } from '@shared/utils/calc'
-import { formatDeliveryFee, formatHoursRange, formatMoney, formatTodayHours } from '@shared/utils/format'
+import { formatClosedNote, formatDeliveryFee, formatHoursRange, formatMoney, formatTodayHours, storeHours } from '@shared/utils/format'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const WEEK = [1, 2, 3, 4, 5, 6, 0] // show Monday first
@@ -353,7 +353,7 @@ export default function RestaurantMenu() {
             {showHours && (
               <ul id="weekly-hours" className="mt-2 flex flex-col gap-1.5 rounded-lg bg-sonic-bg p-3 text-small">
                 {WEEK.map((day) => {
-                  const row = restaurant.hours.find((h) => h.day_of_week === day)
+                  const row = storeHours(restaurant.hours).find((h) => h.day_of_week === day) // no hours saved: Sonic's
                   return (
                     <li key={day} className={`flex justify-between gap-3 ${day === today ? 'font-semibold text-sonic-ink' : 'text-sonic-muted'}`}>
                       <span>{DAY_NAMES[day]}</span>
@@ -375,9 +375,15 @@ export default function RestaurantMenu() {
         <section className="mt-4 min-w-0 lg:mt-6" aria-label="Menu">
           {!isOpen && (
             <div className="mb-3">
-              <Alert variant="error" title="Closed right now.">
-                You can look at the menu, but you can order only while the restaurant is open.
-              </Alert>
+              {restaurant.closed_reason === 'outside_hours' ? (
+                <Alert variant="error" title={`${formatClosedNote(restaurant)}.`}>
+                  It's past this restaurant's opening hours. You can look at the menu and order once it opens.
+                </Alert>
+              ) : (
+                <Alert variant="error" title="Closed right now.">
+                  You can look at the menu, but you can order only while the restaurant is open.
+                </Alert>
+              )}
             </div>
           )}
 

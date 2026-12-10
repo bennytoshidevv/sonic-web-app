@@ -136,6 +136,7 @@ describe('cart item details', () => {
       name: 'Crispy Crust Pizzeria',
       description: 'Oven-baked pizza and pasta',
       open_status: 'closed',
+      closed_reason: 'closed', // switched off by staff
       is_active: true,
     })
   })

@@ -4,7 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { checkBoolean, optionalHttpsLink, optionalText, toId } from '../../utils/validate.js'
-import { RESTAURANT_WITH_DETAILS } from '../catalog/catalog.routes.js'
+import { restaurantWithDetails as restaurantSql } from '../catalog/catalog.routes.js'
 
 // Operator management, part 1 (module 6): restaurants. Mounted at /api/staff/restaurants.
 // Operators and the admin only. Every change is written to audit_logs in the same transaction,
@@ -78,7 +78,7 @@ async function saveCuisinesAndHours(db, restaurantId, data) {
 }
 
 async function restaurantWithDetails(restaurantId) {
-  const { rows } = await query(`${RESTAURANT_WITH_DETAILS} WHERE r.restaurant_id = $1`, [restaurantId])
+  const { rows } = await query(`${restaurantSql()} WHERE r.restaurant_id = $1`, [restaurantId])
   return rows[0]
 }
 
@@ -87,7 +87,7 @@ router.get('/', async (req, res) => {
   const { rows } = await query(
     `SELECT x.*, COALESCE((SELECT json_agg(rc.cuisine_id ORDER BY rc.cuisine_id) FROM restaurant_cuisines rc
                             WHERE rc.restaurant_id = x.restaurant_id), '[]') AS cuisine_ids
-       FROM (${RESTAURANT_WITH_DETAILS}) x
+       FROM (${restaurantSql()}) x
       ORDER BY x.restaurant_id`,
   )
   res.json(rows)

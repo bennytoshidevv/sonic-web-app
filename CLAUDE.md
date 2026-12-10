@@ -87,6 +87,12 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   (`/api/addresses/:id/ready-to-order`, once per 5 min, audit `ready_to_order` → "Customer waiting" on Live orders) and
   Call / Text Sonic. Older orders may still have `unlisted_area` with a fee set while pending (`/staff/orders/:id/delivery-fee`,
   `fee_set_at`, Confirm needs it: 409 `fee_required`; confirming adds the place to the list). Existing DB: `npm run db:migrate:unlisted`.
+- Open right now (decision Dec 10, 2026: staff forget to switch stores off): a store takes orders only when its switch is
+  Open AND it is within its hours today (`restaurant_hours`, Philippine time); no hours saved = Sonic's service hours
+  7:30 AM – 8:30 PM. The system closes a store outside its hours but never opens one. One SQL rule, `openNowSql()` in
+  `backend/src/utils/openHours.js` (same rule `isOpenNow()` in mock.js): customers get `open_status` = open right now +
+  `closed_reason` (`closed` | `outside_hours`), checkout refuses it (409 `unavailable`), staff keep the switch + `open_now`.
+  Tests run on a fixed clock (`SONIC_TEST_CLOCK` in scripts/test.js, `setTestClock`). No database change.
 - Food categories (= `cuisine_types`, the Home tabs; `image_url` = a photo staff upload, no emoji; tab order in
   `frontend/src/shared/utils/cuisines.js`). Existing DB: `npm run db:migrate:cuisine-image`.
   `npm run tag:cuisines` in `backend/` tags restaurants from their menus (preview; `-- --apply` saves). Tabs with no restaurant are hidden.

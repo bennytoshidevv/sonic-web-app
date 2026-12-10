@@ -1580,16 +1580,20 @@ function reopenDelivery(order, rider_id = null) {
   return assignment.rider_id
 }
 
-// "See rider's location": the rider's phone sends its GPS point while the order is picked up or on the way (every 30 s
-// while the delivery page is open, and on each step). Only the latest point is kept on the delivery; the customer and
-// staff see it as order details' rider_location and open it in Google Maps. No notification (too frequent).
+// "See rider's location": the rider's phone sends its GPS point while the order is picked up or on the way (a new GPS
+// fix at most every 30 s while the delivery page is open). Only the latest point is kept on the delivery; the customer
+// and staff see it as order details' rider_location and open it in Google Maps. No notification (too frequent).
+// measured_at (optional) = when the GPS measured the point; saved as rider_location_at so an old point never shows as
+// "just now". A future time counts as now; a point older than the saved one (sent late) is ignored.
 // Returns { ok: true, rider_location_at } or { error: 'not_assigned' | 'not_on_the_way' | 'invalid_location' }.
-export async function shareRiderLocation(rider_id, order_id, latitude, longitude) {
+export async function shareRiderLocation(rider_id, order_id, latitude, longitude, measured_at = null) {
   const lat = Number(latitude)
   const lng = Number(longitude)
   if (latitude == null || longitude == null || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     return { error: 'invalid_location' }
   }
+  const measured = measured_at == null ? new Date() : new Date(measured_at)
+  if (Number.isNaN(measured.getTime())) return { error: 'invalid_location' }
   const delivery = deliveries.find((d) => d.order_id === order_id)
   const assignment =
     delivery &&
@@ -1598,9 +1602,11 @@ export async function shareRiderLocation(rider_id, order_id, latitude, longitude
   const order = customer_orders.find((o) => o.order_id === order_id)
   if (!['picked_up', 'on_the_way'].includes(order.order_status)) return { error: 'not_on_the_way' }
 
+  const at = new Date(Math.min(measured.getTime(), Date.now()))
+  if (delivery.rider_location_at && at < new Date(delivery.rider_location_at)) return { ok: true, rider_location_at: delivery.rider_location_at }
   delivery.rider_latitude = Math.round(lat * 1e6) / 1e6
   delivery.rider_longitude = Math.round(lng * 1e6) / 1e6
-  delivery.rider_location_at = new Date().toISOString()
+  delivery.rider_location_at = at.toISOString()
   return { ok: true, rider_location_at: delivery.rider_location_at }
 }
 

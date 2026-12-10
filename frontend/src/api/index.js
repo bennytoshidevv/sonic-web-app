@@ -172,9 +172,10 @@ export const getRiderDeliveryDetails = async (order_id) => orNull(await api.get(
 // Returns { ok } or { error: 'not_assigned' | 'no_open_shift' | 'invalid_amount' | 'not_enough' }.
 export const recordPettyPurchase = (order_id, amount) => api.post(`/rider/deliveries/${order_id}/purchases`, { amount })
 // "See rider's location": the phone's GPS point while picked up / on the way.
-// Returns { ok, rider_location_at } or { error: 'not_assigned' | 'not_on_the_way' | 'invalid_location' }.
-export const shareRiderLocation = (order_id, latitude, longitude) =>
-  api.post(`/rider/deliveries/${order_id}/location`, { latitude, longitude })
+// measured_at = when the GPS measured it (ISO time). Returns { ok, rider_location_at } or
+// { error: 'not_assigned' | 'not_on_the_way' | 'invalid_location' }.
+export const shareRiderLocation = (order_id, latitude, longitude, measured_at) =>
+  api.post(`/rider/deliveries/${order_id}/location`, { latitude, longitude, measured_at })
 
 export const getRiderHistory = () => api.get('/rider/history')
 export const getRiderWallet = () => api.get('/rider/wallet')

@@ -161,6 +161,39 @@ describe('a full shift', () => {
     assert.deepEqual((await customerView()).rider_location, seen) // unchanged
   })
 
+  test("rider's location: saved with the time the phone measured it, never newer than now, never older than the saved one", async () => {
+    const send = (body) => r('POST', `/deliveries/${orderId}/location`, body)
+    const savedPoint = async () => (await call('GET', `/orders/${orderId}`, null, customer)).body.rider_location
+    const near = (a, b, ms = 5000) => Math.abs(new Date(a) - new Date(b)) < ms
+    // Start from a point saved 10 minutes ago (the test before saved one "now")
+    await pool.query("UPDATE deliveries SET rider_location_at = now() - interval '10 minutes' WHERE order_id = $1", [orderId])
+
+    // A point measured 2 minutes ago, sent now: the customer sees "2 min ago", not "just now"
+    const twoMinAgo = new Date(Date.now() - 2 * 60 * 1000).toISOString()
+    const res = await send({ latitude: 13.775, longitude: 122.985, measured_at: twoMinAgo })
+    assert.equal(res.status, 200)
+    assert.ok(near(res.body.rider_location_at, twoMinAgo), res.body.rider_location_at)
+    assert.ok(near((await savedPoint()).updated_at, twoMinAgo))
+
+    // Sent late: a point measured before the saved one is ignored
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    const late = await send({ latitude: 1.5, longitude: 1.5, measured_at: fiveMinAgo })
+    assert.equal(late.status, 200)
+    assert.ok(near(late.body.rider_location_at, twoMinAgo)) // the saved time comes back
+    assert.equal((await savedPoint()).latitude, 13.775)
+
+    // Phone clock ahead: a time in the future counts as now
+    const inOneHour = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const ahead = await send({ latitude: 13.776, longitude: 122.986, measured_at: inOneHour })
+    assert.ok(near(ahead.body.rider_location_at, new Date()))
+    assert.equal((await savedPoint()).latitude, 13.776)
+
+    // Not a date
+    const bad = await send({ latitude: 13.776, longitude: 122.986, measured_at: 'yesterday-ish' })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.error, 'invalid_location')
+  })
+
   test('delivered: COD paid, pay snapshot, per-delivery deduction, rider free again', async () => {
     assert.equal((await r('POST', `/deliveries/${orderId}/advance`)).body.order.order_status, 'on_the_way')
     // On the way: still shared

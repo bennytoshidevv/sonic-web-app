@@ -391,28 +391,38 @@ router.post('/deliveries/:orderId/undo', async (req, res) => {
   res.json({ order })
 })
 
-// POST /api/rider/deliveries/:orderId/location  { latitude, longitude } -> { ok, rider_location_at } (shareRiderLocation)
-// "See rider's location": the rider's phone sends its GPS point while the order is picked up or on the way (every
-// 30 s while the delivery page is open, and on each step). Only the latest point is kept, on the delivery row; the
-// customer and staff open it in Google Maps. Only the accepted rider of this order (404 not_assigned), only while
-// picked_up / on_the_way (409 not_on_the_way), a real point (400 invalid_location). No notification: it is too frequent.
+// POST /api/rider/deliveries/:orderId/location  { latitude, longitude, measured_at? } -> { ok, rider_location_at }
+// (shareRiderLocation) "See rider's location": the rider's phone sends its GPS point while the order is picked up or on
+// the way (a new GPS fix at most every 30 s while the delivery page is open). Only the latest point is kept, on the
+// delivery row; the customer and staff open it in Google Maps.
+// measured_at = when the phone's GPS measured the point (optional; default now). It is saved as rider_location_at, so an
+// old point never shows as "Updated just now". A time in the future (phone clock ahead) counts as now; a point older
+// than the one already saved (sent late) is ignored and the saved time is returned.
+// Only the accepted rider of this order (404 not_assigned), only while picked_up / on_the_way (409 not_on_the_way),
+// a real point and time (400 invalid_location). No notification: it is too frequent.
 router.post('/deliveries/:orderId/location', async (req, res) => {
   const orderId = toId(req.params.orderId, 'order id')
   const riderId = req.user.user_id
   const { latitude, longitude } = checkLocation(req.body?.latitude, req.body?.longitude)
   if (latitude === null) throw badRequest('invalid_location', 'Send latitude and longitude')
+  const measuredAt = req.body?.measured_at == null ? null : new Date(req.body.measured_at)
+  if (measuredAt && Number.isNaN(measuredAt.getTime())) throw badRequest('invalid_location', 'measured_at must be a date and time')
   const savedAt = await withTransaction(async (db) => {
     const assignment = await lockAcceptedAssignment(db, riderId, orderId)
     const { rows } = await db.query('SELECT order_status FROM customer_orders WHERE order_id = $1', [orderId])
     if (!['picked_up', 'on_the_way'].includes(rows[0]?.order_status)) {
       throw conflict('not_on_the_way', 'Your location is shared only while the order is picked up or on the way')
     }
+    // LEAST(now(), measured): never in the future. The WHERE skips a point older than the saved one (sent late).
     const { rows: saved } = await db.query(
-      `UPDATE deliveries SET rider_latitude = $2, rider_longitude = $3, rider_location_at = now()
-        WHERE delivery_id = $1 RETURNING rider_location_at`,
-      [assignment.delivery_id, latitude, longitude],
+      `UPDATE deliveries SET rider_latitude = $2, rider_longitude = $3, rider_location_at = LEAST(now(), COALESCE($4::timestamptz, now()))
+        WHERE delivery_id = $1 AND (rider_location_at IS NULL OR rider_location_at <= LEAST(now(), COALESCE($4::timestamptz, now())))
+        RETURNING rider_location_at`,
+      [assignment.delivery_id, latitude, longitude, measuredAt],
     )
-    return saved[0].rider_location_at
+    if (saved[0]) return saved[0].rider_location_at
+    const { rows: current } = await db.query('SELECT rider_location_at FROM deliveries WHERE delivery_id = $1', [assignment.delivery_id])
+    return current[0].rider_location_at
   })
   res.json({ ok: true, rider_location_at: savedAt })
 })

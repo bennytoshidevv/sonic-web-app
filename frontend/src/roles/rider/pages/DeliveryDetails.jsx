@@ -38,7 +38,7 @@ function LocationStatus({ state, sentAt }) {
   const ok = state === 'sharing'
   const text = {
     waiting: 'Getting your location…',
-    sharing: `The customer can see your location · sent ${sentAt ? formatTimeAgo(sentAt) : 'just now'}. Keep this page open.`,
+    sharing: `The customer can see your location · updated ${sentAt ? formatTimeAgo(sentAt) : 'just now'}. Keep this page open with the screen on.`,
     denied: 'Location is blocked. Allow location for this site in your browser so the customer can see where you are.',
     unavailable: "Can't get your location right now. Turn on GPS (Location) on your phone.",
     error: "Your location couldn't be sent. It will try again in 30 seconds.",

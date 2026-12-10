@@ -34,7 +34,8 @@ function NavIcon({ Icon, count, className }) {
 // - Desktop (lg):   the navigation moves into the top bar and the bottom bar is hidden.
 // Content is centered with a max width so it does not stretch on wide screens.
 // The selected delivery address is passed to the pages with <Outlet context>.
-// On a restaurant menu, the cart and checkout the bottom navigation is hidden: those pages show their own bottom bar.
+// On a restaurant menu, checkout and rating the bottom navigation is hidden: those pages show their own bottom bar.
+// The Cart keeps it (it is one of the four buttons): its checkout bar sits just above the navigation.
 export default function CustomerLayout() {
   const { user } = useAuth()
   const [addresses, setAddresses] = useState([])
@@ -75,13 +76,16 @@ export default function CustomerLayout() {
   const cartCount = cartItemCount(useCart().lines)
   // These pages show their own bottom bar (cart bar / checkout bar) instead of the navigation
   const onRestaurantPage = useMatch('/customer/restaurants/:restaurantId') !== null
-  const onCartPage = useMatch('/customer/cart') !== null
   const onCheckoutPage = useMatch('/customer/checkout') !== null
   const onRatePage = useMatch('/customer/orders/:orderId/rate') !== null
-  const hideBottomNav = onRestaurantPage || onCartPage || onCheckoutPage || onRatePage
+  // Not on Cart: it is one of the four buttons, so the bar stays (the cart's checkout bar sits just above it)
+  const hideBottomNav = onRestaurantPage || onCheckoutPage || onRatePage
 
   return (
-    <div className="min-h-screen bg-sonic-bg">
+    // overflow-x-clip: a safety net for phones. If anything is ever wider than the screen, it is cut off instead of
+    // making the whole page wider (the phone then zooms out and the bottom bar moves out of place). "clip" (not
+    // "hidden") keeps the sticky top bar working.
+    <div className="min-h-screen overflow-x-clip bg-sonic-bg">
       {/* Top bar */}
       <header className="sticky top-0 z-40 bg-white/90 shadow-card backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 md:px-6 lg:px-8">

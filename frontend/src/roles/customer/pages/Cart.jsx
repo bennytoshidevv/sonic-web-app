@@ -100,7 +100,7 @@ export default function Cart() {
   )
 
   return (
-    <div className="pb-12 lg:pb-0">
+    <div className="pb-28 lg:pb-0">
       {/* Page header */}
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -266,8 +266,9 @@ export default function Cart() {
         </aside>
       </div>
 
-      {/* Phone/tablet: checkout bar fixed at the bottom */}
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(11,16,51,0.08)] backdrop-blur-md lg:hidden">
+      {/* Phone/tablet: checkout bar fixed just above the bottom navigation (4rem tall + the phone's safe area),
+          so Home / Orders / Cart / Profile stay on screen on the Cart page too */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 border-b border-sonic-border bg-white/95 px-4 py-3 shadow-[0_-4px_16px_rgba(11,16,51,0.08)] backdrop-blur-md lg:hidden">
         <div className="mx-auto max-w-xl">{checkoutAction}</div>
       </div>
 

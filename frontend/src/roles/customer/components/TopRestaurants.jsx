@@ -28,7 +28,9 @@ export default function TopRestaurants({ restaurants: all }) {
       <h2 id="top-restaurants" className="font-display text-h3 font-bold">
         Top restaurants
       </h2>
-      <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 py-2 md:mx-0 md:px-0">
+      {/* `relative`: the row is the anchor of the hidden screen-reader text in the cards (sr-only, position absolute).
+          Without it that text escaped the row and made the whole page wider than the phone, which moved the bottom bar. */}
+      <div className="scrollbar-none relative -mx-4 flex gap-3 overflow-x-auto px-4 py-2 md:mx-0 md:px-0">
         {restaurants.map((r) => {
           const closed = r.open_status === 'closed'
           return (

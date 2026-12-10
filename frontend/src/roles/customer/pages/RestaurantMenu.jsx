@@ -394,7 +394,7 @@ export default function RestaurantMenu() {
                   ref={tabBar}
                   aria-label="Menu categories"
                   onScroll={updateTabArrows}
-                  className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-3 md:px-3"
+                  className="scrollbar-none relative flex gap-2 overflow-x-auto px-4 py-3 md:px-3"
                 >
                   {menu.map((category) => (
                     <Chip

@@ -10,6 +10,7 @@ import { ALL_CUISINES as ALL, sortCuisines } from '@shared/utils/cuisines'
 import RestaurantCard from '@customer/components/RestaurantCard'
 import { getCuisineTypes, getFavoriteRestaurants, getRestaurants, searchMenuItems } from '@api'
 import { formatDeliveryFee } from '@shared/utils/format'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const SEARCH_WAIT_MS = 250 // wait until the customer stops typing for a moment before searching the menus
 
@@ -168,7 +169,7 @@ export default function Home() {
 
       {/* Restaurant list: 1 column on phones, 2 on tablet, 3 on desktop */}
       {loading ? (
-        <p className="py-10 text-center text-sonic-muted">Loading restaurants…</p>
+        <PageSkeleton variant="grid" label="Loading restaurants…" />
       ) : visible.length > 0 ? (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {visible.map((restaurant) => (

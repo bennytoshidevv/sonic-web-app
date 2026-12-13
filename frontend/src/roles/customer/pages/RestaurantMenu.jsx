@@ -25,6 +25,7 @@ import {
 import { errorText } from '@shared/utils/errors'
 import { averageRating } from '@shared/utils/calc'
 import { formatClosedNote, formatDeliveryFee, formatHoursRange, formatMoney, formatTodayHours, storeHours } from '@shared/utils/format'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const WEEK = [1, 2, 3, 4, 5, 6, 0] // show Monday first
@@ -155,7 +156,7 @@ export default function RestaurantMenu() {
     toastTimer.current = setTimeout(() => setToast(''), 2500)
   }
 
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading menu…</p>
+  if (loading) return <PageSkeleton variant="menu" label="Loading menu…" />
 
   if (!restaurant) {
     return (

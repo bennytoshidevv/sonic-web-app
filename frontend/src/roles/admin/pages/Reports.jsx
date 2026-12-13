@@ -19,6 +19,7 @@ import { formatDate, formatMoney, localDateKey } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import BarChart from '@admin/components/BarChart'
 import RankedBars from '@admin/components/RankedBars'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const DAY = 86400000
 
@@ -95,7 +96,7 @@ export default function Reports() {
     getReportData().then(setData)
   }, [])
 
-  if (!data) return <p className="py-10 text-center text-sonic-muted">Loading reports…</p>
+  if (!data) return <PageSkeleton variant="dashboard" label="Loading reports…" />
 
   // ---- Date range ----
   let from = addDays(today, -6)

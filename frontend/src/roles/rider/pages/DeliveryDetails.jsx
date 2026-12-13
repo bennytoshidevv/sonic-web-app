@@ -27,6 +27,7 @@ import { formatMoney, formatPhoneNumber, formatTimeAgo, formatTimestampTime, map
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 import useShareLocation from '@rider/hooks/useShareLocation'
 import { lineName, optionsText } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // "Liza Bautista" → "LB"
 function initials(name) {
@@ -132,7 +133,7 @@ export default function DeliveryDetails() {
     toastTimer.current = setTimeout(() => setToast(''), 2500)
   }
 
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading delivery…</p>
+  if (loading) return <PageSkeleton variant="details" label="Loading delivery…" />
 
   if (!data) {
     return (

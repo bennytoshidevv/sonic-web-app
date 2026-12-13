@@ -29,6 +29,7 @@ import {
 } from '@shared/utils/calc'
 import { formatDate, formatDuration, formatMoney, formatTimestampTime, localDateKey } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Pay of one delivery from its frozen inputs (calc.js)
 function runPay(run) {
@@ -133,7 +134,7 @@ export default function History() {
     getRiderHistory().then(setShifts)
   }, [user.user_id])
 
-  if (!shifts) return <p className="py-10 text-center text-sonic-muted">Loading your history…</p>
+  if (!shifts) return <PageSkeleton variant="list" label="Loading your history…" />
 
   // ---- Which shifts to show ----
   const weekStart = localDateKey(new Date(new Date(`${today}T00:00:00`).getTime() - 6 * 86400000))

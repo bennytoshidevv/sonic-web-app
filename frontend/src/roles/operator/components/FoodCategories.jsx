@@ -6,6 +6,7 @@ import PhotoPicker from '@operator/components/PhotoPicker'
 import { addCuisineType, deleteCuisineType, getCuisineTypesForStaff, updateCuisineType } from '@api'
 import { sortCuisines } from '@shared/utils/cuisines'
 import { errorText } from '@shared/utils/errors'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Food categories manager (operators and admin), shown in a sheet on the Restaurants page.
 // These are the tabs on the customer Home page, each with a photo. Add, edit (name, photo) or delete them here;
@@ -129,7 +130,7 @@ export default function FoodCategories({ onChanged }) {
     if (problem) onChanged(problem)
   }
 
-  if (!list) return <p className="py-6 text-center text-sonic-muted">Loading categories…</p>
+  if (!list) return <PageSkeleton variant="list" count={3} compact label="Loading categories…" />
 
   const missingPhotos = list.filter((c) => !c.image_url).length
 

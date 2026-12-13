@@ -9,6 +9,7 @@ import { getSavingsOverview, recordSavingsWithdrawal } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { savingsBalance, sumAmounts } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
+import PageSkeleton from '@shared/components/Skeleton'
 
 function initials(name) {
   const words = name.trim().split(/\s+/)
@@ -117,7 +118,7 @@ export default function RiderSavings() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!riders) return <p className="py-10 text-center text-sonic-muted">Loading rider savings…</p>
+  if (!riders) return <PageSkeleton variant="table" label="Loading rider savings…" />
 
   const withBook = riders.map((r) => ({ ...r, book: passbook(r) }))
   const totalBalance = withBook.reduce((sum, r) => sum + r.book.balance, 0)

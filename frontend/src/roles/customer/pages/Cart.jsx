@@ -9,6 +9,7 @@ import { useCart } from '@customer/context/CartContext'
 import { cartItemCount, cartSubtotal, extraStoreFees, orderTotal } from '@shared/utils/calc'
 import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
+import PageSkeleton from '@shared/components/Skeleton'
 
 export default function Cart() {
   const navigate = useNavigate()
@@ -33,7 +34,7 @@ export default function Cart() {
     )
   }
 
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading cart…</p>
+  if (loading) return <PageSkeleton variant="details" label="Loading cart…" />
 
   const problemLines = cartLines.filter((line) => line.problem)
 

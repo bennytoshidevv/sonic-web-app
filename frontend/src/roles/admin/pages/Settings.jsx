@@ -10,6 +10,7 @@ import { errorText } from '@shared/utils/errors'
 import { deliveryGross, gasAllowanceFor, riderShare, sonicShare } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
 import { tierRangeProblem } from '@shared/utils/validate'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const money = (value) => value.replace(/[^\d.]/g, '')
 
@@ -495,7 +496,7 @@ export default function Settings() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!data) return <p className="py-10 text-center text-sonic-muted">Loading settings…</p>
+  if (!data) return <PageSkeleton variant="form" fields={6} label="Loading settings…" />
 
   const current = data.rates.find((r) => r.state === 'active')
   function showToast(message) {

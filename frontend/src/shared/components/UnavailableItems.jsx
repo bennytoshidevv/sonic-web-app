@@ -8,6 +8,7 @@ import { getMenu } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatMoney, formatTimestampTime } from '@shared/utils/format'
 import { menuCards, lineName } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // "Item not available" (decision Dec 10, 2026): the store said, after checkout, that it doesn't have an item.
 // The customer (or staff, after calling them) chooses for each such item:
@@ -186,7 +187,7 @@ function ReplacementSheet({ choice, onClose, onPick, busy, error }) {
         />
       ) : (
         <>
-          {!categories && <p className="text-small text-sonic-muted">Loading the menu…</p>}
+          {!categories && <PageSkeleton variant="list" count={2} compact label="Loading the menu…" />}
           {categories?.length === 0 && <p className="text-small text-sonic-muted">This store has nothing else on its menu.</p>}
           {categories?.length > 0 && (
             <>

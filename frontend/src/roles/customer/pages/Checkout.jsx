@@ -31,6 +31,7 @@ import { optionsText } from '@shared/utils/menu'
 import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // payments.payment_method options, COD first (the default). Only those the API has switched on are shown
 // (getPaymentMethods: GCash and QR Ph once PayMongo is set up; COD only until then).
@@ -76,7 +77,7 @@ export default function Checkout() {
   if (placedOrderId) return <Navigate to={`/customer/orders/${placedOrderId}`} replace state={{ payError }} />
   // Nothing to check out: go back to the (empty) cart
   if (lines.length === 0) return <Navigate to="/customer/cart" replace />
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading checkout…</p>
+  if (loading) return <PageSkeleton variant="details" label="Loading checkout…" />
 
   const problemLines = cartLines.filter((line) => line.problem)
 

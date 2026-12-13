@@ -20,6 +20,7 @@ import {
 import { formatMoney, formatTimestampTime, orderReceiver } from '@shared/utils/format'
 import { riderNextAction } from '@shared/utils/labels'
 import { lineName } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const PROGRESS = ['picked_up', 'on_the_way', 'delivered']
 const PROGRESS_LABELS = { picked_up: 'Picked up', on_the_way: 'On the way', delivered: 'Delivered' }
@@ -308,7 +309,7 @@ export default function Deliveries() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!data) return <p className="py-10 text-center text-sonic-muted">Loading your deliveries…</p>
+  if (!data) return <PageSkeleton variant="list" label="Loading your deliveries…" />
 
   const { pending, active, shiftIsOpen, availability, tiers, rate } = data
   const currentTab = tab || (pending.length > 0 ? 'new' : 'active')

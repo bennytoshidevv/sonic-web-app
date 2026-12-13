@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { SESSION_ENDED_EVENT, clearSession, isSessionError, loadSession, saveSession } from '@api/client'
 import { getMe } from '@api'
 import { googleSignedOut } from '@shared/auth/google'
+import { AppSkeleton } from '@shared/components/Skeleton'
+import logo from '@shared/assets/logo.jpg'
 
 // Keeps the logged-in user (without password) and their login token for the whole app.
 // Saved in sessionStorage as { token, user } so a page refresh keeps you logged in.
@@ -28,7 +30,7 @@ export const LOGIN_BY_ROLE = {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => loadSession()?.user ?? null)
   // True while the saved token is being checked. The pages wait for it, so they never load data
-  // with an expired token.
+  // with an expired token; meanwhile the app shows a skeleton of the page (after a reload, or while the server wakes up).
   const [checking, setChecking] = useState(() => Boolean(loadSession()?.token))
 
   // Check the saved token once when the app opens.
@@ -69,7 +71,7 @@ export function AuthProvider({ children }) {
     googleSignedOut()
   }
 
-  return <AuthContext.Provider value={{ user, signIn, signOut }}>{checking ? null : children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ user, signIn, signOut }}>{checking ? <AppSkeleton logo={logo} /> : children}</AuthContext.Provider>
 }
 
 export function useAuth() {

@@ -6,6 +6,7 @@ import EmptyState from '@shared/components/EmptyState'
 import { getNotifications } from '@api'
 import { NotificationList, ReminderList } from './NotificationList'
 import { useNotifications } from './NotificationsContext'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Full Notifications page, the same for every role (/customer, /rider, /operator and /admin + /notifications).
 // All / Unread filter, reminders on top, the newest 50 notifications. Each row opens its page.
@@ -44,7 +45,7 @@ export default function NotificationsPage() {
       </div>
 
       {items === null ? (
-        <p className="py-10 text-center text-small text-sonic-muted">Loading…</p>
+        <PageSkeleton variant="list" label="Loading…" />
       ) : items.length === 0 ? (
         <EmptyState icon={Bell} title={onlyUnread ? 'No unread notifications' : 'No notifications yet'} text="New orders, deliveries and updates show up here." />
       ) : (

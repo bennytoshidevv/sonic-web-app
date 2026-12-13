@@ -20,6 +20,7 @@ import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import SendToStore from '@operator/components/SendToStore'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 import { lineName, optionsText } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Button text for the operator's next step
 const NEXT_LABELS = { confirmed: 'Confirm order', preparing: 'Mark preparing', ready_for_pickup: 'Mark ready for pickup' }
@@ -67,7 +68,7 @@ export default function OrderDetails() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (entry === undefined) return <p className="py-10 text-center text-sonic-muted">Loading order…</p>
+  if (entry === undefined) return <PageSkeleton variant="details" label="Loading order…" />
   if (entry === null) {
     return (
       <div className="mx-auto max-w-xl">

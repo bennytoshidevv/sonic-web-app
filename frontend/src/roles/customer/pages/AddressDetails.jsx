@@ -9,6 +9,7 @@ import Toast from '@shared/components/Toast'
 import { deleteCustomerAddress, getBarangays, setDefaultAddress, updateCustomerAddress } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatDeliveryFee, mapsLink } from '@shared/utils/format'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const LABEL_ICONS = { Home: House, Work: Briefcase }
 
@@ -44,7 +45,7 @@ export default function AddressDetails() {
 
   const address = addresses.find((a) => a.address_id === Number(addressId))
 
-  if (!addressesLoaded) return <p className="py-10 text-center text-sonic-muted">Loading address…</p>
+  if (!addressesLoaded) return <PageSkeleton variant="form" label="Loading address…" />
   if (!address) {
     return (
       <EmptyState title="Address not found" text="It may have been deleted.">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, Bike, ChevronDown, MapPin, ShoppingBag, Store, Trash2, Zap } from 'lucide-react'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
+import { AlertTriangle, ArrowLeft, ArrowRight, Bike, ChevronDown, ChevronRight, MapPin, Plus, Search, ShoppingBag, Store, Trash2, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import CartItemRow from '@customer/components/CartItemRow'
@@ -209,9 +209,33 @@ export default function Cart() {
                     onRemove={() => removeItems([line.key])}
                   />
                 ))}
+
+                {/* Not done yet: back to this store's menu to add more */}
+                <Link
+                  to={`/customer/restaurants/${store.restaurant_id}`}
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-full border border-sonic-blue/30 px-4 font-display text-small font-semibold text-sonic-blue transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add more from {store.name}
+                </Link>
               </section>
             )
           })}
+
+          {/* Want food from another place? Home lists every restaurant (an extra store adds its fee, the menu asks first) */}
+          <Link
+            to="/customer"
+            className="flex items-center gap-3 rounded-xl border-2 border-dashed border-sonic-border bg-white/60 p-4 transition hover:border-sonic-blue/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sonic-blue-50">
+              <Search className="size-5 text-sonic-blue" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display font-semibold text-sonic-ink">Want something else?</span>
+              <span className="block text-small text-sonic-muted">Browse restaurants and add more to this order</span>
+            </span>
+            <ChevronRight className="size-5 shrink-0 text-sonic-blue" aria-hidden="true" />
+          </Link>
         </div>
 
         {/* Order summary */}

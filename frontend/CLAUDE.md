@@ -73,7 +73,8 @@ src/
 - Admin reuses operator pages by importing them from `@operator/pages`; never copy them.
 
 ## Roles and routes
-- `/` is a welcome page: a big "Order food" button for customers, smaller entries for riders and staff (operator, admin).
+- `/` is the landing page: "Order food" for customers and "Ride with Sonic" for riders. Staff (operator, admin) are not
+  linked there on purpose (decision Dec 14, 2026): they open `/operator/login` or `/admin/login` directly (bookmark).
 - Each role has its own section and login: `/customer` (`/customer/login`), `/rider` (`/rider/login`),
   `/operator` (`/operator/login`), `/admin` (`/admin/login`). All use the shared LoginPage with a per-role title.
 - Each login page accepts only its own role (decision Dec 10, 2026): another role's account is not logged in and sees

@@ -3,11 +3,9 @@ import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Bike,
-  Briefcase,
   Clock,
   MapPin,
   PackageCheck,
-  ShieldCheck,
   ShoppingBag,
   Store,
   UtensilsCrossed,
@@ -18,6 +16,7 @@ import logo from '@shared/assets/logo.jpg'
 import { HOME_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
 import FoodCarousel from '@shared/components/FoodCarousel'
 import Marquee from '@shared/components/Marquee'
+import LandingFooter from '@shared/components/LandingFooter'
 import { getCuisineTypes, getRestaurants } from '@api'
 import { sortCuisines } from '@shared/utils/cuisines'
 
@@ -39,8 +38,8 @@ const REASONS = [
   { icon: PackageCheck, title: 'Know where your food is', text: 'Live order status and your rider’s location.' },
 ]
 
-// The landing page at "/": shows the food Sonic delivers and leads customers to "Order food"; riders and staff have
-// their own entries further down. Each link opens that role's section (its login page if not logged in).
+// The landing page at "/": shows the food Sonic delivers and leads customers to "Order food"; riders have their entry
+// further down (staff are not linked: they open /operator/login or /admin/login). Each link opens that role's section.
 // The food photos are the food categories' photos and the restaurant logos, read from the API (staff upload them), so
 // new photos show here by themselves. While they load (the free server may need a few seconds to wake up) a placeholder
 // keeps the space.
@@ -292,14 +291,17 @@ export default function Welcome() {
           </div>
         </section>
 
-        {/* Riders and staff */}
+        {/* Riders. Staff (operator, admin) are not linked here on purpose: they open /operator/login or /admin/login
+            directly (bookmark), so customers don't wander into staff pages. The login pages and the API protect them. */}
         <section aria-labelledby="team-title" className="py-10 md:py-14">
-          <div className="mx-auto grid max-w-6xl gap-4 px-4 md:grid-cols-2">
+          <div className="mx-auto max-w-3xl px-4">
             <h2 id="team-title" className="sr-only">
-              Riders and staff
+              Riders
             </h2>
+            {/* The rider login (a customer opening /rider would be sent back to their own home); a logged-in rider goes
+                straight to their dashboard. */}
             <Link
-              to="/rider"
+              to={user?.role === 'rider' ? '/rider' : '/rider/login'}
               className="flex items-center justify-between gap-4 rounded-2xl bg-sonic-ink p-6 text-white transition hover:bg-sonic-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
             >
               <span className="flex items-center gap-4">
@@ -313,25 +315,6 @@ export default function Welcome() {
               </span>
               <ArrowRight className="size-5 shrink-0" aria-hidden="true" />
             </Link>
-            <div className="flex flex-col justify-center gap-3 rounded-2xl bg-white p-6 shadow-card">
-              <p className="font-display font-semibold">Sonic staff</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  to="/operator"
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-sonic-bg font-display text-small font-semibold transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
-                >
-                  <Briefcase className="size-4" aria-hidden="true" />
-                  Operator
-                </Link>
-                <Link
-                  to="/admin"
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-full bg-sonic-bg font-display text-small font-semibold transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
-                >
-                  <ShieldCheck className="size-4" aria-hidden="true" />
-                  Admin
-                </Link>
-              </div>
-            </div>
           </div>
           {user && (
             <p className="mt-4 text-center text-small text-sonic-muted">You are logged in as a {ROLE_NAMES[user.role]}.</p>
@@ -339,15 +322,7 @@ export default function Welcome() {
         </section>
       </main>
 
-      <footer className="bg-sonic-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-8 text-center md:flex-row md:justify-between md:text-left">
-          <img src={logo} alt="Super Sonic Delivery" className="h-10 w-auto rounded-lg object-cover" />
-          <p className="flex items-center gap-2 text-small text-white/75">
-            <span className="size-2 rounded-full bg-green-500" aria-hidden="true" />
-            Service hours: 7:30 AM – 8:30 PM · Sipocot, Camarines Sur
-          </p>
-        </div>
-      </footer>
+      <LandingFooter user={user} />
     </div>
   )
 }

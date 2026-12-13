@@ -12,7 +12,7 @@ export function loadGoogleScript() {
   if (window.google?.accounts?.id) return Promise.resolve(window.google)
   loading ??= new Promise((resolve, reject) => {
     const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
+    script.src = 'https://accounts.google.com/gsi/client?hl=en' // hl=en: English text, like the rest of the app
     script.async = true
     script.onload = () => resolve(window.google)
     script.onerror = () => {

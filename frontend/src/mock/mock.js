@@ -373,9 +373,10 @@ async function hashPassword(password) {
 }
 
 // Never send password_hash to the pages.
+// What the browser may see: never password_hash or google_id. has_password = false for an account made with Google.
 function withoutPassword(user) {
-  const { password_hash: _hidden, ...safeUser } = user
-  return safeUser
+  const { password_hash, google_id, ...safeUser } = user
+  return { ...safeUser, has_password: Boolean(password_hash), google_linked: Boolean(google_id) }
 }
 
 function findUserByEmail(email) {
@@ -401,6 +402,40 @@ export async function login(email, password, role) {
   if (user.account_status === 'inactive') return { error: 'inactive' }
 
   return { user: withoutPassword(user) }
+}
+
+// "Continue with Google" (decision Dec 14, 2026: customer and rider pages; the API's POST /auth/google).
+// The API gets Google's signed credential and checks it with Google (google-auth-library); here the already-checked
+// person is passed in: google = { sub, email, name }. users.google_id = sub; an account made with Google has
+// password_hash null (it may set one later: changePassword without the current password).
+//   - an account with this google_id, or this email: logged in (the first time its google_id is saved). Same rules as
+//     login: wrong_login_page (+ role), suspended, inactive. Email already linked to another Google id: google_mismatch.
+//   - none, customer page: { needs_contact: true, profile: { full_name, email } } until contact_number is given, then a
+//     new active customer account. None, rider page: { error: 'no_account' } (riders apply first, also with Google:
+//     applyAsStaff with google_credential instead of full_name, email, password).
+// Operators and the admin: { error: 'invalid_role' } (they keep email + password).
+export async function loginWithGoogle(google, role, contact_number) {
+  if (!['customer', 'rider'].includes(role)) return { error: 'invalid_role' }
+  const email = google.email.trim().toLowerCase()
+  const user = users.find((u) => u.google_id === google.sub) || findUserByEmail(email)
+  if (user) {
+    if (user.google_id && user.google_id !== google.sub) return { error: 'google_mismatch' }
+    if (user.role !== role) return { error: 'wrong_login_page', role: user.role }
+    if (user.account_status === 'suspended') return { error: 'suspended' }
+    if (user.account_status === 'inactive') return { error: 'inactive' }
+    user.google_id = google.sub
+    return { user: withoutPassword(user) }
+  }
+  if (role === 'rider') return { error: 'no_account' }
+  if (contact_number === undefined) return { needs_contact: true, profile: { full_name: google.name, email } }
+  if (!/^09d{9}$/.test(contact_number)) return { error: 'invalid_contact_number' }
+  const now = new Date().toISOString()
+  const newUser = {
+    user_id: users.length + 1, full_name: google.name, email, contact_number, password_hash: null, google_id: google.sub,
+    role: 'customer', account_status: 'active', created_at: now, updated_at: now,
+  }
+  users.push(newUser)
+  return { user: withoutPassword(newUser) }
 }
 
 // Customer sign-up: the account is active right away. Returns { user } or { error: 'email_taken' }.

@@ -5,6 +5,7 @@ import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
 import Input from '@shared/components/Input'
 import { useAuth } from '@shared/auth/AuthContext'
+import GoogleButton from '@shared/auth/GoogleButton'
 import { deleteOwnAccount } from '@api'
 import { errorText } from '@shared/utils/errors'
 
@@ -47,9 +48,23 @@ export default function DeleteAccount({ loginPath }) {
     e.preventDefault()
     if (!password) return setError('Type your password to confirm.')
     setDeleting(true)
-    const result = await deleteOwnAccount(password)
+    const result = await deleteOwnAccount({ password })
     setDeleting(false)
     if (result.error === 'wrong_password') return setError('That password is wrong.')
+    afterDelete(result)
+  }
+
+  // An account made with Google has no password: the person confirms with the same Google account instead.
+  async function deleteWithGoogle(credential) {
+    setError('')
+    setDeleting(true)
+    const result = await deleteOwnAccount({ google_credential: credential })
+    setDeleting(false)
+    if (result.error === 'wrong_google') return setError('Choose the Google account you log in with.')
+    afterDelete(result)
+  }
+
+  function afterDelete(result) {
     // active_orders, shift_open, unsettled_shift: the API says what to finish first
     if (result.error) return setError(errorText(result, result.message))
     signOut() // the account can't be used any more
@@ -78,6 +93,20 @@ export default function DeleteAccount({ loginPath }) {
         title="Delete your account?"
         description={`You will be logged out and can no longer log in. ${text.back}`}
       >
+        {user.has_password === false ? (
+          <div className="flex flex-col gap-4">
+            <p className="text-small text-sonic-muted">To confirm it is you, continue with the Google account you log in with.</p>
+            {deleting ? <p className="text-center text-small">Deleting…</p> : <GoogleButton onCredential={deleteWithGoogle} />}
+            {error && (
+              <p role="alert" className="text-small font-medium text-red-600">
+                {error}
+              </p>
+            )}
+            <Button variant="secondary" fullWidth onClick={() => setOpen(false)}>
+              Keep my account
+            </Button>
+          </div>
+        ) : (
         <form onSubmit={handleDelete} noValidate className="flex flex-col gap-4">
           <Input
             label="Your password"
@@ -103,6 +132,7 @@ export default function DeleteAccount({ loginPath }) {
             </Button>
           </div>
         </form>
+        )}
       </BottomSheet>
     </>
   )

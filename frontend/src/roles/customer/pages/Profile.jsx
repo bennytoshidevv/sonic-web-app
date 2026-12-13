@@ -121,7 +121,8 @@ export default function Profile() {
     const result = await changePassword(current, next)
     if (!result.error) {
       closeSheet()
-      showToast('Password changed')
+      showToast(user.has_password === false ? 'Password set' : 'Password changed')
+      signIn({ ...user, has_password: true })
     } else if (result.error !== 'wrong_password') {
       showToast(errorText(result, result.message))
     }
@@ -370,7 +371,7 @@ export default function Profile() {
                 <KeyRound className="size-5" aria-hidden="true" />
               </span>
               <span>
-                <span className="block font-display text-small font-semibold">Change password</span>
+                <span className="block font-display text-small font-semibold">{user.has_password === false ? 'Set a password' : 'Change password'}</span>
                 <span className="block text-small text-sonic-muted">Keep your account secure</span>
               </span>
             </span>
@@ -400,8 +401,8 @@ export default function Profile() {
         <ProfileForm user={user} onSave={saveProfile} onCancel={closeSheet} />
       </BottomSheet>
 
-      <BottomSheet open={sheet === 'password'} onClose={closeSheet} icon={KeyRound} title="Change password">
-        <PasswordForm onSave={savePassword} onCancel={closeSheet} />
+      <BottomSheet open={sheet === 'password'} onClose={closeSheet} icon={KeyRound} title={user.has_password === false ? 'Set a password' : 'Change password'}>
+        <PasswordForm hasPassword={user.has_password !== false} onSave={savePassword} onCancel={closeSheet} />
       </BottomSheet>
 
       <BottomSheet

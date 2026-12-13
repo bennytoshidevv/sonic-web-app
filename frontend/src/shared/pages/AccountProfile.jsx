@@ -65,7 +65,8 @@ export default function AccountProfile({ loginPath, logoutNote }) {
     const result = await changePassword(current, next)
     if (!result.error) {
       setSheet(null)
-      showToast('Password changed')
+      showToast(user.has_password === false ? 'Password set' : 'Password changed')
+      signIn({ ...user, has_password: true })
     } else if (result.error !== 'wrong_password') {
       showToast(errorText(result, result.message)) // wrong_password is shown inside the form
     }
@@ -150,7 +151,7 @@ export default function AccountProfile({ loginPath, logoutNote }) {
                 <KeyRound className="size-5" aria-hidden="true" />
               </span>
               <span>
-                <span className="block font-display text-small font-semibold">Change password</span>
+                <span className="block font-display text-small font-semibold">{user.has_password === false ? 'Set a password' : 'Change password'}</span>
                 <span className="block text-small text-sonic-muted">Keep your account secure</span>
               </span>
             </span>
@@ -174,8 +175,8 @@ export default function AccountProfile({ loginPath, logoutNote }) {
         {sheet === 'profile' && <ProfileForm user={user} onSave={saveProfile} onCancel={() => setSheet(null)} />}
       </BottomSheet>
 
-      <BottomSheet open={sheet === 'password'} onClose={() => setSheet(null)} icon={KeyRound} title="Change password">
-        {sheet === 'password' && <PasswordForm onSave={savePassword} onCancel={() => setSheet(null)} />}
+      <BottomSheet open={sheet === 'password'} onClose={() => setSheet(null)} icon={KeyRound} title={user.has_password === false ? 'Set a password' : 'Change password'}>
+        {sheet === 'password' && <PasswordForm hasPassword={user.has_password !== false} onSave={savePassword} onCancel={() => setSheet(null)} />}
       </BottomSheet>
 
       <BottomSheet open={sheet === 'logout'} onClose={() => setSheet(null)} icon={LogOut} title="Log out?" description={logoutNote}>

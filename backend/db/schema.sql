@@ -54,11 +54,13 @@ CREATE TABLE users (
   full_name       varchar(100) NOT NULL,
   email           varchar(150) NOT NULL UNIQUE,
   contact_number  varchar(20)  NOT NULL,
-  password_hash   varchar(255) NOT NULL,
+  password_hash   varchar(255),               -- null = signs in only with Google
+  google_id       varchar(255) UNIQUE,        -- Google's id for the person ("sub"), set by "Continue with Google"
   role            user_role    NOT NULL,
   account_status  account_status NOT NULL DEFAULT 'active',
   created_at      timestamptz  NOT NULL DEFAULT now(),
-  updated_at      timestamptz  NOT NULL DEFAULT now()
+  updated_at      timestamptz  NOT NULL DEFAULT now(),
+  CONSTRAINT users_login_check CHECK (password_hash IS NOT NULL OR google_id IS NOT NULL) -- some way to log in
 );
 
 CREATE TABLE rider_profiles (
@@ -512,7 +514,7 @@ CREATE INDEX ON petty_cash_transactions (shift_id);
 CREATE INDEX ON notifications (user_id, is_read);
 
 -- ---------- table comments (shown in dbdiagram.io and psql \d+) ----------
-COMMENT ON TABLE users IS 'One account for all roles: customer, rider, operator, admin (owner).';
+COMMENT ON TABLE users IS 'One account for all roles: customer, rider, operator, admin (owner). Customers and riders may also sign in with Google (google_id); a Google-only account has no password.';
 COMMENT ON TABLE rider_profiles IS 'Rider-only attributes. Exists only for users with role = rider.';
 COMMENT ON TABLE barangays IS 'Company price list: one delivery fee per customer barangay.';
 COMMENT ON TABLE customer_addresses IS 'Saved delivery addresses. City comes from the barangay; a barangay not on the price list is typed (other_barangay, other_city) and staff set the fee per order.';

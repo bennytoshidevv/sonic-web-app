@@ -10,6 +10,18 @@ import { applyAsStaff, registerCustomer } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { HOME_BY_ROLE, LOGIN_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
 import { isValidEmail, isValidPhMobile } from '@shared/utils/validate'
+import GoogleButton from '@shared/auth/GoogleButton'
+import GoogleSignIn from '@shared/auth/GoogleSignIn'
+import { googleEnabled, readGoogleProfile } from '@shared/auth/google'
+
+// Errors of "Continue with Google" on the customer sign-up page
+const GOOGLE_ERRORS = {
+  wrong_login_page: 'This Google account belongs to a rider or staff account. Log in on its own login page.',
+  suspended: 'This account has been restricted. Please contact Super Sonic Delivery operations.',
+  inactive: 'This account is not active. Please contact Super Sonic Delivery operations.',
+  invalid_google: 'Google sign-in did not work. Please tap the Google button again.',
+  google_mismatch: 'This email is linked to another Google account. Choose that one, or sign up with your email.',
+}
 
 // Desktop left panel content for customers (from stitch-exports/01-signup-desktop.html)
 const SIGNUP_PANEL = {
@@ -86,6 +98,8 @@ export default function SignupPage({ role }) {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [applied, setApplied] = useState(false) // rider/operator: application sent
+  // Rider applying with Google: { credential, full_name, email } (name and email come from Google, no password)
+  const [googleApply, setGoogleApply] = useState(null)
 
   function handleChange(e) {
     const { name } = e.target
@@ -103,9 +117,11 @@ export default function SignupPage({ role }) {
 
   function validate() {
     const found = {}
-    if (!form.full_name.trim()) found.full_name = 'Full name is required.'
+    if (!googleApply && !form.full_name.trim()) found.full_name = 'Full name is required.'
 
-    if (!form.email.trim()) found.email = 'Email is required.'
+    if (googleApply) {
+      // name and email come from Google
+    } else if (!form.email.trim()) found.email = 'Email is required.'
     else if (!isValidEmail(form.email)) found.email = 'Enter a valid email address.'
 
     if (!form.contact_number) found.contact_number = 'Contact number is required.'
@@ -114,6 +130,7 @@ export default function SignupPage({ role }) {
 
     if (isRider && !form.vehicle_type) found.vehicle_type = 'Please choose your vehicle.'
 
+    if (googleApply) return found // no password: they log in with Google
     if (!form.password) found.password = 'Password is required.'
     else if (form.password.length < 8) found.password = 'Password must be at least 8 characters.'
 
@@ -130,12 +147,14 @@ export default function SignupPage({ role }) {
     setErrors(found)
     if (Object.keys(found).length > 0) return
 
-    const details = {
-      full_name: form.full_name,
-      email: form.email,
-      contact_number: '0' + form.contact_number, // saved as 09171234567
-      password: form.password,
-    }
+    const details = googleApply
+      ? { google_credential: googleApply.credential, contact_number: '0' + form.contact_number }
+      : {
+          full_name: form.full_name,
+          email: form.email,
+          contact_number: '0' + form.contact_number, // saved as 09171234567
+          password: form.password,
+        }
 
     setFormError('')
     setSubmitting(true)
@@ -151,7 +170,13 @@ export default function SignupPage({ role }) {
     setSubmitting(false)
 
     if (result.error === 'email_taken') {
-      setErrors({ email: 'This email is already registered. Try logging in.' })
+      if (googleApply) setFormError('This Google account already has an account. Try logging in.')
+      else setErrors({ email: 'This email is already registered. Try logging in.' })
+      return
+    }
+    if (result.error === 'invalid_google') {
+      setGoogleApply(null) // Google's sign-in is valid for about an hour
+      setFormError('Your Google sign-in expired. Tap "Apply with Google" again.')
       return
     }
     if (result.error) {
@@ -216,7 +241,47 @@ export default function SignupPage({ role }) {
         </div>
       )}
 
+      {/* Customers: "Sign up with Google" (a new customer then gives their mobile number once) */}
+      {googleEnabled && role === 'customer' && (
+        <GoogleSignIn
+          role="customer"
+          text="signup_with"
+          onError={(result) => setFormError(result ? (GOOGLE_ERRORS[result.error] ?? errorText(result, result.message)) : '')}
+        />
+      )}
+
+      {/* Riders: "Apply with Google" fills in the name and email; they still give number and vehicle */}
+      {googleEnabled && isRider && !googleApply && (
+        <>
+          <GoogleButton
+            text="signup_with"
+            onCredential={(credential) => {
+              setFormError('')
+              setGoogleApply({ credential, ...readGoogleProfile(credential) })
+            }}
+          />
+          <div className="my-5 flex items-center gap-3 text-small text-sonic-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-sonic-border" />
+            or use your email
+            <span className="h-px flex-1 bg-sonic-border" />
+          </div>
+        </>
+      )}
+
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        {googleApply ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-sonic-blue-50 p-3">
+            <div className="min-w-0">
+              <p className="text-caption font-semibold text-sonic-blue">Applying with Google</p>
+              <p className="truncate font-display text-base font-semibold">{googleApply.full_name}</p>
+              <p className="truncate text-small text-sonic-muted">{googleApply.email}</p>
+            </div>
+            <button type="button" onClick={() => setGoogleApply(null)} className="shrink-0 text-small font-semibold text-sonic-blue hover:underline">
+              Use email instead
+            </button>
+          </div>
+        ) : (
+          <>
         <Input
           label="Full name"
           id="full_name"
@@ -240,6 +305,8 @@ export default function SignupPage({ role }) {
           onChange={handleChange}
           error={errors.email}
         />
+          </>
+        )}
         <Input
           label="Contact number"
           id="contact_number"
@@ -286,7 +353,8 @@ export default function SignupPage({ role }) {
           </div>
         )}
 
-        {/* Password fields side by side on wide desktop screens (xl, 1280px+) */}
+        {/* Password fields side by side on wide desktop screens (xl, 1280px+). Not when applying with Google. */}
+        {!googleApply && (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <Input
             label="Password"
@@ -314,6 +382,7 @@ export default function SignupPage({ role }) {
             error={errors.confirm_password}
           />
         </div>
+        )}
 
         <Button type="submit" fullWidth disabled={submitting} className="mt-2">
           {submitting ? text.submitting : text.submit}

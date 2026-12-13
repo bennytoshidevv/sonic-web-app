@@ -32,6 +32,7 @@
     "db:migrate:zone": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/address-zone-sitio.sql",
     "db:migrate:rider-location": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/rider-location.sql",
     "db:migrate:item-unavailable": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/item-unavailable.sql",
+    "db:migrate:google": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/google-login.sql",
     "db:migrate:refunds": "node --env-file-if-exists=.env scripts/run-sql.js db/migrations/refund-processing.sql",
     "test": "node --env-file-if-exists=.env scripts/test.js"
   },
@@ -43,6 +44,7 @@
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "google-auth-library": "^11.4.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "pg": "^8.23.1"

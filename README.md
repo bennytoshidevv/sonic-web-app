@@ -321,6 +321,33 @@ Every `git push` to `main` updates both. Vercel rebuilds the website; Render red
   (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`. Until both are
   set, checkout offers COD only. `ONLINE_PAYMENT_METHODS` (default `gcash,qr_ph`) can add `maya` / `card`.
 
+## Continue with Google (customers and riders)
+
+The customer and rider login pages, the customer sign-up and the rider application have Google's
+"Continue with Google" button. A new customer gives their mobile number once; riders still wait for approval.
+Operators and the admin keep email + password. It needs one **OAuth client ID** (free, not a secret):
+
+1. Open https://console.cloud.google.com and create (or choose) a project, e.g. "Super Sonic Delivery".
+2. **Google Auth Platform → Branding** (the "OAuth consent screen"): app name *Super Sonic Delivery*, your support email,
+   audience **External**. The app asks only for name and email (openid, email, profile), so Google needs no review.
+   While the app is in **Testing**, only the **Test users** you add (Audience page, up to 100 Gmail addresses) can sign
+   in. For the demo either add the testers' Gmails, or press **Publish app** so every Google account can.
+3. **Clients → Create client → Web application**. Under **Authorized JavaScript origins** add
+   `http://localhost:5173` and `https://sonic-web-app-omega.vercel.app` (no redirect URI is needed). Create, then copy
+   the **Client ID** (`…apps.googleusercontent.com`).
+4. Put the same Client ID in:
+   - `frontend/.env`: `VITE_GOOGLE_CLIENT_ID=…` and `backend/.env`: `GOOGLE_CLIENT_ID=…` (local)
+   - Vercel → Settings → Environment Variables: `VITE_GOOGLE_CLIENT_ID`, then **Redeploy** (Vite reads it when building)
+   - Render → `sonic-api` → Environment: `GOOGLE_CLIENT_ID`
+
+   Empty = the Google buttons are hidden and the API answers `google_unavailable`.
+5. Existing database: `npm run db:migrate:google` in `backend/` (Supabase: back up first, before merging).
+
+How it works: Google's button gives the page a signed ID token; the API checks it with Google's library
+(`backend/src/modules/auth/google.js`: Google's signature, made for our client id, not expired) and only then trusts the
+email. Our site never sees the Google password. A customer who signed up with a password can also use Google with the
+same Gmail (linked the first time). A Google-only account can add a password on My profile ("Set a password").
+
 ## Making changes after the site is live
 
 Editing files on your laptop never changes the live site. Only a push (or a merged pull request) to `main` does.

@@ -36,3 +36,7 @@ services:
         sync: false
       - key: ONLINE_PAYMENT_METHODS
         value: gcash,qr_ph
+      # "Continue with Google" (customers and riders): the OAuth client id from Google Cloud Console (not a secret;
+      # the same one as the website's VITE_GOOGLE_CLIENT_ID). Empty = no Google sign-in. README "Continue with Google".
+      - key: GOOGLE_CLIENT_ID
+        sync: false

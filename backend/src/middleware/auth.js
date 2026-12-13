@@ -23,7 +23,8 @@ export async function requireAuth(req, res, next) {
   }
 
   const { rows } = await query(
-    `SELECT user_id, full_name, email, contact_number, role, account_status, created_at, updated_at
+    `SELECT user_id, full_name, email, contact_number, role, account_status, created_at, updated_at,
+            (password_hash IS NOT NULL) AS has_password, (google_id IS NOT NULL) AS google_linked
        FROM users WHERE user_id = $1`,
     [payload.sub],
   )

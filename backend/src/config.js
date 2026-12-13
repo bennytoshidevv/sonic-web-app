@@ -17,6 +17,9 @@ export const config = {
   corsOrigin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim().replace(/\/+$/, '')),
   // The customer's browser returns here after paying (the first CORS address unless set).
   frontendUrl: process.env.FRONTEND_URL || (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',')[0],
+  // "Continue with Google" (optional): the OAuth client id from Google Cloud Console (not a secret). Without it the
+  // Google buttons are hidden (frontend VITE_GOOGLE_CLIENT_ID) and /auth/google answers 409 google_unavailable.
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   // PayMongo (optional): without these, online payment is off and COD works as usual.
   paymongoSecretKey: process.env.PAYMONGO_SECRET_KEY || '',
   paymongoWebhookSecret: process.env.PAYMONGO_WEBHOOK_SECRET || '',

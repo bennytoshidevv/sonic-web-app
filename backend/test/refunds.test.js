@@ -34,6 +34,7 @@ before(async () => {
       }
       if (req.url === '/v1/refunds') {
         refundRequests.push(body)
+        if (nextRefund.errors) return res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ errors: nextRefund.errors }))
         const refund = { id: `ref_${process.pid}_${++counter}`, attributes: { ...body, ...nextRefund } }
         refunds.set(refund.id, refund)
         return send(refund)
@@ -161,6 +162,20 @@ describe('refund via PayMongo', () => {
     const byHand = await staff(`/${second.refund.refund_id}/manual`, { reference_number: 'GC-0001' })
     assert.equal(byHand.body.refund.refund_status, 'completed')
     assert.equal(byHand.body.refund.refund_method, 'manual')
+  })
+
+  test('when PayMongo refuses, staff see why (paymongo_refused) and the refund stays pending', async () => {
+    const { orderId, refund } = await paidAndCancelled('qr_ph')
+    nextRefund = { errors: [{ code: 'available_balance_insufficient', detail: 'Refund amount is greater than the available payout amount.' }] }
+    const res = await staff(`/${refund.refund_id}/paymongo`)
+    assert.equal(res.status, 502)
+    assert.equal(res.body.error, 'paymongo_refused')
+    assert.match(res.body.message, /balance is too low/)
+    nextRefund = { errors: [{ code: 'something_new', detail: 'QR Ph refunds are paused.' }] }
+    assert.match((await staff(`/${refund.refund_id}/paymongo`)).body.message, /PayMongo refused the refund: QR Ph refunds are paused./)
+    assert.deepEqual((await refundOf(orderId)).map((r) => [r.refund_status, r.refund_method]), [['pending', null]])
+    nextRefund = { status: 'processing', transfer_link: 'https://claim.test/retry' }
+    assert.equal((await staff(`/${refund.refund_id}/paymongo`)).status, 200) // can try again
   })
 
   test('not through PayMongo when it is not set up, or the payment never went through PayMongo', async () => {

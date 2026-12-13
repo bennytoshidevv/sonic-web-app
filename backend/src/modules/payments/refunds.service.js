@@ -1,5 +1,5 @@
 import { query, withTransaction } from '../../db.js'
-import { badRequest, conflict, notFound } from '../../middleware/errors.js'
+import { HttpError, badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { formatMoney, notify, notifyStaff } from '../../utils/notify.js'
 import { createRefund, isPaymongoReady, paidPaymentOf, retrieveRefund, retrieveSession } from './paymongo.js'
@@ -101,6 +101,24 @@ async function applyProviderRefund(db, refund, providerRefund, userId) {
 
 // 1. "Refund via PayMongo": only for a refund still pending, of an online payment PayMongo knows. A refund already sent
 // to PayMongo is not sent twice (409 already_sent), unless PayMongo said it failed.
+// PayMongo said no to a refund: tell staff WHY on the Refunds page (502 paymongo_refused), in plain words for the
+// usual reasons, otherwise PayMongo's own text. These are PayMongo's codes (docs: "Refund errors"). Customers never see it.
+const REFUSED = {
+  available_balance_insufficient: 'Your PayMongo balance is too low for this refund. Refund it by hand, or try again when the balance is enough.',
+  allowed_date_exceeded: 'PayMongo no longer allows a refund for this payment (QR Ph: 30 days, GCash: 180 days). Refund it by hand.',
+  resource_processing_state: 'PayMongo is still processing an earlier refund of this payment. Wait, then press "Check status".',
+  resource_pending_state: 'PayMongo is still processing an earlier refund of this payment. Wait, then press "Check status".',
+  parameter_invalid: 'PayMongo does not allow refunds for this kind of payment. Refund it by hand.',
+  payment_not_refundable: 'PayMongo does not allow refunds for this payment. Refund it by hand.',
+  livemode_mismatched: 'This payment was made in the other PayMongo mode (test / live) than the current key. Refund it by hand.',
+}
+function refusedBy(err) {
+  if (!err.providerErrors?.length) return err // PayMongo could not be reached at all
+  const [first] = err.providerErrors
+  const text = REFUSED[first.code] ?? `PayMongo refused the refund: ${first.detail ?? first.code}. Refund it by hand.`
+  return new HttpError(502, 'paymongo_refused', text)
+}
+
 export async function refundViaPaymongo(refundId, userId) {
   if (!isPaymongoReady()) throw conflict('payments_unavailable', 'PayMongo is not set up: refund it by hand')
   return withTransaction(async (db) => {
@@ -113,7 +131,13 @@ export async function refundViaPaymongo(refundId, userId) {
     // PayMongo refunds a payment (pay_...), which sits inside the checkout session we saved
     const paid = paidPaymentOf(await retrieveSession(payment.provider_reference_id))
     if (!paid) throw conflict('not_online', 'PayMongo has no paid payment for this order: refund it by hand')
-    const providerRefund = await createRefund({ paymentId: paid.id, amount: Number(refund.amount), notes: `${payment.order_number}: ${refund.reason}`.slice(0, 255) })
+    const providerRefund = await createRefund({
+      paymentId: paid.id,
+      amount: Number(refund.amount),
+      notes: `${payment.order_number}: ${refund.reason}`.slice(0, 255),
+    }).catch((err) => {
+      throw refusedBy(err)
+    })
     await db.query("UPDATE refunds SET refund_method = 'paymongo', provider_refund_id = $2, processed_by = $3 WHERE refund_id = $1", [
       refund.refund_id,
       providerRefund.id,

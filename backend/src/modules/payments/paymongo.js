@@ -44,7 +44,9 @@ async function call(method, path, attributes) {
   if (!res.ok || !json?.data?.id) {
     // PayMongo's own explanation is for us (bad key, method not enabled, ...), not for the customer.
     console.error(`PayMongo ${method} ${path} failed (${res.status}):`, JSON.stringify(json?.errors ?? null))
-    throw new HttpError(502, 'payment_provider_error', 'The payment service is not available right now. Please try again.')
+    const err = new HttpError(502, 'payment_provider_error', 'The payment service is not available right now. Please try again.')
+    err.providerErrors = json?.errors ?? [] // [{ code, detail }]: the Refunds page shows them to staff (refunds.service.js)
+    throw err
   }
   return json.data
 }

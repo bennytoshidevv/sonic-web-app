@@ -124,7 +124,8 @@ describe('checkout session', () => {
       assert.equal(sent.auth, `Basic ${Buffer.from('sk_test_abc:').toString('base64')}`)
       assert.deepEqual(sent.body.payment_method_types, [name])
       assert.equal(sent.body.reference_number, order.order_number)
-      assert.equal(sent.body.success_url, `http://shop.test/customer/orders/${order.order_id}`)
+      assert.equal(sent.body.success_url, `http://shop.test/customer/orders/${order.order_id}?payment=done`)
+      assert.equal(sent.body.cancel_url, `http://shop.test/customer/orders/${order.order_id}`)
       const total = sent.body.line_items.reduce((s, l) => s + l.amount * l.quantity, 0)
       assert.equal(total, Math.round(payment.amount * 100))
       assert.ok(sent.body.line_items.some((l) => l.name === 'Delivery fee' && l.amount === 25000))
@@ -179,6 +180,28 @@ describe('checkout session', () => {
     session.attributes.payments = paidBy(session, payment.amount * 100).attributes.payments
     assert.equal((await pay(order.order_id)).body.error, 'already_paid')
     assert.equal((await paymentOf(order.order_id)).payment_status, 'paid')
+  })
+
+  test('"is it paid?" (check): only asks PayMongo, never opens a new page; marks it paid when PayMongo says so', async () => {
+    const check = (orderId, token = me) => call('POST', `/payments/orders/${orderId}/check`, {}, token)
+    const unopened = await place('gcash') // the PayMongo page was never opened: nothing to ask
+    requests = []
+    assert.deepEqual((await check(unopened.order_id)).body, { payment_status: 'pending' })
+    assert.equal(requests.length, 0)
+
+    const { order, payment, session } = await checkout('gcash')
+    requests = []
+    assert.deepEqual((await check(order.order_id)).body, { payment_status: 'pending' })
+    assert.deepEqual(requests.map((r) => r.method), ['GET']) // asked, nothing created
+    session.attributes.payments = paidBy(session, payment.amount * 100).attributes.payments
+    assert.deepEqual((await check(order.order_id)).body, { payment_status: 'paid' })
+    assert.equal((await paymentOf(order.order_id)).payment_status, 'paid')
+    assert.deepEqual((await check(order.order_id)).body, { payment_status: 'paid' }) // asked once more: no change
+
+    assert.equal((await check(order.order_id, other)).status, 404) // someone else's order
+    const cod = await place('cod')
+    assert.equal((await check(cod.order_id)).body.error, 'not_online')
+    for (const o of [unopened, cod]) await call('POST', `/orders/${o.order_id}/cancel`, { reason: 'x' }, me)
   })
 
   test('cancelling closes the checkout page', async () => {

@@ -57,8 +57,9 @@ export function createSession({ order, payment, lineItems }) {
     payment_method_types: [PAYMONGO_METHODS[payment.payment_method]],
     reference_number: order.order_number,
     description: `Super Sonic Delivery order ${order.order_number}`,
-    // Opening success_url does NOT prove payment (anyone can type it). Only the signed webhook does.
-    success_url: orderPage,
+    // Opening success_url does NOT prove payment (anyone can type it): the page only uses ?payment=done as a hint to
+    // ask our API (which asks PayMongo) for a few seconds. Only the signed webhook or PayMongo's own answer counts.
+    success_url: `${orderPage}?payment=done`,
     cancel_url: orderPage,
   })
 }

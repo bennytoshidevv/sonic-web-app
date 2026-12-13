@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Banknote, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Banknote, Loader2, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import ContactSonic from '@customer/components/ContactSonic'
 import Button from '@shared/components/Button'
@@ -10,7 +10,7 @@ import StatusBadge from '@shared/components/StatusBadge'
 import RiderLocationLink from '@shared/components/RiderLocationLink'
 import UnavailableItems, { ItemChangeList } from '@shared/components/UnavailableItems'
 import { useAuth } from '@shared/auth/AuthContext'
-import { cancelOrder, confirmOrderReceived, getOrderDetails, reportNotReceived, resolveUnavailableItem, startOnlinePayment } from '@api'
+import { cancelOrder, checkOnlinePayment, confirmOrderReceived, getOrderDetails, reportNotReceived, resolveUnavailableItem, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
@@ -33,7 +33,10 @@ export default function OrderTracking() {
   const [lastUpdated, setLastUpdated] = useState(null)
 
   // Checkout passes a message here when the payment page could not be opened.
-  const [payError, setPayError] = useState(useLocation().state?.payError || '')
+  const location = useLocation()
+  const [payError, setPayError] = useState(location.state?.payError || '')
+  // PayMongo sends the customer back here with ?payment=done after paying. Only a hint: we still ask the API.
+  const backFromPayment = new URLSearchParams(location.search).get('payment') === 'done'
   const [paying, setPaying] = useState(false)
 
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -65,6 +68,30 @@ export default function OrderTracking() {
     const timer = setInterval(() => setRefreshKey((key) => key + 1), 30 * 1000)
     return () => clearInterval(timer)
   }, [riderMoving, waitingNow])
+
+  // "Is it paid?" An unpaid online order asks the API (which asks PayMongo) once when the page opens. Right after
+  // coming back from PayMongo it asks up to 6 times, 3 s apart, while PayMongo finishes. So "Pay now" only shows for
+  // an order that is really unpaid, not for one paid a moment ago whose confirmation is still on its way.
+  const [checks, setChecks] = useState(0) // how many times we asked
+  const maxChecks = backFromPayment ? 6 : 1
+  const needsCheck =
+    data?.payment != null &&
+    data.payment.payment_method !== 'cod' &&
+    data.payment.payment_status === 'pending' &&
+    data.order.order_status !== 'cancelled'
+  useEffect(() => {
+    if (!needsCheck || checks >= maxChecks) return
+    const timer = setTimeout(
+      async () => {
+        const result = await checkOnlinePayment(orderId)
+        setChecks((n) => n + 1)
+        if (result.payment_status === 'paid') setRefreshKey((key) => key + 1)
+      },
+      checks === 0 ? 0 : 3000,
+    )
+    return () => clearTimeout(timer)
+  }, [needsCheck, checks, maxChecks, orderId])
+  const checkingPayment = needsCheck && checks < maxChecks
 
   function refresh() {
     setRefreshing(true)
@@ -501,8 +528,15 @@ export default function OrderTracking() {
             )}
           </section>
 
-          {/* Unpaid online order: continue on PayMongo's page */}
-          {canPayOnline && (
+          {/* Just paid on PayMongo: confirming, instead of a "Pay now" that looks like it wasn't paid */}
+          {canPayOnline && checkingPayment && (
+            <p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-sonic-blue-50 px-4 py-3 text-small font-semibold text-sonic-blue">
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              {backFromPayment ? 'Confirming your payment…' : 'Checking your payment…'}
+            </p>
+          )}
+          {/* Really unpaid (the PayMongo page was closed, or the payment failed): open it again */}
+          {canPayOnline && !checkingPayment && (
             <div className="flex flex-col gap-2">
               {payError && (
                 <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-small text-red-700">
@@ -515,7 +549,9 @@ export default function OrderTracking() {
                 {paying ? 'Opening payment…' : `Pay now · ${formatMoney(payment.amount)}`}
               </Button>
               <p className="text-center text-caption text-sonic-muted">
-                The store confirms your order after payment. Already paid? Press Refresh in a moment.
+                {backFromPayment
+                  ? 'We haven’t received your payment yet. If you paid, it shows here within a few minutes; if not, press Pay now.'
+                  : 'The store confirms your order after payment.'}
               </p>
             </div>
           )}

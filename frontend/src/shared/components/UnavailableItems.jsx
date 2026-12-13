@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, ArrowLeftRight, CheckCircle2, History, PackageX, Phone, XCircle } from 'lucide-react'
+import { AlertCircle, ArrowLeftRight, Check, CheckCircle2, History, PackageX, Phone, XCircle } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import Button from '@shared/components/Button'
+import Chip from '@shared/components/Chip'
+import MenuItemCard from '@shared/components/MenuItemCard'
 import { getMenu } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatMoney, formatTimestampTime } from '@shared/utils/format'
+import { menuCards } from '@shared/utils/menu'
 
 // "Item not available" (decision Dec 10, 2026): the store said, after checkout, that it doesn't have an item.
 // The customer (or staff, after calling them) chooses for each such item:
@@ -123,9 +126,13 @@ export default function UnavailableItems({ stores, asStaff = false, customerPhon
   )
 }
 
-// The other items of the same store that can be ordered now (active and not sold out)
+// "Choose another item": the store's menu, laid out like the restaurant page (category tabs, then food cards with
+// photos; sizes of one dish are one card). Sold-out items show grayed, as on the menu. Tapping + opens a short
+// confirm step (with the sizes, for a dish that has them) before anything changes.
 function ReplacementSheet({ choice, onClose, onPick, busy, error }) {
-  const [menu, setMenu] = useState(null) // { order_item_id, items } for the open choice
+  const [menu, setMenu] = useState(null) // { order_item_id, categories } for the open choice
+  const [picked, setPicked] = useState(null) // the card being confirmed: { key, item } or { key, dish, sizes }
+  const [activeCategory, setActiveCategory] = useState(null)
   const restaurantId = choice?.store.restaurant_id
   const itemId = choice?.item.item_id
   const orderItemId = choice?.item.order_item_id
@@ -135,8 +142,13 @@ function ReplacementSheet({ choice, onClose, onPick, busy, error }) {
     let current = true // a late answer for an older choice is ignored
     getMenu(restaurantId).then((categories) => {
       if (!current) return
-      const items = categories.flatMap((c) => c.items).filter((i) => i.is_available && i.item_id !== itemId)
-      setMenu({ order_item_id: orderItemId, items })
+      // The missing item itself is left out; categories with nothing left are hidden
+      const withItems = categories
+        .map((c) => ({ ...c, items: c.items.filter((i) => i.item_id !== itemId) }))
+        .filter((c) => c.items.length > 0)
+      setMenu({ order_item_id: orderItemId, categories: withItems })
+      setActiveCategory(withItems[0]?.menu_category_id ?? null)
+      setPicked(null)
     })
     return () => {
       current = false
@@ -144,50 +156,142 @@ function ReplacementSheet({ choice, onClose, onPick, busy, error }) {
   }, [restaurantId, itemId, orderItemId])
 
   if (!choice) return null
-  const items = menu?.order_item_id === orderItemId ? menu.items : null
+  const categories = menu?.order_item_id === orderItemId ? menu.categories : null
+  const missing = `${choice.item.item_name} ×${choice.item.quantity}`
+
+  function goToCategory(categoryId) {
+    setActiveCategory(categoryId)
+    document.getElementById(`replace-category-${categoryId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
     <BottomSheet
       open
+      wide
       onClose={onClose}
       icon={ArrowLeftRight}
-      title="Choose another item"
-      description={`Instead of ${choice.item.item_name} ×${choice.item.quantity}, from ${choice.store.name}. Same quantity: ${choice.item.quantity}.`}
+      title={picked ? 'Replace with this?' : 'Choose another item'}
+      description={`Instead of ${missing}, from ${choice.store.name}.`}
     >
-      {!items && <p className="text-small text-sonic-muted">Loading the menu…</p>}
-      {items?.length === 0 && <p className="text-small text-sonic-muted">This store has nothing else available right now.</p>}
-      {items?.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {items.map((menuItem) => (
-            <li key={menuItem.item_id}>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => onPick(menuItem)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-sonic-border bg-white px-4 py-2 text-left transition hover:border-sonic-blue hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue disabled:opacity-60"
+      {picked ? (
+        <ConfirmReplacement
+          key={picked.key}
+          card={picked}
+          quantity={choice.item.quantity}
+          missing={missing}
+          busy={busy}
+          error={error}
+          onPick={onPick}
+          onBack={() => setPicked(null)}
+        />
+      ) : (
+        <>
+          {!categories && <p className="text-small text-sonic-muted">Loading the menu…</p>}
+          {categories?.length === 0 && <p className="text-small text-sonic-muted">This store has nothing else on its menu.</p>}
+          {categories?.length > 0 && (
+            <>
+              {/* Category tabs, as on the restaurant page: they stay at the top while the list scrolls */}
+              <nav
+                aria-label="Menu categories"
+                className="scrollbar-none sticky -top-6 z-10 -mx-6 flex gap-2 overflow-x-auto bg-white/95 px-6 py-3 backdrop-blur-md"
               >
-                <span className="min-w-0 text-body">
-                  {menuItem.name}
-                  {menuItem.variant_name && <span className="text-sonic-muted"> · {menuItem.variant_name}</span>}
-                </span>
-                <span className="shrink-0 font-display text-small font-semibold">
-                  {formatMoney(menuItem.price * choice.item.quantity)}
-                </span>
-              </button>
-            </li>
+                {categories.map((category) => (
+                  <Chip
+                    key={category.menu_category_id}
+                    selected={activeCategory === category.menu_category_id}
+                    onClick={() => goToCategory(category.menu_category_id)}
+                  >
+                    {category.category_name}
+                  </Chip>
+                ))}
+              </nav>
+              <div className="mt-2 flex flex-col gap-6">
+                {categories.map((category) => (
+                  <section key={category.menu_category_id} id={`replace-category-${category.menu_category_id}`} className="scroll-mt-16">
+                    <h4 className="mb-3 font-display text-h3 font-semibold">{category.category_name}</h4>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+                      {menuCards(category.items).map((card) =>
+                        card.sizes ? (
+                          <MenuItemCard key={card.key} sizes={card.sizes} quantity={0} canOrder onAdd={() => setPicked(card)} />
+                        ) : (
+                          <MenuItemCard key={card.key} item={card.item} quantity={0} canOrder onAdd={() => setPicked(card)} />
+                        ),
+                      )}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            </>
+          )}
+          <Button variant="secondary" fullWidth className="mt-5" onClick={onClose}>
+            Back
+          </Button>
+        </>
+      )}
+    </BottomSheet>
+  )
+}
+
+// The confirm step: the chosen dish (its sizes to choose from, when it has them) and the new price for the same quantity
+function ConfirmReplacement({ card, quantity, missing, busy, error, onPick, onBack }) {
+  const options = card.sizes ?? [card.item]
+  const [chosenId, setChosenId] = useState(() => options.find((o) => o.is_available)?.item_id ?? null)
+  const chosen = options.find((o) => o.item_id === chosenId)
+  const name = card.sizes ? card.dish : card.item.name
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-xl bg-sonic-bg p-3 text-small">
+        <p className="text-sonic-muted">
+          <span className="line-through">{missing}</span> → <span className="font-semibold text-sonic-ink">{name} ×{quantity}</span>
+        </p>
+      </div>
+      {card.sizes && (
+        <div role="radiogroup" aria-label={`Sizes of ${name}`} className="flex flex-col gap-2">
+          {card.sizes.map((size) => (
+            <label
+              key={size.item_id}
+              className={`flex min-h-14 items-center gap-3 rounded-xl p-3 transition ${
+                !size.is_available
+                  ? 'cursor-not-allowed bg-sonic-bg opacity-60'
+                  : size.item_id === chosenId
+                    ? 'cursor-pointer bg-sonic-blue-50 ring-1 ring-sonic-blue'
+                    : 'cursor-pointer bg-sonic-bg hover:bg-sonic-blue-50/60'
+              }`}
+            >
+              <input
+                type="radio"
+                name="replacement-size"
+                checked={size.item_id === chosenId}
+                disabled={!size.is_available}
+                onChange={() => setChosenId(size.item_id)}
+                className="size-4 accent-sonic-blue"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block font-display font-semibold text-sonic-ink">{size.variant_name}</span>
+                {!size.is_available && <span className="block text-caption font-semibold text-red-600">Sold out</span>}
+              </span>
+              <span className={`font-display font-bold ${size.is_available ? 'text-sonic-blue' : 'text-sonic-muted'}`}>{formatMoney(size.price)}</span>
+            </label>
           ))}
-        </ul>
+        </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-small text-red-700">
+        <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-small text-red-700">
           <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
           {error}
         </p>
       )}
-      <Button variant="secondary" fullWidth className="mt-4" onClick={onClose}>
-        Back
-      </Button>
-    </BottomSheet>
+      <div className="flex flex-col gap-2 md:flex-row-reverse">
+        <Button fullWidth disabled={!chosen || busy} onClick={() => onPick(chosen)}>
+          <Check className="size-5" aria-hidden="true" />
+          {busy ? 'Saving…' : chosen ? `Replace · ${formatMoney(chosen.price * quantity)}` : 'Sold out'}
+        </Button>
+        <Button variant="secondary" fullWidth onClick={onBack}>
+          Back to the menu
+        </Button>
+      </div>
+    </div>
   )
 }
 

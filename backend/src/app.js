@@ -16,6 +16,7 @@ import feeRequestRoutes from './modules/management/fee-requests.routes.js'
 import notificationRoutes from './modules/notifications/notifications.routes.js'
 import orderRoutes from './modules/orders/orders.routes.js'
 import paymentRoutes from './modules/payments/payments.routes.js'
+import refundRoutes from './modules/payments/refunds.routes.js'
 import riderRoutes from './modules/rider/rider.routes.js'
 import settlementRoutes from './modules/settlements/settlements.routes.js'
 import uploadRoutes from './modules/uploads/uploads.routes.js'
@@ -48,6 +49,7 @@ export function createApp() {
   app.use('/api/staff/cuisine-types', staffCuisineRoutes)
   app.use('/api/staff/fee-requests', feeRequestRoutes)
   app.use('/api/staff/shifts', settlementRoutes)
+  app.use('/api/staff/refunds', refundRoutes)
   app.use('/api/staff', dispatchRoutes) // orders and riders
   app.use('/api/rider', riderRoutes) // the rider app
   app.use('/api/admin', adminRoutes) // the admin only: reports, settings, rider savings

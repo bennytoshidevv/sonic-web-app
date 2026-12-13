@@ -13,5 +13,6 @@ export function useStaffPaths() {
     menus: (restaurantId) => (restaurantId ? `${base}/menus?restaurant=${restaurantId}` : `${base}/menus`),
     users: `${base}/users`,
     settlements: `${base}/settlements`,
+    refunds: `${base}/refunds`,
   }
 }

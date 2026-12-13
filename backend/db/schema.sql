@@ -370,7 +370,15 @@ CREATE TABLE refunds (
   refund_status refund_status NOT NULL DEFAULT 'pending',
   processed_by  integer REFERENCES users (user_id),
   created_at    timestamptz NOT NULL DEFAULT now(),
-  processed_at  timestamptz
+  processed_at  timestamptz,
+  -- NEW (refunds, decision Dec 14, 2026): how staff paid it back. 'paymongo' = sent back through PayMongo's refund API
+  -- to the same GCash / QR Ph account; 'manual' = staff sent it themselves (reference_number = e.g. the GCash ref no.).
+  refund_method      varchar(10) CHECK (refund_method IN ('paymongo', 'manual')),
+  provider_refund_id varchar(100) UNIQUE,  -- PayMongo's ref_... id
+  provider_status    varchar(20),          -- PayMongo's refund status (pending, processing, succeeded, failed)
+  transfer_link      text,                 -- QR Ph: the link where the customer claims the refund (PayMongo: valid 3 days)
+  reference_number   varchar(100),
+  CONSTRAINT refunds_completed_check CHECK (refund_status <> 'completed' OR refund_method IS NOT NULL)
 );
 
 -- ======================================================================
@@ -528,7 +536,7 @@ COMMENT ON TABLE deliveries IS 'Fulfilment record (one per order) with its own s
 COMMENT ON TABLE delivery_assignments IS 'Rider history of a delivery. Current rider = row with ended_at null.';
 COMMENT ON TABLE payments IS 'One payment attempt (retries allowed). COD stays pending until the rider collects the cash.';
 COMMENT ON TABLE payment_webhook_events IS 'Raw PayMongo events for auditing and debugging.';
-COMMENT ON TABLE refunds IS 'Refund tracking.';
+COMMENT ON TABLE refunds IS 'Refund tracking. Staff pay it back on the Refunds page: through PayMongo (refund_method paymongo) or by hand (manual + reference_number).';
 COMMENT ON TABLE rider_shifts IS 'One shift per rider per day. Groups earnings, deductions, petty cash, and the settlement.';
 COMMENT ON TABLE delivery_earnings IS 'Frozen pay inputs per delivered order.';
 COMMENT ON TABLE applied_deductions IS 'A deduction charged to a rider in a shift.';

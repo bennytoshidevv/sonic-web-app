@@ -187,13 +187,13 @@ async function staffReminders(user) {
     `${n(feeRequests.rows)} ${plural(n(feeRequests.rows), 'place is', 'places are')} waiting for a delivery fee`,
     liveOrdersPath(user.role),
   )
-  // There is no refunds page yet, so the link opens the order (one refund) or Live orders.
+  // Opens the Refunds page, where staff pay them back (PayMongo or by hand)
   add(
     'pending_refunds',
     refunds.rows,
     'warning',
     `${n(refunds.rows)} ${plural(n(refunds.rows), 'refund', 'refunds')} to pay back`,
-    orderOrList(refunds.rows, orderPath, liveOrdersPath(user.role)),
+    `${base}/refunds`,
   )
   return reminders
 }

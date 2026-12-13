@@ -133,6 +133,11 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   webhook `payment.refund.updated` or "Check status") or "Mark refunded by hand" (reference number). The customer sees
   the refund and its status on the order and is notified. Logic: `backend/src/modules/payments/refunds.service.js`.
   Existing DB: `npm run db:migrate:refunds`.
+- Continue with Google (decision Dec 14, 2026): customer and rider login / sign-up / rider application use Google
+  Identity Services (`frontend/src/shared/auth/GoogleSignIn.jsx`, `VITE_GOOGLE_CLIENT_ID`); the API checks the ID token
+  with google-auth-library (`modules/auth/google.js`, `GOOGLE_CLIENT_ID`, `POST /api/auth/google`). `users.google_id`;
+  a Google-only account has `password_hash` null (`has_password` false). New Google customers give their mobile number
+  once (`needs_contact`). Staff keep email + password. Setup: README "Continue with Google". Existing DB: `npm run db:migrate:google`.
 
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).

@@ -74,6 +74,8 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run db:migrate:receiver` (done on Supabase).
 - `db/migrations/rider-location.sql` – "See rider's location": `rider_latitude` / `rider_longitude` / `rider_location_at` on deliveries:
   `npm run db:migrate:rider-location` (run once on Supabase BEFORE merging the code that uses it).
+- `db/migrations/google-login.sql` – "Continue with Google": `users.google_id` (unique), `password_hash` may be null
+  (at least one of them set): `npm run db:migrate:google` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/refund-processing.sql` – Refunds page: `refund_method`, `provider_refund_id`, `provider_status`, `transfer_link`,
   `reference_number` on `refunds`: `npm run db:migrate:refunds` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/item-unavailable.sql` – "Item not available": `unavailable_at` / `unavailable_by` on `order_items` and the
@@ -98,12 +100,13 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 |---|---|---|---|
 | GET | `/api/health` | anyone | → `{ ok }` |
 | POST | `/api/auth/login` | anyone | `{ email, password, role? }` → `{ token, user }`; errors `invalid`, `suspended`, `inactive`; with `role` (the login page) another role gets 403 `wrong_login_page` + the account's `role`, no token |
+| POST | `/api/auth/google` | anyone | "Continue with Google" (customer and rider pages): `{ credential, role: customer\|rider, contact_number? }` → `{ token, user }`. `credential` = Google's signed ID token, checked with google-auth-library (our `GOOGLE_CLIENT_ID`). Finds the account by Google id or (verified) email and links it the first time. New customer: `{ needs_contact: true, profile }` until `contact_number` is sent with the same credential → 201, active, no password. Rider without account: 404 `no_account`. Errors as login (`wrong_login_page` + role, `suspended`, `inactive`), 401 `invalid_google`, 409 `google_mismatch`, 409 `google_unavailable` (not set up), 400 `invalid_role` (operator / admin) |
 | POST | `/api/auth/register` | anyone | `{ full_name, email, contact_number, password }` → `{ token, user }` (customer, active) |
-| POST | `/api/auth/apply` | anyone | `{ role: rider\|operator, ..., vehicle_type?, plate_number? }` → `{ ok }` (inactive until approved) |
+| POST | `/api/auth/apply` | anyone | `{ role: rider\|operator, ..., vehicle_type?, plate_number? }` → `{ ok }` (inactive until approved). Riders may send `google_credential` instead of name, email and password (taken from Google, no password) |
 | GET | `/api/auth/me` | logged in | → `{ user }` |
 | PATCH | `/api/auth/me` | logged in | `{ full_name, email, contact_number }` → `{ user }` |
-| POST | `/api/auth/change-password` | logged in | `{ current_password, new_password }` → `{ ok }`; error `wrong_password` |
-| POST | `/api/auth/delete-account` | customer, rider, operator | `{ password }` → `{ ok }`: the own account becomes `inactive` (never really deleted; a rider goes offline), audited `delete_own_account`; 400 `wrong_password`, 403 `not_allowed` (admin), 409 `active_orders` (customer with an order in progress), `shift_open` / `unsettled_shift` (rider) (`deleteOwnAccount`) |
+| POST | `/api/auth/change-password` | logged in | `{ current_password, new_password }` → `{ ok }`; error `wrong_password`. An account made with Google (`user.has_password` false) sets its first password without `current_password` |
+| POST | `/api/auth/delete-account` | customer, rider, operator | `{ password }` (an account without one: `{ google_credential }` of the same Google account, 400 `wrong_google`) → `{ ok }`: the own account becomes `inactive` (never really deleted; a rider goes offline), audited `delete_own_account`; 400 `wrong_password`, 403 `not_allowed` (admin), 409 `active_orders` (customer with an order in progress), `shift_open` / `unsettled_shift` (rider) (`deleteOwnAccount`) |
 | POST | `/api/uploads/:folder` | operator, admin | multipart field `photo` (JPG/PNG/WEBP, ≤ 2 MB); folder `restaurants`, `menu-items` or `cuisines` (food category photos) → `{ url }` |
 | **Catalog** (module 1) | | | |
 | GET | `/api/barangays` | anyone | → active barangays (`getBarangays`) |

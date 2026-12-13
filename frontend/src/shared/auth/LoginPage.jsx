@@ -8,6 +8,11 @@ import Input from '@shared/components/Input'
 import { login } from '@api'
 import { HOME_BY_ROLE, LOGIN_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
 import { isValidEmail } from '@shared/utils/validate'
+import GoogleSignIn from '@shared/auth/GoogleSignIn'
+import { googleEnabled } from '@shared/auth/google'
+
+// "Continue with Google" is offered on these login pages only (staff keep email + password)
+const GOOGLE_ROLES = ['customer', 'rider']
 
 // Title and sign-up link of each role's login page (/customer/login, /rider/login, ...)
 const LOGIN_TEXT = {
@@ -48,6 +53,17 @@ const BLOCKED_MESSAGES = {
     title: 'Account not active yet.',
     text: 'If you just applied, please wait for Sonic staff to approve your account. Otherwise, contact Super Sonic Delivery operations.',
   },
+  // "Continue with Google"
+  no_account: {
+    title: 'No rider account for this Google account.',
+    text: 'Apply as a rider first (you can apply with Google), or log in with your email and password.',
+  },
+  invalid_google: { title: 'Google sign-in did not work.', text: 'Please tap "Continue with Google" again.' },
+  google_mismatch: {
+    title: 'A different Google account.',
+    text: 'This email is linked to another Google account. Choose that one, or log in with your email and password.',
+  },
+  google_unavailable: { title: 'Google sign-in is not available.', text: 'Please log in with your email and password.' },
 }
 
 // Any other answer (e.g. the server crashed).
@@ -98,7 +114,7 @@ export default function LoginPage({ role }) {
     setSubmitting(false)
 
     if (result.error === 'invalid') {
-      setErrors({ password: 'Incorrect email or password.' })
+      setErrors({ password: GOOGLE_ROLES.includes(role) && googleEnabled ? 'Incorrect email or password. Signed up with Google? Use "Continue with Google".' : 'Incorrect email or password.' })
     } else if (result.error === 'wrong_login_page' && ROLE_NAMES[result.role]) {
       setOtherRole(result.role)
     } else if (result.error) {
@@ -128,6 +144,19 @@ export default function LoginPage({ role }) {
             </Link>
           </Alert>
         </div>
+      )}
+
+      {googleEnabled && GOOGLE_ROLES.includes(role) && (
+        <GoogleSignIn
+          role={role}
+          onError={(result) => {
+            setBlocked(null)
+            setOtherRole(null)
+            if (!result) return
+            if (result.error === 'wrong_login_page' && ROLE_NAMES[result.role]) setOtherRole(result.role)
+            else setBlocked(result.error)
+          }}
+        />
       )}
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">

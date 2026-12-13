@@ -24,12 +24,21 @@ export function login(email, password, role) {
   return api.post('/auth/login', { email, password, role })
 }
 
+// "Continue with Google" (customer and rider pages). credential = Google's signed ID token.
+// Returns { user, token }, or { needs_contact: true, profile: { full_name, email } } for a new customer (send the same
+// credential again with contact_number), or { error: 'no_account' | 'wrong_login_page' | 'inactive' | 'suspended' |
+// 'invalid_google' | 'google_mismatch' | 'google_unavailable' | 'invalid_contact_number' }.
+export function loginWithGoogle(credential, role, contact_number) {
+  return api.post('/auth/google', { credential, role, contact_number })
+}
+
 // Customer sign-up (active right away). Returns { user, token } or { error: 'email_taken', ... }.
 export function registerCustomer({ full_name, email, contact_number, password }) {
   return api.post('/auth/register', { full_name, email, contact_number, password })
 }
 
 // Rider/operator application (inactive until staff approve). Returns { ok } or { error }.
+// Riders may send google_credential instead of full_name, email and password (name and email come from Google).
 export function applyAsStaff(details) {
   return api.post('/auth/apply', details)
 }
@@ -44,13 +53,15 @@ export function updateUserProfile({ full_name, email, contact_number }) {
   return api.patch('/auth/me', { full_name, email, contact_number })
 }
 
-// Returns { ok } or { error: 'wrong_password' }.
+// Returns { ok } or { error: 'wrong_password' }. An account made with Google (user.has_password false) sets its first
+// password without current_password.
 export function changePassword(current_password, new_password) {
   return api.post('/auth/change-password', { current_password, new_password })
 }
 
-// Customers, riders and operators: deletes (deactivates) their own account after checking the password. Log out afterwards.
-export const deleteOwnAccount = (password) => api.post('/auth/delete-account', { password })
+// Customers, riders and operators: deletes (deactivates) their own account after checking the password, or, for an
+// account without a password, { google_credential } of the same Google account. Log out afterwards.
+export const deleteOwnAccount = (confirmation) => api.post('/auth/delete-account', confirmation)
 
 // ---------- Catalog ----------
 

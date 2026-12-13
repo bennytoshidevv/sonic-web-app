@@ -147,6 +147,18 @@ describe('cancelling', () => {
     assert.equal(again.body.error, 'not_cancellable')
   })
 
+  test('needs a real reason: chosen or written in words (400 reason_required / invalid_reason)', async () => {
+    const { order } = (await place({})).body
+    for (const [reason, error] of [[undefined, 'reason_required'], ['   ', 'reason_required'], ['x', 'invalid_reason'], ['12345', 'invalid_reason'],
+      ['aaaaaaa', 'invalid_reason'], ['?!?!?!', 'invalid_reason'], ['x'.repeat(301), 'too_long']]) {
+      const res = await call('POST', `/orders/${order.order_id}/cancel`, { reason }, token)
+      assert.equal(res.status, 400, String(reason))
+      assert.equal(res.body.error, error)
+    }
+    assert.equal((await call('GET', `/orders/${order.order_id}`, null, token)).body.order.order_status, 'pending')
+    assert.equal((await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Ordered by mistake' }, token)).status, 200)
+  })
+
   test("not after it was confirmed, and not someone else's order", async () => {
     assert.equal((await call('POST', '/orders/1001/cancel', {}, maria)).body.error, 'not_cancellable')
     assert.equal((await call('POST', '/orders/1004/cancel', {}, token)).status, 404)

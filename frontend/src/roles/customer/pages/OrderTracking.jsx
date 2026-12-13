@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Banknote, Loader2, Undo2, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Banknote, Loader2, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import ContactSonic from '@customer/components/ContactSonic'
 import Button from '@shared/components/Button'
@@ -9,51 +9,20 @@ import OrderStepper from '@customer/components/OrderStepper'
 import StatusBadge from '@shared/components/StatusBadge'
 import RiderLocationLink from '@shared/components/RiderLocationLink'
 import UnavailableItems, { ItemChangeList } from '@shared/components/UnavailableItems'
+import Select from '@shared/components/Select'
+import { RefundCard, RefundDoneSheet } from '@customer/components/RefundStatus'
+import { useRefundDone } from '@customer/hooks/useRefundDone'
 import { useAuth } from '@shared/auth/AuthContext'
 import { cancelOrder, checkOnlinePayment, confirmOrderReceived, getOrderDetails, reportNotReceived, resolveUnavailableItem, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
-import { PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
+import { CUSTOMER_CANCEL_REASONS, OTHER_REASON, PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
+import { isValidReason } from '@shared/utils/validate'
 
 // "09181234567" → "0918 123 4567"
 function formatPhone(number) {
   return number.replace(/^(\d{4})(\d{3})(\d{4})$/, '$1 $2 $3')
-}
-
-// One refund on the order: amount and where it stands. QR Ph: PayMongo gives a link where the customer claims the
-// money (valid 3 days). A PayMongo failure is shown as "processing": staff then send it another way.
-function RefundRow({ refund, method }) {
-  const done = refund.refund_status === 'completed'
-  let text
-  if (done && refund.refund_method === 'manual') text = `Refunded ${formatDate(refund.processed_at)}${refund.reference_number ? ` · ref ${refund.reference_number}` : ''}`
-  else if (done) text = `Refunded to your ${method}, ${formatDate(refund.processed_at)}`
-  else if (refund.transfer_link && refund.provider_status !== 'failed') text = 'Ready: claim it within 3 days'
-  else if (refund.provider_status && refund.provider_status !== 'failed') text = `Being sent back to your ${method}`
-  else text = `Sonic will send it back to your ${method} soon`
-
-  return (
-    <div className={`flex flex-col gap-1 rounded-lg px-3 py-2.5 ${done ? 'bg-green-50' : 'bg-amber-500/10'}`}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 text-small font-semibold text-sonic-ink">
-          <Undo2 className={`size-4 ${done ? 'text-green-700' : 'text-amber-700'}`} aria-hidden="true" />
-          Refund {formatMoney(refund.amount)}
-        </span>
-        <span className={`text-right text-small ${done ? 'font-semibold text-green-700' : 'text-amber-700'}`}>{text}</span>
-      </div>
-      {!done && refund.transfer_link && refund.provider_status !== 'failed' && (
-        <a
-          href={refund.transfer_link}
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
-        >
-          <ExternalLink className="size-4" aria-hidden="true" />
-          Claim your refund
-        </a>
-      )}
-    </div>
-  )
 }
 
 export default function OrderTracking() {
@@ -75,7 +44,8 @@ export default function OrderTracking() {
   const [paying, setPaying] = useState(false)
 
   const [cancelOpen, setCancelOpen] = useState(false)
-  const [cancelReason, setCancelReason] = useState('')
+  const [cancelReason, setCancelReason] = useState('') // one of CUSTOMER_CANCEL_REASONS
+  const [cancelOther, setCancelOther] = useState('') // written when "Other reason" is chosen
   const [cancelError, setCancelError] = useState('')
   const [cancelling, setCancelling] = useState(false)
 
@@ -98,11 +68,17 @@ export default function OrderTracking() {
   const riderMoving = ['picked_up', 'on_the_way'].includes(data?.order.order_status)
   // Also while an item waits for the customer's choice: staff may choose for them after calling.
   const waitingNow = Boolean(data?.order.waiting_for_customer)
+  // And while a refund is on its way, so "Refund complete" shows without pressing Refresh.
+  const refundWaiting = Boolean(data?.refunds?.some((r) => r.refund_status === 'pending'))
   useEffect(() => {
-    if (!riderMoving && !waitingNow) return
+    if (!riderMoving && !waitingNow && !refundWaiting) return
     const timer = setInterval(() => setRefreshKey((key) => key + 1), 30 * 1000)
     return () => clearInterval(timer)
-  }, [riderMoving, waitingNow])
+  }, [riderMoving, waitingNow, refundWaiting])
+
+  // "Your refund is complete" popup: once per refund, the first time the page sees it done (also right when it
+  // finishes while the page is open). The notification bell tells them too; this is the feedback on the page itself.
+  const [refundDone, closeRefundDone] = useRefundDone(data?.refunds)
 
   // "Is it paid?" An unpaid online order asks the API (which asks PayMongo) once when the page opens. Right after
   // coming back from PayMongo it asks up to 6 times, 3 s apart, while PayMongo finishes. So "Pay now" only shows for
@@ -167,6 +143,7 @@ export default function OrderTracking() {
   const lastChange = history[history.length - 1]
   const storeNames = stores.map((s) => s.name).join(' & ')
 
+  const methodName = PAYMENT_METHOD_LABELS[payment?.payment_method] ?? 'account'
   const canPayOnline = !isCancelled && payment && payment.payment_method !== 'cod' && payment.payment_status === 'pending'
 
   // What the payment row says
@@ -195,15 +172,24 @@ export default function OrderTracking() {
 
   async function handleCancel(e) {
     e.preventDefault()
-    if (!cancelReason.trim()) {
-      setCancelError('Please tell us why you are cancelling.')
+    if (!cancelReason) {
+      setCancelError('Please choose a reason.')
+      return
+    }
+    const reason = cancelReason === OTHER_REASON ? cancelOther.trim() : cancelReason
+    if (cancelReason === OTHER_REASON && !isValidReason(reason)) {
+      setCancelError('Please write your reason in words (at least 5 characters).')
       return
     }
     setCancelling(true)
-    const result = await cancelOrder(order.order_id, cancelReason.trim())
+    const result = await cancelOrder(order.order_id, reason)
     setCancelling(false)
     if (result.error) {
-      setCancelError(errorText(result, 'This order can no longer be cancelled: the store already confirmed it.'))
+      const text = {
+        reason_required: 'Please choose a reason.',
+        invalid_reason: 'Please write your reason in words (at least 5 characters).',
+      }[result.error]
+      setCancelError(text ?? errorText(result, 'This order can no longer be cancelled: the store already confirmed it.'))
       if (result.error === 'not_cancellable') refresh()
       return
     }
@@ -236,7 +222,9 @@ export default function OrderTracking() {
   }
 
   function openCancel() {
-    setCancelReason('')
+    // "Cancel the whole order" while an item is missing: that is most likely the reason
+    setCancelReason(waitingForMe ? 'An item I wanted is not available' : '')
+    setCancelOther('')
     setCancelError('')
     setCancelOpen(true)
   }
@@ -346,6 +334,10 @@ export default function OrderTracking() {
               </div>
             </div>
           )}
+          {/* Money going back after paying online: "please wait" with where it is now, then "Refund complete" */}
+          {data.refunds?.map((refund) => (
+            <RefundCard key={refund.refund_id} refund={refund} method={methodName} />
+          ))}
           {rejectedBySonic && (
             <ContactSonic
               orderNumber={order.order_number}
@@ -562,10 +554,6 @@ export default function OrderTracking() {
               </div>
             )}
 
-            {/* Money going back (cancelled or rejected after paying online, or a lower total): what Sonic did with it */}
-            {data.refunds?.map((refund) => (
-              <RefundRow key={refund.refund_id} refund={refund} method={PAYMENT_METHOD_LABELS[payment?.payment_method] ?? 'account'} />
-            ))}
           </section>
 
           {/* Just paid on PayMongo: confirming, instead of a "Pay now" that looks like it wasn't paid */}
@@ -625,35 +613,63 @@ export default function OrderTracking() {
         description={`Let us know why you're cancelling ${order.order_number}.`}
       >
         <form onSubmit={handleCancel} noValidate className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="cancellation_reason" className="text-body font-medium text-sonic-ink">
-              Reason for cancelling<span className="ml-0.5 text-red-600">*</span>
-            </label>
-            <textarea
-              id="cancellation_reason"
-              rows={3}
-              maxLength={300}
-              value={cancelReason}
-              onChange={(e) => {
-                setCancelReason(e.target.value)
-                setCancelError('')
-              }}
-              placeholder="e.g. Changed my mind / Ordered by mistake"
-              aria-invalid={cancelError ? true : undefined}
-              aria-describedby={cancelError ? 'cancel-error' : undefined}
-              className={`w-full resize-none rounded-xl border bg-white p-3 text-base text-sonic-ink transition outline-none placeholder:text-sonic-muted/70 focus:ring-3 md:text-body ${
-                cancelError
-                  ? 'border-red-600 focus:ring-red-600/25'
-                  : 'border-sonic-border focus:border-sonic-blue focus:ring-sonic-blue/25'
-              }`}
-            />
-            {cancelError && (
-              <p id="cancel-error" className="flex items-start gap-1.5 text-small font-medium text-red-600">
-                <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
-                {cancelError}
-              </p>
-            )}
-          </div>
+          <Select
+            label="Reason for cancelling"
+            id="cancellation_reason"
+            required
+            value={cancelReason}
+            onChange={(e) => {
+              setCancelReason(e.target.value)
+              setCancelError('')
+            }}
+            error={cancelReason === OTHER_REASON ? '' : cancelError}
+          >
+            <option value="" disabled>
+              Choose a reason
+            </option>
+            {CUSTOMER_CANCEL_REASONS.map((reason) => (
+              <option key={reason} value={reason}>
+                {reason}
+              </option>
+            ))}
+          </Select>
+          {cancelReason === OTHER_REASON && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="cancel_other" className="text-body font-medium text-sonic-ink">
+                Your reason<span className="ml-0.5 text-red-600">*</span>
+              </label>
+              <textarea
+                id="cancel_other"
+                rows={3}
+                maxLength={300}
+                autoFocus
+                value={cancelOther}
+                onChange={(e) => {
+                  setCancelOther(e.target.value)
+                  setCancelError('')
+                }}
+                placeholder="e.g. I will be out of the house at that time"
+                aria-invalid={cancelError ? true : undefined}
+                aria-describedby={cancelError ? 'cancel-error' : undefined}
+                className={`w-full resize-none rounded-xl border bg-white p-3 text-base text-sonic-ink transition outline-none placeholder:text-sonic-muted/70 focus:ring-3 md:text-body ${
+                  cancelError
+                    ? 'border-red-600 focus:ring-red-600/25'
+                    : 'border-sonic-border focus:border-sonic-blue focus:ring-sonic-blue/25'
+                }`}
+              />
+              {cancelError && (
+                <p id="cancel-error" className="flex items-start gap-1.5 text-small font-medium text-red-600">
+                  <AlertCircle className="mt-px size-4 shrink-0" aria-hidden="true" />
+                  {cancelError}
+                </p>
+              )}
+            </div>
+          )}
+          {payment?.payment_status === 'paid' && (
+            <p className="rounded-lg bg-sonic-blue-50 p-3 text-small text-sonic-ink">
+              You paid {formatMoney(payment.amount)} by {methodName}. Sonic will send it back to you; you can follow the refund on this page.
+            </p>
+          )}
           <div className="flex flex-col gap-2 md:flex-row-reverse">
             <Button type="submit" variant="danger" fullWidth disabled={cancelling}>
               {cancelling ? 'Cancelling…' : 'Cancel order'}
@@ -664,6 +680,8 @@ export default function OrderTracking() {
           </div>
         </form>
       </BottomSheet>
+
+      <RefundDoneSheet refund={refundDone} method={methodName} onClose={closeRefundDone} />
     </div>
   )
 }

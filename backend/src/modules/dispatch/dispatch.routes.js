@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
-import { badRequest, conflict, notFound } from '../../middleware/errors.js'
+import { conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { formatMoney, markOrderNotificationsRead, notify, notifyOrderStatus, notifyStaff } from '../../utils/notify.js'
 import { addPlaceToList, notifyPlaceListed } from '../../utils/places.js'
-import { checkMoney, optionalText, toId } from '../../utils/validate.js'
+import { checkMoney, reasonText, toId } from '../../utils/validate.js'
 import { cancelOrder } from '../orders/cancel.service.js'
 import { checkNotWaitingForCustomer, reportUnavailable, resolveUnavailable } from '../orders/items.service.js'
 import { getStaffOrder, getStaffOrders, orderTypeSql } from '../orders/orders.service.js'
@@ -249,11 +249,10 @@ router.post('/orders/:id/undo', async (req, res) => {
 // The rider's assignment ends (rider freed), and a paid online payment gets a pending refund (team decision).
 router.post('/orders/:id/reject', async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
-  const reason = optionalText(req.body?.reason, 'Reason', 300)
   const order = await withTransaction(async (db) => {
     const current = await lockOrder(db, orderId)
     if (!REJECTABLE.includes(current.order_status)) throw conflict('not_allowed', 'Orders can only be rejected before pickup')
-    if (!reason) throw badRequest('reason_required', 'Write the reason for the customer')
+    const reason = reasonText(req.body?.reason) // 400 reason_required / invalid_reason
     return cancelOrder(db, current, { reason, byUserId: req.user.user_id, byCustomer: false })
   })
   closeCheckout(orderId) // not awaited: staff shouldn't wait for PayMongo (it never throws)

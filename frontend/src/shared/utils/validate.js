@@ -4,6 +4,14 @@ export function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 }
 
+// A cancel / reject reason someone will read: at least 5 characters, with at least 3 letters, and not one letter
+// repeated ("x", "12345", "aaaaa", "?!?!?" are refused). Same rule as isRealReason() in the API.
+export function isValidReason(text) {
+  const value = text.trim()
+  const letters = value.match(/\p{L}/gu) ?? []
+  return value.length >= 5 && letters.length >= 3 && new Set(letters.map((l) => l.toLowerCase())).size >= 2
+}
+
 // Philippine mobile number typed after the +63 prefix: 10 digits starting with 9 (e.g. 9171234567).
 export function isValidPhMobile(digits) {
   return /^9\d{9}$/.test(digits)

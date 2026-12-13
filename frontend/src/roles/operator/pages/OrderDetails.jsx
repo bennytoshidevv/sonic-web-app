@@ -11,6 +11,7 @@ import Toast from '@shared/components/Toast'
 import UnavailableItems, { ItemChangeList } from '@shared/components/UnavailableItems'
 import { STAFF_NEXT_STATUS, advanceOrderByStaff, getOrderForStaff, getRidersOverview, markItemUnavailable, rejectOrderByStaff, resolveItemByStaff, setDeliveryFee, undoOrderByStaff } from '@api'
 import { errorText } from '@shared/utils/errors'
+import { isValidReason } from '@shared/utils/validate'
 import { minutesBetween, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
@@ -190,8 +191,8 @@ export default function OrderDetails() {
       setRejectError('Please choose a reason.')
       return
     }
-    if (reason === 'Other reason' && !note.trim()) {
-      setRejectError('Please write the reason for the customer.')
+    if (reason === 'Other reason' && !isValidReason(note)) {
+      setRejectError('Please write the reason for the customer in words (at least 5 characters).')
       return
     }
     const fullReason = note.trim() ? (reason === 'Other reason' ? note.trim() : `${reason}: ${note.trim()}`) : reason
@@ -199,7 +200,11 @@ export default function OrderDetails() {
     const result = await rejectOrderByStaff(order.order_id, fullReason)
     setBusy(false)
     if (result.error) {
-      setRejectError(errorText(result, 'This order can no longer be rejected.'))
+      setRejectError(
+        result.error === 'invalid_reason'
+          ? 'Please write the reason for the customer in words (at least 5 characters).'
+          : errorText(result, 'This order can no longer be rejected.'),
+      )
       return
     }
     setRejecting(false)

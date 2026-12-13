@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, CheckCircle2, Home, Info, Landmark, MapPin, Paintbrush, Save, Signpost, Trees } from 'lucide-react'
+import { AlertTriangle, Building2, CheckCircle2, Home, Info, Landmark, MapPin, Paintbrush, Save, Signpost, Trees } from 'lucide-react'
 import Button from '@shared/components/Button'
 import Chip from '@shared/components/Chip'
 import Input from '@shared/components/Input'
@@ -9,6 +9,15 @@ import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 
 const LABELS = ['Home', 'Work', 'Other']
+
+// The fields "Save address" checks, in the order they appear on the form: the error key, the field's id and its name
+// in the "Please fill in" message. The first one with an error is scrolled into view and gets the cursor.
+const REQUIRED_FIELDS = [
+  { key: 'place', id: 'barangay_id', label: 'Barangay' },
+  { key: 'other_barangay', id: 'other_barangay', label: 'Barangay' },
+  { key: 'other_city', id: 'other_city', label: 'Town / municipality' },
+  { key: 'zone', id: 'zone', label: 'Zone / Purok' },
+]
 
 // "North Centro", "Brgy. North Centro" and "north centro" are the same barangay: compare names without these differences.
 function sameName(a, b) {
@@ -73,7 +82,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     const match = findListed(barangays, next.other_barangay, next.other_city)
     next.barangay_id = match ? String(match.barangay_id) : ''
     setForm(next)
-    setErrors({ ...errors, place: '' })
+    setErrors({ ...errors, place: '', [e.target.name]: '' })
   }
 
   function handleChange(e) {
@@ -107,13 +116,33 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
     } else setLocateNote({ text: 'Your location is pinned, but we could not read the barangay name. Please choose or type it below.' })
   }
 
+  // Scrolls the first missing field to the middle of the screen (also inside a sheet that scrolls) and puts the cursor
+  // in it, so the customer sees right away what to fill in.
+  function showFirstMissing(found) {
+    const first = REQUIRED_FIELDS.find((field) => found[field.key])
+    const element = first && document.getElementById(first.id)
+    if (!element) return
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    element.focus({ preventScroll: true })
+  }
+
+  // "Please fill in: Barangay, Zone / Purok" above the Save button (the names of the fields with an error)
+  const missing = [...new Set(REQUIRED_FIELDS.filter((field) => errors[field.key]).map((field) => field.label))]
+
   async function handleSubmit(e) {
     e.preventDefault()
     const found = {}
-    if (!barangay && !typed) found.place = 'Choose your place from the list, or type your barangay and town.'
+    const typedBarangay = form.other_barangay.trim() !== ''
+    const typedCity = form.other_city.trim() !== ''
+    if (!barangay && !typedBarangay && !typedCity) found.place = 'Choose your place from the list, or type your barangay and town below.'
+    else if (!barangay && !typedCity) found.other_city = 'Type the town / municipality of your barangay.'
+    else if (!barangay && !typedBarangay) found.other_barangay = 'Type your barangay.'
     if (!form.zone.trim()) found.zone = 'Please enter your zone or purok.'
     setErrors(found)
-    if (Object.keys(found).length > 0) return
+    if (Object.keys(found).length > 0) {
+      showFirstMissing(found)
+      return
+    }
 
     setSaving(true)
     const result = await onSave({
@@ -190,6 +219,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
             maxLength={100}
             value={form.other_barangay}
             onChange={handleTypedPlace}
+            error={errors.other_barangay}
           />
           <Input
             label="Town / municipality"
@@ -199,6 +229,7 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
             maxLength={100}
             value={form.other_city}
             onChange={handleTypedPlace}
+            error={errors.other_city}
           />
         </div>
       </fieldset>
@@ -297,6 +328,12 @@ export default function AddressForm({ barangays, initial, showDefault = false, o
         </label>
       )}
 
+      {missing.length > 0 && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-small font-medium text-red-700">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>Please fill in: {missing.join(', ')}. The fields are marked in red above.</span>
+        </p>
+      )}
       {errors.form && (
         <p role="alert" className="text-small font-medium text-red-600">
           {errors.form}

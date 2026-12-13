@@ -3,7 +3,7 @@ import { config } from '../../config.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { HttpError, badRequest, unauthorized } from '../../middleware/errors.js'
 import { toId } from '../../utils/validate.js'
-import { isPaymongoReady, isValidSignature } from './paymongo.js'
+import { availablePaymentMethods, isPaymongoReady, isValidSignature } from './paymongo.js'
 import { handleEvent, startCheckout } from './payments.service.js'
 
 // Online payments with PayMongo (module 10). Mounted at /api/payments.
@@ -12,6 +12,12 @@ import { handleEvent, startCheckout } from './payments.service.js'
 const router = Router()
 
 const notSetUp = () => new HttpError(503, 'payments_unavailable', 'Online payment is not available right now')
+
+// GET /api/payments/methods -> { methods: ['cod', 'gcash', 'qr_ph'] } (getPaymentMethods): what checkout offers now.
+// Public (no login): it says nothing private, only which methods are switched on.
+router.get('/methods', (req, res) => {
+  res.json({ methods: availablePaymentMethods() })
+})
 
 // POST /api/payments/orders/:id/checkout -> { checkout_url }: the PayMongo page where the customer pays this order.
 router.post('/orders/:id/checkout', requireAuth, requireRole('customer'), async (req, res) => {

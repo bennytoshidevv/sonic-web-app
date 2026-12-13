@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/notify.js'
 import { checkReceiver, optionalText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
+import { availablePaymentMethods } from '../payments/paymongo.js'
 import { cancelOrder } from './cancel.service.js'
 import { BEFORE_PICKUP, hasUnavailableItem, resolveUnavailable } from './items.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
@@ -35,6 +36,11 @@ async function lockOwnOrder(db, orderId, customerId) {
 router.post('/orders', ...customerOnly, async (req, res) => {
   const paymentMethod = req.body?.payment_method ?? 'cod'
   if (!PAYMENT_METHODS.includes(paymentMethod)) throw badRequest('invalid_payment_method', 'Choose a payment method')
+  // An online method that isn't switched on (no PayMongo keys, or not in ONLINE_PAYMENT_METHODS) would leave an order
+  // that can never be paid: refuse it before the order exists.
+  if (!availablePaymentMethods().includes(paymentMethod)) {
+    throw conflict('payment_method_unavailable', 'This payment method is not available right now. Please choose another one.')
+  }
   const order = await placeOrder({
     customerId: req.user.user_id,
     addressId: toId(req.body?.address_id, 'address'),

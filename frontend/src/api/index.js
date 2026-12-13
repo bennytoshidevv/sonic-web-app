@@ -121,6 +121,13 @@ export function placeOrder({ address, lines, stores, payment_method, order_notes
   })
 }
 
+// Which payment methods checkout shows now: { methods: ['cod', 'gcash', 'qr_ph'] } (only ['cod'] while PayMongo is
+// not set up). If the server can't be reached, COD only.
+export async function getPaymentMethods() {
+  const result = await api.get('/payments/methods')
+  return result.error ? { methods: ['cod'] } : result
+}
+
 // Opens the PayMongo page of an unpaid online order. Returns { checkout_url } or { error: 'already_paid' | ... }.
 export const startOnlinePayment = (order_id) => api.post(`/payments/orders/${order_id}/checkout`)
 

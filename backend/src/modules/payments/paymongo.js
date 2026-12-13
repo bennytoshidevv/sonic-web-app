@@ -13,6 +13,13 @@ const TIMEOUT_MS = 10000
 export const isOnlineMethod = (method) => method in PAYMONGO_METHODS
 export const isPaymongoReady = () => Boolean(config.paymongoSecretKey)
 
+// The payment methods checkout offers right now: COD always; the online ones only when both PayMongo keys are set
+// (without the webhook secret a payment would never be confirmed, so the order would wait forever).
+export function availablePaymentMethods() {
+  const online = isPaymongoReady() && config.paymongoWebhookSecret ? config.onlinePaymentMethods.filter(isOnlineMethod) : []
+  return ['cod', ...online]
+}
+
 // PayMongo counts money in centavos (₱434.00 = 43400).
 export const toCentavos = (pesos) => Math.round(pesos * 100)
 

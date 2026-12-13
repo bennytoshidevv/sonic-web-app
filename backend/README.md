@@ -212,6 +212,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/notifications/reminders` | logged in | → `[{ key, level: warning\|urgent, message, count, link }]` for my role, calculated (see below) |
 | GET | `/api/notifications/summary` | logged in | → `{ unread, latest_id, reminders, order_counts }` in one request: the bell polls this every 15 s. `order_counts` = `{ total, needs_action }` for the menu badges: staff = orders not delivered/cancelled (needs_action = pending), rider = my current assignments (needs_action = not answered yet), customer = `null` |
 | **Online payments** (module 10) | | | Off (503 `payments_unavailable`) while the PayMongo keys are empty; COD is not affected |
+| GET | `/api/payments/methods` | public | → `{ methods }`: what checkout offers now: `['cod']`, plus `ONLINE_PAYMENT_METHODS` (default `gcash`, `qr_ph`) when both PayMongo keys are set (`getPaymentMethods`) |
 | POST | `/api/payments/orders/:id/checkout` | customer | → `{ checkout_url }` (PayMongo page for my unpaid gcash/maya/qr_ph/card order; an open session is reused). 404 `not_found`; 409 `not_online`, `already_paid`, `not_payable`; 502 `payment_provider_error` |
 | POST | `/api/payments/webhook` | PayMongo (signed) | PayMongo event → `{ ok }`; 401 `invalid_signature`. Raw event stored once; `checkout_session.payment.paid` marks the payment paid |
 
@@ -342,6 +343,12 @@ A database that already has data gets the new notification types with `npm run d
 
 ## Online payments (PayMongo)
 
+Customers can pay with **GCash** and **QR Ph** (decision Dec 14, 2026); COD is always offered. Checkout shows the online
+methods only when **both** keys below are set (`GET /api/payments/methods`); without them it shows COD only and the API
+refuses an online order (409 `payment_method_unavailable`), so no order is left unpaid.
+`ONLINE_PAYMENT_METHODS` (default `gcash,qr_ph`) chooses the methods: add `maya` and/or `card` to offer them too (each
+must also be switched on in the PayMongo dashboard). No code change needed.
+
 Two values go in `backend/.env` (never commit them); restart the backend afterwards:
 
 | Variable | Where to get it (Dashboard in **Test mode**) |
@@ -362,8 +369,9 @@ Test the webhook locally. PayMongo needs a public HTTPS address, so use a tunnel
 5. Check `payments` (paid) and `payment_webhook_events` (one row, `processed_at` filled). Resend the event from the
    Dashboard: nothing may change.
 
-Without a tunnel you can still test paying with only `PAYMONGO_SECRET_KEY`: after paying, press **Pay now** on the order
-once more. The API then asks PayMongo, sees the payment and marks the order paid.
+Without a tunnel you can still test paying (both keys must be in `.env` for checkout to show GCash / QR Ph; the webhook
+secret may be the live site's): after paying, press **Pay now** on the order once more. The API then asks PayMongo, sees
+the payment and marks the order paid.
 
 A free tunnel gets a new address each time, so update the endpoint's URL when you restart it. Stop the tunnel when done:
 while it runs, your whole API is public.

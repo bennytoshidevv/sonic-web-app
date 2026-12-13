@@ -21,6 +21,9 @@ export const config = {
   paymongoSecretKey: process.env.PAYMONGO_SECRET_KEY || '',
   paymongoWebhookSecret: process.env.PAYMONGO_WEBHOOK_SECRET || '',
   paymongoApiUrl: 'https://api.paymongo.com', // the tests point this at a fake server
+  // The online methods customers may choose once the keys are set (our names: gcash, qr_ph, maya, card).
+  // Each must also be switched on in the PayMongo dashboard. Not set = GCash and QR Ph (decision Dec 14, 2026).
+  onlinePaymentMethods: (process.env.ONLINE_PAYMENT_METHODS ?? 'gcash,qr_ph').split(',').map((m) => m.trim()).filter(Boolean),
   // Photo uploads: 'local' saves to backend/uploads (development),
   // 'gcs' saves to a Google Cloud Storage bucket (production),
   // 'supabase' saves to a Supabase Storage bucket (the team's shared setup until Google Cloud).

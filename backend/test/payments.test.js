@@ -72,6 +72,8 @@ beforeEach(() => {
   Object.assign(config, {
     paymongoSecretKey: 'sk_test_abc', paymongoWebhookSecret: SECRET,
     paymongoApiUrl: `http://localhost:${fake.address().port}`, frontendUrl: 'http://shop.test',
+    // Every PayMongo method on, so each one's checkout can be tested (the live setting is GCash + QR Ph)
+    onlinePaymentMethods: ['gcash', 'maya', 'qr_ph', 'card'],
   })
 })
 
@@ -312,15 +314,66 @@ describe('webhook', () => {
   })
 })
 
+describe('which methods checkout offers (GET /payments/methods)', () => {
+  beforeEach(() => {
+    config.onlinePaymentMethods = ['gcash', 'qr_ph'] // ONLINE_PAYMENT_METHODS=gcash,qr_ph (the default)
+  })
+
+  test('with the keys: COD + the methods in ONLINE_PAYMENT_METHODS (GCash, QR Ph); public', async () => {
+    const res = await call('GET', '/payments/methods')
+    assert.equal(res.status, 200)
+    assert.deepEqual(res.body, { methods: ['cod', 'gcash', 'qr_ph'] })
+  })
+
+  test('a method that is not switched on is refused before the order exists', async () => {
+    const before = (await rowsOf('SELECT count(*)::int AS n FROM customer_orders'))[0].n
+    for (const method of ['maya', 'card']) {
+      const res = await call('POST', '/orders', { address_id: addressId, payment_method: method, lines: [{ item_id: 1, quantity: 1 }] }, me)
+      assert.equal(res.status, 409)
+      assert.equal(res.body.error, 'payment_method_unavailable')
+    }
+    assert.equal((await rowsOf('SELECT count(*)::int AS n FROM customer_orders'))[0].n, before)
+    const qr = await checkout('qr_ph') // QR Ph works like GCash
+    assert.deepEqual(qr.session.attributes.payment_method_types, ['qrph'])
+    await call('POST', `/orders/${qr.order.order_id}/cancel`, { reason: 'x' }, me)
+  })
+
+  test('maya / card can be switched on by the setting alone; unknown names are ignored', async () => {
+    const saved = config.onlinePaymentMethods
+    config.onlinePaymentMethods = ['gcash', 'maya', 'card', 'bitcoin']
+    try {
+      assert.deepEqual((await call('GET', '/payments/methods')).body.methods, ['cod', 'gcash', 'maya', 'card'])
+    } finally {
+      config.onlinePaymentMethods = saved
+    }
+  })
+
+  test('without the webhook secret only COD is offered (a payment could never be confirmed)', async () => {
+    config.paymongoWebhookSecret = ''
+    assert.deepEqual((await call('GET', '/payments/methods')).body.methods, ['cod'])
+  })
+})
+
 describe('without PayMongo keys', () => {
+  let online // an online order placed while the keys were still set
+  before(async () => {
+    Object.assign(config, { paymongoSecretKey: 'sk_test_abc', paymongoWebhookSecret: SECRET, onlinePaymentMethods: ['gcash', 'qr_ph'] })
+    online = await place('gcash')
+  })
   beforeEach(() => Object.assign(config, { paymongoSecretKey: '', paymongoWebhookSecret: '' }))
+
+  test('only COD is offered; online orders are refused (409), never left unpaid', async () => {
+    assert.deepEqual((await call('GET', '/payments/methods')).body.methods, ['cod'])
+    const res = await call('POST', '/orders', { address_id: addressId, payment_method: 'gcash', lines: [{ item_id: 1, quantity: 1 }] }, me)
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error, 'payment_method_unavailable')
+  })
 
   test('COD still works; checkout and webhook answer 503', async () => {
     const order = await place('cod')
     assert.equal((await paymentOf(order.order_id)).payment_status, 'pending')
     const cancelled = await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'x' }, me)
     assert.equal(cancelled.status, 200)
-    const online = await place('gcash')
     const res = await pay(online.order_id)
     assert.equal(res.status, 503)
     assert.equal(res.body.error, 'payments_unavailable')

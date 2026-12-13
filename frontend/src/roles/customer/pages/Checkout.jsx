@@ -26,7 +26,7 @@ import { isValidPhMobile } from '@shared/utils/validate'
 import { useCart } from '@customer/context/CartContext'
 import { getBarangays, getPaymentMethods, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
-import { cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
+import { CANCEL_WINDOW_MINUTES, cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
 import { optionsText } from '@shared/utils/menu'
 import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
@@ -168,6 +168,9 @@ export default function Checkout() {
           </>
         )}
       </Button>
+      <p className="mt-2 text-center text-caption text-sonic-muted">
+        You can cancel within {CANCEL_WINDOW_MINUTES} minutes of placing your order. After that, only Sonic can cancel it.
+      </p>
     </>
   )
 

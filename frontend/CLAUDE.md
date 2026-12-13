@@ -107,7 +107,8 @@ src/
 ## Business rules the UI must show correctly
 - Order statuses: `pending`, `confirmed`, `preparing`, `ready_for_pickup`, `picked_up`, `on_the_way`, `delivered`, `cancelled`.
   Badge colors are listed in DESIGN.md.
-- Customers can cancel only while the order is `pending`, and rate only after `delivered`
+- Customers can cancel only while the order is `pending` and within 10 minutes of placing it (`cancelDeadline()` in calc.js;
+  after that only Sonic can cancel, 409 `cancel_time_over`; the order page shows "You can cancel until …"), and rate only after `delivered`
   (1–5 stars + comment, per restaurant and for the rider).
 - Delivery fee depends only on the customer's barangay (`barangays.delivery_fee`).
 - A cart can hold items from several stores. The first store is the main store; each extra store adds the extra-store fee (₱10.00, from `rate_settings`).

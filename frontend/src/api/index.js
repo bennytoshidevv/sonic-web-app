@@ -150,7 +150,7 @@ export const getCustomerOrders = () => api.get('/orders')
 // { order, stores, history, item_changes, payment, refunds, rider }, or null when it isn't this customer's order.
 export const getOrderDetails = async (order_id) => orNull(await api.get(`/orders/${order_id}`))
 
-// Returns { order } or { error: 'not_cancellable' }.
+// Returns { order } or { error: 'not_cancellable' | 'cancel_time_over' (more than 10 minutes after placing) | ... }.
 export async function cancelOrder(order_id, reason) {
   const result = await api.post(`/orders/${order_id}/cancel`, { reason })
   return result.error === 'not_found' ? { error: 'not_cancellable' } : result

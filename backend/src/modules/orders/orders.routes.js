@@ -6,6 +6,7 @@ import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/not
 import { checkReceiver, optionalText, reasonText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { availablePaymentMethods } from '../payments/paymongo.js'
+import { CANCEL_WINDOW_MINUTES, cancelDeadline } from '../../utils/calc.js'
 import { cancelOrder } from './cancel.service.js'
 import { BEFORE_PICKUP, hasUnavailableItem, resolveUnavailable } from './items.service.js'
 import { PAYMENT_METHODS, getCustomerOrders, getOrderDetails, placeOrder, readLines } from './orders.service.js'
@@ -66,8 +67,10 @@ router.get('/orders/:id', ...customerOnly, async (req, res) => {
 })
 
 // POST /api/orders/:id/cancel  { reason } -> { order } (cancelOrder)
-// Customers may cancel while the order is still pending (before the operator confirms it), and later until pickup
-// when the store didn't have an item and the order waits for their answer ("Cancel the whole order", items.service.js).
+// Customers may cancel while the order is still pending (before the operator confirms it) and only within 10 minutes of
+// placing it (decision Dec 14, 2026: after that only Sonic can cancel, so there is no refund for a late change of mind):
+// 409 cancel_time_over. Exception, at any time until pickup: the store didn't have an item and the order waits for
+// their answer ("Cancel the whole order", items.service.js).
 // cancel.service.js does the rest: the rider is freed and a paid online payment gets a pending refund for staff to
 // process (same rule as when staff reject a paid order).
 router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
@@ -76,6 +79,9 @@ router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
     const current = await lockOwnOrder(db, orderId, req.user.user_id)
     const waitingForMe = BEFORE_PICKUP.includes(current.order_status) && (await hasUnavailableItem(db, orderId))
     if (current.order_status !== 'pending' && !waitingForMe) throw conflict('not_cancellable', 'Only pending orders can be cancelled')
+    if (!waitingForMe && Date.now() >= cancelDeadline(current.placed_at).getTime()) {
+      throw conflict('cancel_time_over', `Orders can be cancelled only within ${CANCEL_WINDOW_MINUTES} minutes of placing them`)
+    }
     // Checked after "can it be cancelled?", so a confirmed order says so first. 400 reason_required / invalid_reason.
     const reason = reasonText(req.body?.reason)
     return cancelOrder(db, current, { reason, byUserId: req.user.user_id, byCustomer: true })

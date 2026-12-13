@@ -31,6 +31,7 @@ export default function Refunds() {
   const [refunds, setRefunds] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [busyId, setBusyId] = useState(null)
+  const [refusals, setRefusals] = useState({}) // refund_id → PayMongo's last "no" (stays on the card until it works)
   const [byHand, setByHand] = useState(null) // the refund whose "by hand" sheet is open
   const [toast, setToast] = useState('')
   const toastTimer = useRef(null)
@@ -51,8 +52,14 @@ export default function Refunds() {
     setBusyId(refund.refund_id)
     const result = await action()
     setBusyId(null)
-    if (result.error) showToast(ERRORS[result.error] ?? errorText(result, result.message), 9000)
-    else showToast(doneText(result.refund))
+    if (result.error === 'paymongo_refused') {
+      setRefusals((all) => ({ ...all, [refund.refund_id]: result }))
+      showToast('PayMongo refused the refund. See why on the card.', 5000)
+    } else if (result.error) showToast(ERRORS[result.error] ?? errorText(result, result.message), 9000)
+    else {
+      setRefusals(({ [refund.refund_id]: _done, ...rest }) => rest)
+      showToast(doneText(result.refund))
+    }
     setRefreshKey((key) => key + 1)
     return result
   }
@@ -117,6 +124,8 @@ export default function Refunds() {
                       {formatPhoneNumber(refund.customer_contact)}
                     </a>
                   </div>
+
+                  {refusals[refund.refund_id] && <PaymongoRefusal refusal={refusals[refund.refund_id]} />}
 
                   {refund.provider_status && (
                     <p
@@ -211,6 +220,28 @@ export default function Refunds() {
         }}
       />
       <Toast message={toast} />
+    </div>
+  )
+}
+
+// Why PayMongo said no: our explanation, then PayMongo's own words, code and field (for the team / PayMongo support)
+function PaymongoRefusal({ refusal }) {
+  return (
+    <div role="alert" className="flex flex-col gap-1 rounded-lg bg-red-50 p-3 text-small text-red-700">
+      <p className="flex items-start gap-1.5 font-semibold">
+        <AlertTriangle className="mt-px size-4 shrink-0" aria-hidden="true" />
+        {refusal.message}
+      </p>
+      {refusal.provider_message && (
+        <p className="pl-5.5">
+          PayMongo says: “{refusal.provider_message}”
+          {(refusal.provider_code || refusal.provider_field) && (
+            <span className="block font-mono text-caption text-red-700/80">
+              {[refusal.provider_code && `code: ${refusal.provider_code}`, refusal.provider_field && `field: ${refusal.provider_field}`].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </p>
+      )}
     </div>
   )
 }

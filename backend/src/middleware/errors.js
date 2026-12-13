@@ -24,7 +24,7 @@ export function notFoundHandler(req, res) {
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ error: err.code, message: err.message })
+    return res.status(err.status).json({ error: err.code, message: err.message, ...err.extra }) // extra: more fields for the page
   }
   // Postgres unique violation that slipped past a manual check (e.g. two requests at once).
   if (err.code === '23505') {

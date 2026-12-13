@@ -5,6 +5,7 @@ import Button from '@shared/components/Button'
 import EmptyState from '@shared/components/EmptyState'
 import RestaurantCard from '@customer/components/RestaurantCard'
 import { getFavoriteRestaurants } from '@api'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // "Favorite stores" (opened from Profile): the restaurants the customer liked with the heart on a restaurant page,
 // most recently liked first. To remove one, open it and tap the heart again.
@@ -41,7 +42,7 @@ export default function Favorites() {
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-sonic-muted">Loading favorites…</p>
+        <PageSkeleton variant="grid" count={3} label="Loading favorites…" />
       ) : favorites.length > 0 ? (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3 lg:gap-5">
           {favorites.map((restaurant) => (

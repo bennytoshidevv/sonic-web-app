@@ -14,6 +14,7 @@ import { formatPhoneNumber, formatTodayHours } from '@shared/utils/format'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 import PhotoPicker from '@operator/components/PhotoPicker'
 import FoodCategories from '@operator/components/FoodCategories'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -223,7 +224,7 @@ export default function Restaurants() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!list) return <p className="py-10 text-center text-sonic-muted">Loading restaurants…</p>
+  if (!list) return <PageSkeleton variant="table" label="Loading restaurants…" />
 
   function showToast(message) {
     setToast(message)

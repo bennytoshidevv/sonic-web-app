@@ -11,6 +11,7 @@ import { errorText } from '@shared/utils/errors'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Refunds (decision Dec 14, 2026): money a customer paid online that must go back (cancelled or rejected order, paid
 // after cancelling, or a lower total after an item the store didn't have). Staff pay each one back:
@@ -72,7 +73,7 @@ export default function Refunds() {
     )
   }
 
-  if (!refunds) return <p className="py-10 text-center text-sonic-muted">Loading refunds…</p>
+  if (!refunds) return <PageSkeleton variant="table" label="Loading refunds…" />
 
   const toPay = refunds.filter((r) => r.refund_status === 'pending')
   const done = refunds.filter((r) => r.refund_status !== 'pending')

@@ -17,6 +17,7 @@ import { useAuth } from '@shared/auth/AuthContext'
 import { getRiderWallet } from '@api'
 import { pettyCashBreakdown, pettyCashOnHand, savingsBalance } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Below this the petty cash float is "low" (DESIGN.md: warning color for low petty cash)
 const LOW_PETTY_CASH = 200
@@ -38,7 +39,7 @@ export default function Wallet() {
     getRiderWallet().then(setData)
   }, [user.user_id])
 
-  if (!data) return <p className="py-10 text-center text-sonic-muted">Loading your wallet…</p>
+  if (!data) return <PageSkeleton variant="dashboard" label="Loading your wallet…" />
 
   const { shift, pettyCash, savings, savingsPerShift } = data
   const onHand = pettyCashOnHand(pettyCash)

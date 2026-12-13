@@ -23,6 +23,7 @@ import {
 } from '@shared/utils/calc'
 import { formatDate, formatDuration, formatMoney, formatPhoneNumber, formatTimestampTime, localDateKey } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const TXN_LABELS = { cash_issued: 'Cash issued', gcash_topup: 'GCash top-up', purchase: 'Store advance', cash_returned: 'Cash returned', adjustment: 'Adjustment' }
 const TXN_SIGNS = { cash_issued: '+', gcash_topup: '+', purchase: '−', cash_returned: '−', adjustment: '+' }
@@ -212,7 +213,7 @@ export default function Settlements() {
     setShiftId(null)
   }
 
-  if (!views) return <p className="py-10 text-center text-sonic-muted">Loading settlements…</p>
+  if (!views) return <PageSkeleton variant="table" label="Loading settlements…" />
 
   const view = views.find((v) => v.shift.shift_id === shiftId) || views.find((v) => !v.settlement && v.shift.status === 'closed') || views[0] || null
   const money = view ? shiftMoney(view) : null

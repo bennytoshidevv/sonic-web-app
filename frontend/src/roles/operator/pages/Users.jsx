@@ -10,6 +10,7 @@ import { createRiderAccount, getCustomersForStaff, getOperatorsForStaff, getRide
 import { errorText } from '@shared/utils/errors'
 import { formatDate, formatMoney, formatPhoneNumber, formatTimestampTime } from '@shared/utils/format'
 import { isValidEmail, isValidPhMobile } from '@shared/utils/validate'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const VEHICLE_TYPES = ['Motorcycle', 'Bicycle', 'E-bike']
 const SUSPEND_REASONS = ['Policy violation / code of conduct', 'Repeated cancellations', 'Fraud or order manipulation', 'Verified customer complaint', 'Other reason']
@@ -126,7 +127,7 @@ export default function Users() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!riders) return <p className="py-10 text-center text-sonic-muted">Loading riders and customers…</p>
+  if (!riders) return <PageSkeleton variant="table" label="Loading riders and customers…" />
 
   function showToast(message) {
     setToast(message)

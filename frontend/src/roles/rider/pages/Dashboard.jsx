@@ -31,6 +31,7 @@ import {
 } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
 import { orderStatusMessage } from '@shared/utils/labels'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const AVAILABILITY = [
   { value: 'available', label: 'Available' },
@@ -58,7 +59,7 @@ export default function Dashboard() {
     getRiderDashboard().then(setData)
   }, [user.user_id, refreshKey])
 
-  if (!data) return <p className="py-10 text-center text-sonic-muted">Loading your dashboard…</p>
+  if (!data) return <PageSkeleton variant="dashboard" label="Loading your dashboard…" />
 
   const { profile, shift, hasShiftToday, deliveries, deductions, pettyCash, activeDelivery } = data
   const shiftIsOpen = shift?.status === 'open'

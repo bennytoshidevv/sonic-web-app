@@ -12,6 +12,7 @@ import { errorText } from '@shared/utils/errors'
 import { averageRating, minutesBetween } from '@shared/utils/calc'
 import { formatDate, formatTimestampTime } from '@shared/utils/format'
 import { lineName } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const RATING_WORDS = ['', 'Terrible', 'Poor', 'Okay', 'Good', 'Excellent!']
 const STORE_CHIPS = ['Delicious food', 'Hot & fresh', 'Secure packaging', 'Generous portion']
@@ -147,7 +148,7 @@ export default function RateOrder() {
     })
   }, [orderId, user.user_id, refreshKey])
 
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading your order…</p>
+  if (loading) return <PageSkeleton variant="details" label="Loading your order…" />
 
   if (!data.details) {
     return (

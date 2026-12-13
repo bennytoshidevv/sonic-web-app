@@ -27,6 +27,7 @@ import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
 import ReminderBanner from '@shared/notifications/ReminderBanner'
 import FeeRequests from '@operator/components/FeeRequests'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const ACTIVE = ['pending', 'confirmed', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way']
 const ASSIGNABLE = ['confirmed', 'preparing', 'ready_for_pickup']
@@ -79,7 +80,7 @@ export default function LiveOrders() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!orders) return <p className="py-10 text-center text-sonic-muted">Loading live orders…</p>
+  if (!orders) return <PageSkeleton variant="table" label="Loading live orders…" />
 
   const now = lastRefreshed
   const today = localDateKey(new Date(now))

@@ -20,6 +20,7 @@ import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/
 import { CUSTOMER_CANCEL_REASONS, OTHER_REASON, PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 import { isValidReason } from '@shared/utils/validate'
 import { optionsText } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // "09181234567" → "0918 123 4567"
 function formatPhone(number) {
@@ -110,7 +111,7 @@ export default function OrderTracking() {
     setRefreshKey(refreshKey + 1)
   }
 
-  if (loading) return <p className="py-10 text-center text-sonic-muted">Loading your order…</p>
+  if (loading) return <PageSkeleton variant="details" label="Loading your order…" />
 
   if (!data) {
     return (

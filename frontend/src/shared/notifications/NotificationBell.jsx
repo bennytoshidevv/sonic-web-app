@@ -6,6 +6,7 @@ import { useAuth } from '@shared/auth/AuthContext'
 import { getNotifications } from '@api'
 import { NotificationList, ReminderList } from './NotificationList'
 import { useNotifications } from './NotificationsContext'
+import PageSkeleton from '@shared/components/Skeleton'
 
 const PANEL_SIZE = 8 // newest notifications in the panel; the rest are on the Notifications page
 
@@ -35,7 +36,7 @@ function NotificationPanel({ onClose }) {
       {/* Middle: the only part that scrolls */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {items === null ? (
-          <p className="py-6 text-center text-small text-sonic-muted">Loading…</p>
+          <PageSkeleton variant="list" count={3} compact label="Loading…" />
         ) : items.length === 0 ? (
           <p className="py-6 text-center text-small text-sonic-muted">No notifications yet.</p>
         ) : (

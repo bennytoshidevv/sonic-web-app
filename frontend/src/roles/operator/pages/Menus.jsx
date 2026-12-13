@@ -24,6 +24,7 @@ import PhotoPicker from '@operator/components/PhotoPicker'
 import { MENU_PHOTO } from '@shared/utils/photo'
 import { groupsProblem, menuCards, toEditableGroups, toSavedGroups } from '@shared/utils/menu'
 import OptionGroupsEditor from '@operator/components/OptionGroupsEditor'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Small on/off switch for "available" (is_available = false means sold out)
 function AvailabilitySwitch({ checked, onChange, label }) {
@@ -343,7 +344,7 @@ export default function Menus() {
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  if (!restaurants) return <p className="py-10 text-center text-sonic-muted">Loading menus…</p>
+  if (!restaurants) return <PageSkeleton variant="table" label="Loading menus…" />
 
   const restaurant = restaurants.find((r) => r.restaurant_id === effectiveRestaurantId)
   const category = menu.find((c) => c.menu_category_id === categoryId) || menu[0] || null

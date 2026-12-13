@@ -10,6 +10,7 @@ import { useCart } from '@customer/context/CartContext'
 import { getCartItemDetails, getCustomerOrders } from '@api'
 import { findProblem } from '@customer/hooks/useCartDetails'
 import { sameChoices } from '@shared/utils/menu'
+import PageSkeleton from '@shared/components/Skeleton'
 
 // Delivered and cancelled orders are "past"; every other status is "active".
 function isPast(entry) {
@@ -85,7 +86,7 @@ export default function Orders() {
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-sonic-muted">Loading your orders…</p>
+        <PageSkeleton variant="list" label="Loading your orders…" />
       ) : orders.length === 0 ? (
         <div className="mx-auto max-w-xl">
           <EmptyState

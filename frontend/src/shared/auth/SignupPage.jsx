@@ -241,33 +241,6 @@ export default function SignupPage({ role }) {
         </div>
       )}
 
-      {/* Customers: "Sign up with Google" (a new customer then gives their mobile number once) */}
-      {googleEnabled && role === 'customer' && (
-        <GoogleSignIn
-          role="customer"
-          text="signup_with"
-          onError={(result) => setFormError(result ? (GOOGLE_ERRORS[result.error] ?? errorText(result, result.message)) : '')}
-        />
-      )}
-
-      {/* Riders: "Apply with Google" fills in the name and email; they still give number and vehicle */}
-      {googleEnabled && isRider && !googleApply && (
-        <>
-          <GoogleButton
-            text="signup_with"
-            onCredential={(credential) => {
-              setFormError('')
-              setGoogleApply({ credential, ...readGoogleProfile(credential) })
-            }}
-          />
-          <div className="my-5 flex items-center gap-3 text-small text-sonic-muted" aria-hidden="true">
-            <span className="h-px flex-1 bg-sonic-border" />
-            or use your email
-            <span className="h-px flex-1 bg-sonic-border" />
-          </div>
-        </>
-      )}
-
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
         {googleApply ? (
           <div className="flex items-center justify-between gap-3 rounded-xl bg-sonic-blue-50 p-3">
@@ -389,6 +362,33 @@ export default function SignupPage({ role }) {
           {!submitting && <ArrowRight className="size-5" aria-hidden="true" />}
         </Button>
       </form>
+
+      {/* Customers: "Sign up with Google" (a new customer then gives their mobile number once) */}
+      {googleEnabled && role === 'customer' && (
+        <GoogleSignIn
+          role="customer"
+          text="signup_with"
+          onError={(result) => setFormError(result ? (GOOGLE_ERRORS[result.error] ?? errorText(result, result.message)) : '')}
+        />
+      )}
+
+      {/* Riders: "Apply with Google" fills in the name and email; they still give number and vehicle */}
+      {googleEnabled && isRider && !googleApply && (
+        <>
+          <div className="my-5 flex items-center gap-3 text-small text-sonic-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-sonic-border" />
+            or
+            <span className="h-px flex-1 bg-sonic-border" />
+          </div>
+          <GoogleButton
+            text="signup_with"
+            onCredential={(credential) => {
+              setFormError('')
+              setGoogleApply({ credential, ...readGoogleProfile(credential) })
+            }}
+          />
+        </>
+      )}
 
       <p className="mt-6 text-center text-body text-sonic-muted">
         Already have an account?{' '}

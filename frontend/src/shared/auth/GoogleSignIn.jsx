@@ -9,7 +9,8 @@ import { HOME_BY_ROLE, useAuth } from '@shared/auth/AuthContext'
 import { loginWithGoogle } from '@api'
 import { isValidPhMobile } from '@shared/utils/validate'
 
-// "Continue with Google" for the customer and rider login pages and the customer sign-up page, then an "or" line.
+// "Continue with Google" for the customer and rider login pages and the customer sign-up page: an "or" line, then
+// Google's button (placed under the email form).
 // A new customer gives their mobile number once (Sonic calls about deliveries; Google doesn't share it): the API first
 // answers needs_contact, this sheet asks for the number, and the same Google credential is sent again with it.
 // onError(result | null): the page shows the message (wrong login page, suspended, no rider account, ...).
@@ -33,12 +34,12 @@ export default function GoogleSignIn({ role, text = 'continue_with', onError }) 
 
   return (
     <>
-      <GoogleButton onCredential={handleCredential} text={text} />
       <div className="my-5 flex items-center gap-3 text-small text-sonic-muted" aria-hidden="true">
         <span className="h-px flex-1 bg-sonic-border" />
-        or use your email
+        or
         <span className="h-px flex-1 bg-sonic-border" />
       </div>
+      <GoogleButton onCredential={handleCredential} text={text} />
       <BottomSheet
         open={Boolean(pending)}
         onClose={() => setPending(null)}

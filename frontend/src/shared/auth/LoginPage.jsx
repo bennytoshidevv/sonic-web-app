@@ -146,19 +146,6 @@ export default function LoginPage({ role }) {
         </div>
       )}
 
-      {googleEnabled && GOOGLE_ROLES.includes(role) && (
-        <GoogleSignIn
-          role={role}
-          onError={(result) => {
-            setBlocked(null)
-            setOtherRole(null)
-            if (!result) return
-            if (result.error === 'wrong_login_page' && ROLE_NAMES[result.role]) setOtherRole(result.role)
-            else setBlocked(result.error)
-          }}
-        />
-      )}
-
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <Input
           label="Email address"
@@ -188,6 +175,18 @@ export default function LoginPage({ role }) {
           {!submitting && <ArrowRight className="size-5" aria-hidden="true" />}
         </Button>
       </form>
+      {googleEnabled && GOOGLE_ROLES.includes(role) && (
+        <GoogleSignIn
+          role={role}
+          onError={(result) => {
+            setBlocked(null)
+            setOtherRole(null)
+            if (!result) return
+            if (result.error === 'wrong_login_page' && ROLE_NAMES[result.role]) setOtherRole(result.role)
+            else setBlocked(result.error)
+          }}
+        />
+      )}
 
       {text.signup && (
         <p className="mt-6 text-center text-body text-sonic-muted">

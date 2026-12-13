@@ -59,7 +59,9 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
 - Backend: `src/app.js` mounts one router per `src/modules/<name>/`; auth via `middleware/auth.js`
   (`requireAuth`, `requireRole`), errors via `middleware/errors.js`, audit/notification helpers in `src/utils/`.
 - Payments: PayMongo checkout redirect + signed webhook (`modules/payments`); online orders can be confirmed
-  only after payment. Photos (`modules/uploads`): `UPLOAD_DRIVER=local` (default) saves to `backend/uploads/` and serves
+  only after payment. Offered online methods (decision Dec 14, 2026): GCash + QR Ph (`ONLINE_PAYMENT_METHODS`, can add
+  maya / card), only when both PayMongo keys are set; else checkout shows COD only (`GET /api/payments/methods`) and the
+  API refuses online orders (409 `payment_method_unavailable`). Tests run with fake keys (scripts/test.js). Photos (`modules/uploads`): `UPLOAD_DRIVER=local` (default) saves to `backend/uploads/` and serves
   them at `/uploads/...`; `UPLOAD_DRIVER=gcs` uses Google Cloud Storage (`GCS_BUCKET`) when deployed;
   `UPLOAD_DRIVER=supabase` uses Supabase Storage (`SUPABASE_URL`, `SUPABASE_SECRET_KEY`). Supabase is the team's temporary
   shared database until the required Google Cloud deployment (root README "Shared database on Supabase"); keep both working. The page uploads

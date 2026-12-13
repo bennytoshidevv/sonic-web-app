@@ -770,6 +770,16 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
   return addressView(address)
 }
 
+// Online payment with PayMongo (decision Dec 14, 2026): GCash and QR Ph. COD is always offered; the online methods
+// only when the API has both PayMongo keys (else an order could never be paid). The API's setting
+// ONLINE_PAYMENT_METHODS (default gcash,qr_ph) can add maya and card, which must also be on in the PayMongo dashboard.
+const ONLINE_PAYMENT_METHODS = ['gcash', 'qr_ph']
+
+// GET /payments/methods (public): which methods checkout shows right now. Returns { methods: ['cod', 'gcash', 'qr_ph'] }.
+export async function getPaymentMethods() {
+  return { methods: ['cod', ...ONLINE_PAYMENT_METHODS] }
+}
+
 // Places an order: one customer_orders row with an address snapshot, one order_restaurants row per
 // store (the first is the primary store, the others pay the extra-store fee; each copies the store's
 // fulfillment_type), the order_items with
@@ -778,10 +788,12 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
 // An address whose barangay is not on the list (address.unlisted) can't be ordered to until staff set its fee
 // (setFeeRequest); the customer sees the fee first. Older orders may still have unlisted_area = true, with the fee set
 // while pending (setDeliveryFee); confirming them adds the place to the list.
-// Returns { order } or { error: 'unavailable' | 'fee_not_set' }.
+// Returns { order } or { error: 'unavailable' | 'fee_not_set' | 'payment_method_unavailable' }.
+// payment_method_unavailable: an online method that is not switched on (getPaymentMethods), refused before the order exists.
 // receiver_name / receiver_contact: someone else receives the order (both or none; none = the customer).
 export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount, receiver_name = null, receiver_contact = null }) {
   if (Boolean(receiver_name) !== Boolean(receiver_contact)) return { error: 'receiver_incomplete' }
+  if (!(await getPaymentMethods()).methods.includes(payment_method)) return { error: 'payment_method_unavailable' }
   // A place that is not on the list has no fee yet: staff set it first (setFeeRequest), and the customer sees it.
   if (address.unlisted) return { error: 'fee_not_set' }
   for (const line of lines) {

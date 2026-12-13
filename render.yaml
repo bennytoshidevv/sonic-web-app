@@ -28,3 +28,11 @@ services:
         sync: false
       - key: SUPABASE_BUCKET
         value: photos
+      # Online payment (GCash + QR Ph): the PayMongo keys, from the PayMongo dashboard (Test mode for the demo).
+      # Empty = COD only. Webhook: https://<this service>.onrender.com/api/payments/webhook (README "Online payments").
+      - key: PAYMONGO_SECRET_KEY
+        sync: false
+      - key: PAYMONGO_WEBHOOK_SECRET
+        sync: false
+      - key: ONLINE_PAYMENT_METHODS
+        value: gcash,qr_ph

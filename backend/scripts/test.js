@@ -30,7 +30,16 @@ if (TEST_DATABASE_URL === DATABASE_URL) {
 
 // SONIC_TEST_CLOCK: "is this store open right now?" (src/utils/openHours.js) uses a fixed Wednesday noon in the tests,
 // when every demo store is within its hours, so the tests pass at any hour. A test may move it (setTestClock).
-const env = { ...process.env, DATABASE_URL: TEST_DATABASE_URL, SONIC_TEST_CLOCK: '2026-12-09T12:00:00+08:00' }
+// PayMongo: fake keys, so the online methods are "on" in every test. No test reaches the real PayMongo:
+// payments.test.js answers in its place (config.paymongoApiUrl). Real keys in .env are never used by the tests.
+const env = {
+  ...process.env,
+  DATABASE_URL: TEST_DATABASE_URL,
+  SONIC_TEST_CLOCK: '2026-12-09T12:00:00+08:00',
+  PAYMONGO_SECRET_KEY: 'sk_test_only_for_tests',
+  PAYMONGO_WEBHOOK_SECRET: 'whsk_only_for_tests',
+  ONLINE_PAYMENT_METHODS: 'gcash,maya,qr_ph,card', // every method on in the tests; the live default is gcash,qr_ph
+}
 const run = (args) => spawnSync(process.execPath, args, { cwd: backend, env, stdio: 'inherit' }).status ?? 1
 
 console.log('Preparing the test database (schema + full demo data)…')

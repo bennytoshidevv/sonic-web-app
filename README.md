@@ -317,8 +317,9 @@ Every `git push` to `main` updates both. Vercel rebuilds the website; Render red
   Open the site 2 minutes before you present. Or keep it awake for the day: a free https://cron-job.org job that
   opens `https://<your service>.onrender.com/api/health` every 10 minutes.
 - **Supabase pauses after 7 days without use.** Open the site the day before.
-- Online payment (PayMongo, optional): add `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` on Render
-  (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`.
+- Online payment (PayMongo: GCash + QR Ph): add `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` on Render
+  (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`. Until both are
+  set, checkout offers COD only. `ONLINE_PAYMENT_METHODS` (default `gcash,qr_ph`) can add `maya` / `card`.
 
 ## Making changes after the site is live
 

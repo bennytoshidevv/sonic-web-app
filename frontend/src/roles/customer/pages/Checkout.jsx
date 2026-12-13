@@ -24,14 +24,15 @@ import ReceiverPicker from '@customer/components/ReceiverPicker'
 import { useAuth } from '@shared/auth/AuthContext'
 import { isValidPhMobile } from '@shared/utils/validate'
 import { useCart } from '@customer/context/CartContext'
-import { getBarangays, placeOrder, startOnlinePayment } from '@api'
+import { getBarangays, getPaymentMethods, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
 import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
 
-// payments.payment_method options, COD first (the default)
+// payments.payment_method options, COD first (the default). Only those the API has switched on are shown
+// (getPaymentMethods: GCash and QR Ph once PayMongo is set up; COD only until then).
 const PAYMENT_OPTIONS = [
   { value: 'cod', Icon: Banknote, note: 'Pay the rider in cash when your order arrives' },
   { value: 'gcash', Icon: Wallet, note: 'Pay securely via PayMongo' },
@@ -62,8 +63,11 @@ export default function Checkout() {
   const [placedOrderId, setPlacedOrderId] = useState(null) // set once the order is placed
   const [payError, setPayError] = useState('') // the order is placed, but the payment page could not be opened
 
+  const [offeredMethods, setOfferedMethods] = useState(['cod']) // until the API answers: COD only
+
   useEffect(() => {
     getBarangays().then(setBarangays)
+    getPaymentMethods().then((result) => setOfferedMethods(result.methods))
   }, [])
 
   // Nothing to check out: go back to the (empty) cart
@@ -91,7 +95,8 @@ export default function Checkout() {
   else if (!address) blockMessage = 'Add a delivery address to place your order'
   else if (feePending) blockMessage = `Waiting for Sonic to set the delivery fee to ${address.barangay_name}`
   const canPlaceOrder = blockMessage === null && !placing
-  const chosenMethod = paymentMethod
+  // A method that was switched off meanwhile falls back to COD
+  const chosenMethod = offeredMethods.includes(paymentMethod) ? paymentMethod : 'cod'
 
   async function handleSaveAddress(newAddress) {
     const result = await addAddress(newAddress)
@@ -122,6 +127,13 @@ export default function Checkout() {
       receiver_contact: receiver.someoneElse ? `0${receiver.digits}` : null,
     })
 
+    if (result.error === 'payment_method_unavailable') {
+      // Online payment was switched off meanwhile: show the methods that are on now (COD is always there)
+      setPlacing(false)
+      setOrderError(`${PAYMENT_METHOD_LABELS[chosenMethod]} is not available right now. Please choose another payment method.`)
+      getPaymentMethods().then((methods) => setOfferedMethods(methods.methods))
+      return
+    }
     if (result.error) {
       setPlacing(false)
       setOrderError(errorText(result, 'Some items just became unavailable. Please check your cart and try again.'))
@@ -320,7 +332,7 @@ export default function Checkout() {
               Payment method
             </h2>
             <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-labelledby="payment-title">
-              {PAYMENT_OPTIONS.map(({ value, Icon, note }) => {
+              {PAYMENT_OPTIONS.filter((option) => offeredMethods.includes(option.value)).map(({ value, Icon, note }) => {
                 const selected = chosenMethod === value
                 return (
                   <label

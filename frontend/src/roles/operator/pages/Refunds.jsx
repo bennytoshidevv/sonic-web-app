@@ -40,17 +40,18 @@ export default function Refunds() {
   }, [refreshKey])
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
-  function showToast(message) {
+  // Errors stay longer: PayMongo's reason can be a full sentence
+  function showToast(message, ms = 3200) {
     setToast(message)
     clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(''), 3200)
+    toastTimer.current = setTimeout(() => setToast(''), ms)
   }
 
   async function run(refund, action, doneText) {
     setBusyId(refund.refund_id)
     const result = await action()
     setBusyId(null)
-    if (result.error) showToast(ERRORS[result.error] ?? errorText(result, result.message))
+    if (result.error) showToast(ERRORS[result.error] ?? errorText(result, result.message), 9000)
     else showToast(doneText(result.refund))
     setRefreshKey((key) => key + 1)
     return result

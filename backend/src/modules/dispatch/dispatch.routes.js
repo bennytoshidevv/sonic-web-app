@@ -13,6 +13,7 @@ import { closeCheckout } from '../payments/payments.service.js'
 import { getRidersOverview } from '../rider/rider.service.js'
 import { addUndoHistory, reopenDelivery } from '../rider/undo.service.js'
 import { ASSIGNABLE, assignWaitingOrders, autoAssignOrder, createAssignment, endActiveAssignments } from './autoAssign.js'
+import { itemLabel, lineOptionsSql } from '../../utils/menuOptions.js'
 
 // Operator orders and riders (module 4): live orders, order details, moving an order forward,
 // rejecting it, the riders overview and assigning a rider. Mounted at /api/staff.
@@ -302,7 +303,7 @@ function storeMessage(order, store) {
   return [
     `Hi ${store.name}! New order from Super Sonic Delivery`,
     `Order: ${order.order_number}`,
-    ...store.items.map((i) => `- ${i.quantity} x ${i.item_name}`),
+    ...store.items.map((i) => `- ${i.quantity} x ${itemLabel(i.item_name, i.options)}`), // with the picked choices
     ...(order.order_notes ? [`Notes: ${order.order_notes}`] : []),
     `Rider: ${order.rider_name || 'to follow'}`,
     "Please reply when it's ready for pickup. Thank you!",
@@ -325,7 +326,8 @@ router.get('/orders/:id/store-messages', async (req, res) => {
   if (!orders[0]) throw notFound('not_found', 'Order not found')
   const { rows: stores } = await query(
     `SELECT orr.restaurant_id, r.name, r.messenger_link, orr.sent_to_store_at, su.full_name AS sent_by_name,
-            COALESCE((SELECT json_agg(json_build_object('quantity', oi.quantity, 'item_name', oi.item_name) ORDER BY oi.order_item_id)
+            COALESCE((SELECT json_agg(json_build_object('quantity', oi.quantity, 'item_name', oi.item_name,
+                                                        'options', ${lineOptionsSql('oi')}) ORDER BY oi.order_item_id)
                         FROM order_items oi
                         JOIN menu_items mi ON mi.item_id = oi.item_id
                         JOIN menu_categories mc ON mc.menu_category_id = mi.menu_category_id

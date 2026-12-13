@@ -76,6 +76,9 @@ What a fresh system has, and the steps from there to a first settled order, are 
   `npm run db:migrate:rider-location` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/google-login.sql` – "Continue with Google": `users.google_id` (unique), `password_hash` may be null
   (at least one of them set): `npm run db:migrate:google` (run once on Supabase BEFORE merging the code that uses it).
+- `db/migrations/menu-options.sql` – choices on menu items: new tables `menu_option_groups`, `menu_options`, `order_item_options`;
+  `order_items` loses `UNIQUE (order_id, item_id)` (the same item with other choices is another line):
+  `npm run db:migrate:options` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/refund-processing.sql` – Refunds page: `refund_method`, `provider_refund_id`, `provider_status`, `transfer_link`,
   `reference_number` on `refunds`: `npm run db:migrate:refunds` (run once on Supabase BEFORE merging the code that uses it).
 - `db/migrations/item-unavailable.sql` – "Item not available": `unavailable_at` / `unavailable_by` on `order_items` and the
@@ -113,11 +116,11 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | GET | `/api/cuisine-types` | anyone | → `[{ cuisine_id, cuisine_name, image_url }]` (`getCuisineTypes`) |
 | GET | `/api/restaurants` | anyone | → active restaurants, each with `cuisines` (names), `hours`, `open_status`, and `average_rating` + `review_count` calculated in SQL (`getRestaurants`) |
 | GET | `/api/restaurants/:id` | anyone | → one active restaurant (same fields); 404 `not_found` if missing or disabled (`getRestaurant`) |
-| GET | `/api/restaurants/:id/menu` | anyone | → active categories in display order, each with active `items` incl. sold out; 404 `not_found` if missing or disabled (`getMenu`) |
+| GET | `/api/restaurants/:id/menu` | anyone | → active categories in display order, each with active `items` incl. sold out, each item with `option_groups` (its choices: `[{ group_id, name, min_choices, max_choices, options: [{ option_id, name, extra_price, is_available }] }]`); 404 `not_found` if missing or disabled (`getMenu`) |
 | GET | `/api/restaurants/:id/reviews` | anyone | → review rows; 404 `not_found` if missing or disabled (`getRestaurantReviews`) |
 | GET | `/api/search/items?q=` | anyone | → `{ items, restaurant_ids }` for dishes whose name contains `q` (2+ letters, any case), only orderable ones (active, available, active category and restaurant): `items` = up to 8 suggestions `{ item_id, name, price, restaurant_id, restaurant_name }`, names starting with `q` first; `restaurant_ids` = every restaurant with a match (`searchMenuItems`) |
 | GET | `/api/rate-settings/current` | anyone | → latest rate with `effective_from <= now()` (`getRateSettings`) |
-| GET | `/api/menu-items?ids=1,2,3` | anyone | → items with `restaurant: { restaurant_id, name, description, open_status, is_active }` (`getCartItemDetails`); error `too_many_items` (> 100) |
+| GET | `/api/menu-items?ids=1,2,3` | anyone | → items (with `option_groups`) with `restaurant: { restaurant_id, name, description, open_status, is_active }` (`getCartItemDetails`); error `too_many_items` (> 100) |
 | GET | `/api/favorites` | customer | → my liked restaurants (active only, same fields as `/api/restaurants`), most recently liked first (`getFavoriteRestaurants`) |
 | GET | `/api/restaurants/:id/favorite` | customer | → `{ favorite }` for the logged-in customer (`isFavoriteRestaurant`) |
 | PUT | `/api/restaurants/:id/favorite` | customer | `{ liked: true|false }` → `{ ok }`; errors `invalid_liked`, 404 for a disabled restaurant (`setFavoriteRestaurant`) |
@@ -128,7 +131,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/addresses/:id/default` | customer | → `{ ok }` (`setDefaultAddress`) |
 | DELETE | `/api/addresses/:id` | customer | → `{ ok }`; soft delete, the oldest remaining address becomes default (`deleteCustomerAddress`) |
 | **Customer orders + reviews** (module 3) | | | Own orders only; someone else's order → 404 `not_found` |
-| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity }], payment_method, order_notes, receiver_name?, receiver_contact? }` → `{ order }`. `receiver_*`: someone else receives it (both or none; 400 `receiver_incomplete` / `invalid_contact_number`). Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item`, `invalid_payment_method`, `invalid_address`, 400 `cod_only` (an unlisted barangay: the order starts with `unlisted_area`, a ₱0.00 fee to be set by staff, COD only) (`placeOrder`) |
+| POST | `/api/orders` | customer | `{ address_id, lines: [{ item_id, quantity, option_ids? }], payment_method, order_notes, receiver_name?, receiver_contact? }` → `{ order }`. `receiver_*`: someone else receives it (both or none; 400 `receiver_incomplete` / `invalid_contact_number`). Prices, fees and total are computed by the API; the first line's store is the primary store. Errors: 409 `unavailable` (sold out / closed / disabled), `empty_cart`, `invalid_quantity` (1–99), `duplicate_item` (same item with the same choices twice), 400 `invalid_options` (a required choice group without a choice, or more than allowed; 409 `unavailable` for a sold-out or removed choice; `unit_price` = item price + the choices' extra prices, copied into `order_item_options`), `invalid_payment_method`, `invalid_address`, 400 `cod_only` (an unlisted barangay: the order starts with `unlisted_area`, a ₱0.00 fee to be set by staff, COD only) (`placeOrder`) |
 | GET | `/api/orders` | customer | → my orders, newest first: `[{ order, stores, history, payment, rider, reviews }]` (`getCustomerOrders`) |
 | GET | `/api/orders/:id` | customer | → `{ order, stores, history, item_changes, payment, refunds, rider, rider_location }`; `refunds` = money going back (status, method, QR Ph `transfer_link`, reference number); `order.waiting_for_customer` = an item the store didn't have waits for the customer's choice (`getOrderDetails`) |
 | POST | `/api/orders/:id/items/:orderItemId/resolve` | customer | `{ action: 'remove' | 'replace', replacement?: { item_id, quantity } }` → `{ ok, total, refund }`: the customer's choice about an item the store didn't have (another item of the same store, or continue without it). COD amount follows the new total; paid online → pending refund of the difference. 409 `not_unavailable`, `last_item` (cancel instead), `over_paid_amount`, `not_allowed`; 400 `invalid_action`, `invalid_item`, `invalid_quantity` (`resolveUnavailableItem`) |
@@ -185,12 +188,12 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | PUT | `/api/staff/restaurants/:id` | operator, admin | same body → `{ restaurant }`; a left-out `logo_url`, `fulfillment_type` or `messenger_link` keeps the current value. Old orders keep their own type (`saveRestaurant`) |
 | PUT | `/api/staff/restaurants/:id/open-status` | operator, admin | `{ open_status }` → `{ ok }` (`setRestaurantOpenStatus`) |
 | PUT | `/api/staff/restaurants/:id/active` | operator, admin | `{ is_active }` → `{ ok }`; disabling also closes it (`setRestaurantActive`) |
-| GET | `/api/staff/menus/:restaurantId` | operator, admin | → all categories in display order with active items (`getMenuForStaff`) |
+| GET | `/api/staff/menus/:restaurantId` | operator, admin | → all categories in display order with active items, each with its `option_groups` (`getMenuForStaff`) |
 | POST | `/api/staff/menus/:restaurantId/categories` | operator, admin | `{ category_name }` → `{ category }` (added last); 409 `duplicate` (`saveMenuCategory`) |
 | PUT | `/api/staff/menus/categories/:id` | operator, admin | `{ category_name }` → `{ category }` (`saveMenuCategory`) |
 | POST | `/api/staff/menus/categories/:id/move` | operator, admin | `{ direction: -1|1 }` → `{ ok }` (audited); 409 `edge` (`moveMenuCategory`) |
-| POST | `/api/staff/menus/items` | operator, admin | `{ menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name? }` → `{ item }`; 400 `invalid`, `variant_incomplete` (`saveMenuItem`). `variant_*` = a size of one dish (both or none; left out on PUT = kept) |
-| PUT | `/api/staff/menus/items/:id` | operator, admin | same body → `{ item }`; old and new price in the audit log (`saveMenuItem`) |
+| POST | `/api/staff/menus/items` | operator, admin | `{ menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name?, option_groups? }` → `{ item }` (with `option_groups`). `option_groups` = the item's choices (flavor, drink type, sides, add-ons) saved as sent: `[{ group_id?, name, min_choices, max_choices, options: [{ option_id?, name, extra_price, is_available }] }]`; groups / choices left out are deleted, `option_groups` left out = keep them (400 `invalid_options`); 400 `invalid`, `variant_incomplete` (`saveMenuItem`). `variant_*` = a size of one dish (both or none; left out on PUT = kept) |
+| PUT | `/api/staff/menus/items/:id` | operator, admin | same body → `{ item }`; old and new price and choices in the audit log (`saveMenuItem`) |
 | PUT | `/api/staff/menus/items/:id/availability` | operator, admin | `{ is_available }` → `{ ok }` (`setMenuItemAvailable`) |
 | POST | `/api/staff/menus/items/:id/archive` | operator, admin | → `{ ok }`; soft delete (`archiveMenuItem`) |
 | GET | `/api/staff/users/customers` | operator, admin | → `[{ user, order_count, delivered_count, total_spent }]` (`getCustomersForStaff`) |

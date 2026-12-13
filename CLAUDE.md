@@ -139,6 +139,14 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   a Google-only account has `password_hash` null (`has_password` false). New Google customers give their mobile number
   once (`needs_contact`). Staff keep email + password. Setup: README "Continue with Google". Existing DB: `npm run db:migrate:google`.
 
+- Choices on menu items (decision Dec 14, 2026): flavor, drink type, sides, add-ons, set per item by operators / the admin
+  in the item form ("Choices", `OptionGroupsEditor.jsx`, "Copy choices from another item"). `menu_option_groups` (pick 1 or up to
+  `max_choices`, `min_choices` >= 1 = required) + `menu_options` (extra price, in stock); saved with the item (`option_groups`,
+  `backend/src/utils/menuOptions.js`). Tapping a menu card opens the item sheet (`ItemSheet.jsx`: description, sizes, choices,
+  quantity). The same item with other choices is another cart / order line (`lineKey()`); checkout checks the rules and copies
+  the picks into `order_item_options`; `order_items.unit_price` includes them (`lineUnitPrice()` in calc.js). Existing DB:
+  `npm run db:migrate:options`.
+
 ## Ground rules
 Explain decisions in beginner-friendly language (student capstone, defended in a presentation).
 Don't commit `.env` files or keys. Don't push unless asked.

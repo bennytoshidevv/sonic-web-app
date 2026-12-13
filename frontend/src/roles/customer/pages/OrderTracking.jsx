@@ -19,6 +19,7 @@ import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/uti
 import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
 import { CUSTOMER_CANCEL_REASONS, OTHER_REASON, PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 import { isValidReason } from '@shared/utils/validate'
+import { optionsText } from '@shared/utils/menu'
 
 // "09181234567" → "0918 123 4567"
 function formatPhone(number) {
@@ -497,6 +498,7 @@ export default function OrderTracking() {
                     <li key={item.order_item_id} className="flex justify-between gap-3 text-body">
                       <span className="min-w-0">
                         {item.item_name} <span className="text-sonic-muted">×{item.quantity}</span>
+                        {item.options?.length > 0 && <span className="block text-caption text-sonic-muted">{optionsText(item.options)}</span>}
                         {item.unavailable_at && !isCancelled && (
                           <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
                         )}

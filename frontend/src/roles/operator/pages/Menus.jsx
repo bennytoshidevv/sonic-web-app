@@ -22,7 +22,8 @@ import { errorText } from '@shared/utils/errors'
 import { formatMoney } from '@shared/utils/format'
 import PhotoPicker from '@operator/components/PhotoPicker'
 import { MENU_PHOTO } from '@shared/utils/photo'
-import { menuCards } from '@shared/utils/menu'
+import { groupsProblem, menuCards, toEditableGroups, toSavedGroups } from '@shared/utils/menu'
+import OptionGroupsEditor from '@operator/components/OptionGroupsEditor'
 
 // Small on/off switch for "available" (is_available = false means sold out)
 function AvailabilitySwitch({ checked, onChange, label }) {
@@ -43,7 +44,7 @@ const sizeItemName = (dish, size) => (size.trim() ? `${dish.trim()} (${size.trim
 // sizeOf: "Add another size" of this item: a NEW item with the same dish name, category, description and photo
 // already filled in, so staff only type the size and price. When sizeOf is not a dish with sizes yet, the form also
 // asks for ITS size (firstSize), and both are saved: they become one dish.
-function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCancel }) {
+function ItemForm({ item, sizeOf, categories, defaultCategoryId, copyFrom, onSave, onCancel }) {
   const base = item || sizeOf
   const [form, setForm] = useState({
     name: item?.name || '',
@@ -56,6 +57,8 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
     variant_group: base?.variant_group || (sizeOf ? sizeOf.name : ''),
     variant_name: item?.variant_name || '',
   })
+  // Choices (flavor, drink type, sides, add-ons). A new size starts with the choices of the size it was added to.
+  const [groups, setGroups] = useState(() => toEditableGroups(base?.option_groups ?? [], !item))
   const [firstSize, setFirstSize] = useState('') // size of sizeOf when it was a single item
   const [nameTouched, setNameTouched] = useState(!sizeOf) // adding a size: the name follows "Dish (size)" until typed
   const needsFirstSize = Boolean(sizeOf && !sizeOf.variant_group)
@@ -84,6 +87,7 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
     if (sizeOf && !form.variant_name.trim()) found.variant_name = 'Type the new size, e.g. 22oz.'
     if (needsFirstSize && !firstSize.trim()) found.firstSize = `Type the size of ${sizeOf.name}, e.g. 16oz.`
     if (needsFirstSize && firstSize.trim().toLowerCase() === form.variant_name.trim().toLowerCase()) found.variant_name = 'The two sizes must be different.'
+    if (groupsProblem(groups)) found.groups = groupsProblem(groups)
     setErrors(found)
     if (Object.keys(found).length > 0) return
     setSaving(true)
@@ -95,6 +99,7 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
       photo_url: form.photo_url || undefined, // no photo chosen: leave it out (the API keeps the current one)
       variant_group: form.variant_group.trim() || null,
       variant_name: form.variant_name.trim() || null,
+      option_groups: toSavedGroups(groups),
     }, needsFirstSize ? { item: sizeOf, variant_group: form.variant_group.trim(), variant_name: firstSize.trim() } : null)
     setSaving(false)
   }
@@ -162,6 +167,15 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
           <Input label={sizeOf ? 'New size' : 'Size'} id="variant_name" placeholder="e.g. 16oz, Large, 2pcs" maxLength={50} value={form.variant_name} onChange={handleChange} error={errors.variant_name} />
         </div>
       </fieldset>
+      <OptionGroupsEditor
+        groups={groups}
+        onChange={(next) => {
+          setGroups(next)
+          setErrors({ ...errors, groups: '' })
+        }}
+        copyFrom={copyFrom.filter((other) => other.item_id !== item?.item_id)}
+        error={errors.groups}
+      />
       <div className="flex items-center justify-between gap-3 rounded-xl bg-sonic-bg p-3">
         <span>
           <span className="block text-body font-medium">Available for ordering</span>
@@ -171,7 +185,7 @@ function ItemForm({ item, sizeOf, categories, defaultCategoryId, onSave, onCance
       </div>
       <p className="flex items-start gap-2 rounded-lg bg-sonic-blue-50 p-3 text-small">
         <Info className="mt-0.5 size-4 shrink-0 text-sonic-blue" aria-hidden="true" />
-        Price changes apply to new carts. Orders already placed keep the price they were placed with.
+        Price changes (and choice prices) apply to new carts. Orders already placed keep the prices and choices they were placed with.
       </p>
       <div className="flex flex-col gap-2 md:flex-row-reverse">
         <Button type="submit" fullWidth disabled={saving || uploading}>
@@ -660,6 +674,9 @@ export default function Menus() {
                                   </p>
                                 )}
                                 {item.description && <p className="line-clamp-2 max-w-md text-caption text-sonic-muted">{item.description}</p>}
+                                {item.option_groups?.length > 0 && (
+                                  <p className="text-caption font-medium text-sonic-blue">Choices: {item.option_groups.map((g) => g.name).join(', ')}</p>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -747,6 +764,7 @@ export default function Menus() {
             sizeOf={editingItem.sizeOf}
             categories={menu}
             defaultCategoryId={category?.menu_category_id}
+            copyFrom={menu.flatMap((c) => c.items).filter((i) => i.option_groups?.length > 0)}
             onSave={handleSaveItem}
             onCancel={() => setEditingItem(null)}
           />

@@ -173,6 +173,27 @@ CREATE TABLE menu_items (
   CONSTRAINT menu_items_variant_check CHECK ((variant_group IS NULL) = (variant_name IS NULL))
 );
 
+-- NEW: choices on a menu item (decision Dec 14, 2026): flavor, drink type (hot / iced), sides, add-ons.
+-- A group is "pick 1" (max_choices = 1) or "pick up to N"; min_choices >= 1 = required. Set per item by staff.
+CREATE TABLE menu_option_groups (
+  group_id     SERIAL PRIMARY KEY,
+  item_id      integer NOT NULL REFERENCES menu_items (item_id),
+  name         varchar(60) NOT NULL,           -- "Flavor", "Drink type", "Add-ons"
+  min_choices  integer NOT NULL DEFAULT 0,     -- 0 = optional, 1 = required
+  max_choices  integer NOT NULL DEFAULT 1,     -- 1 = pick one
+  sort_order   integer NOT NULL DEFAULT 0,
+  CONSTRAINT menu_option_groups_choices_check CHECK (min_choices >= 0 AND max_choices >= 1 AND min_choices <= max_choices)
+);
+
+CREATE TABLE menu_options (
+  option_id    SERIAL PRIMARY KEY,
+  group_id     integer NOT NULL REFERENCES menu_option_groups (group_id) ON DELETE CASCADE,
+  name         varchar(60) NOT NULL,           -- "Wintermelon", "Iced", "Pearls"
+  extra_price  numeric(10,2) NOT NULL DEFAULT 0 CHECK (extra_price >= 0),
+  is_available boolean NOT NULL DEFAULT true,  -- false = sold out (shown, can't be picked)
+  sort_order   integer NOT NULL DEFAULT 0
+);
+
 -- NEW in v7
 CREATE TABLE favorite_restaurants (
   user_id       integer NOT NULL REFERENCES users (user_id),
@@ -274,8 +295,19 @@ CREATE TABLE order_items (
   item_name     varchar(150) NOT NULL,
   unavailable_at timestamptz,  -- NEW: the store said this item is not available (null = fine); the order waits for the customer
   unavailable_by integer REFERENCES users (user_id),  -- NEW: who reported it (operator, admin or the order's rider)
-  UNIQUE (order_id, item_id),
+  -- (no UNIQUE (order_id, item_id): the same item may be ordered twice with different choices, e.g. Iced + Hot)
   CONSTRAINT order_items_unavailable_check CHECK ((unavailable_at IS NULL) = (unavailable_by IS NULL))
+);
+
+-- NEW: the choices picked on one order line, copied at checkout (name and price frozen, like order_items).
+-- order_items.unit_price already includes them (item price + extra prices), so every total stays unit_price × quantity.
+CREATE TABLE order_item_options (
+  order_item_option_id SERIAL PRIMARY KEY,
+  order_item_id integer NOT NULL REFERENCES order_items (order_item_id) ON DELETE CASCADE,
+  option_id     integer REFERENCES menu_options (option_id) ON DELETE SET NULL, -- null once staff delete the choice
+  group_name    varchar(60) NOT NULL,
+  option_name   varchar(60) NOT NULL,
+  extra_price   numeric(10,2) NOT NULL CHECK (extra_price >= 0)
 );
 
 -- NEW: what happened to items the store did not have (history; the order's items themselves are changed).
@@ -531,7 +563,10 @@ COMMENT ON TABLE gas_allowance_tiers IS 'Gas allowance by barangay delivery fee 
 COMMENT ON TABLE deduction_types IS 'Rider deductions: Operator fee (per delivery), Box rent (per shift), Rider savings (per shift).';
 COMMENT ON TABLE customer_orders IS 'Order header. Totals are calculated from order_items and order_restaurants. received_at: the customer confirmed receipt; until then the rider (or staff) may undo delivered. unlisted_area: the barangay was typed, so base_delivery_fee is 0 until staff set it (fee_set_at); COD only.';
 COMMENT ON TABLE order_restaurants IS 'Associative: orders <-> restaurants (M:N). One primary store plus any number of extra stores. fulfillment_type is copied from the store at checkout; sent_to_store_at/_by record the Messenger hand-off (to_pickup only). Order type is calculated: any to_pickup store makes the whole order to_pickup.';
-COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price. unavailable_at: the store did not have it; the order waits for the customer (continue without it, replace it, or cancel).';
+COMMENT ON TABLE menu_option_groups IS 'Choice groups of a menu item (flavor, drink type, sides, add-ons): pick 1 or up to max_choices; min_choices >= 1 = required.';
+COMMENT ON TABLE menu_options IS 'One choice of a group, with its extra price (0 = free).';
+COMMENT ON TABLE order_item_options IS 'Choices picked on an order line, frozen at checkout; included in order_items.unit_price.';
+COMMENT ON TABLE order_items IS 'Associative: orders <-> menu_items (M:N) with frozen name and price (unit_price = item price + picked choices). unavailable_at: the store did not have it; the order waits for the customer (continue without it, replace it, or cancel).';
 COMMENT ON TABLE order_item_changes IS 'History of items the store did not have: reported, available after all, removed or replaced (who and when).';
 COMMENT ON TABLE order_status_history IS 'Every status change: which status, when, and who.';
 COMMENT ON TABLE deliveries IS 'Fulfilment record (one per order) with its own status.';

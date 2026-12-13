@@ -24,9 +24,9 @@ const frontendSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const TABLES = [
   'users', 'rider_profiles', 'barangays', 'customer_addresses',
   'cuisine_types', 'restaurants', 'restaurant_cuisines', 'restaurant_hours',
-  'menu_categories', 'menu_items', 'favorite_restaurants', 'cart_items',
+  'menu_categories', 'menu_items', 'menu_option_groups', 'menu_options', 'favorite_restaurants', 'cart_items',
   'rate_settings', 'gas_allowance_tiers', 'deduction_types',
-  'customer_orders', 'order_restaurants', 'order_items', 'order_status_history',
+  'customer_orders', 'order_restaurants', 'order_items', 'order_item_options', 'order_status_history',
   'payments', 'payment_webhook_events', 'refunds',
   'deliveries', 'delivery_assignments',
   'rider_shifts', 'delivery_earnings', 'applied_deductions', 'shift_settlements',

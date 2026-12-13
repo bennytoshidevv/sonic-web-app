@@ -1,11 +1,21 @@
 import { createContext, useContext, useState } from 'react'
 import { useAuth } from '@shared/auth/AuthContext'
+import { lineKey } from '@shared/utils/menu'
 
 // The customer's cart. Each line matches a cart_items row (item_id, quantity, added_at);
 // restaurant_id, restaurant_name, name, price and photo_url (the cart bar's preview) are kept for display (the real API will
 // return them joined from menu_items). Saved in sessionStorage per user.
 // A cart can hold items from several stores: the first store added is the main store.
+// Choices (flavor, drink type, add-ons): options = [{ option_id, group_name, option_name, extra_price }]. The same item
+// with other choices is another line, so each line has a `key` (item + choices, lineKey()); price stays the item's own
+// price and lineTotal() in calc.js adds the choices.
 const CartContext = createContext(null)
+
+// Carts saved before choices existed have no key / options
+function withKey(line) {
+  const options = line.options ?? []
+  return { ...line, options, key: line.key ?? lineKey(line.item_id, options) }
+}
 
 export function CartProvider({ children }) {
   const { user } = useAuth()
@@ -13,7 +23,7 @@ export function CartProvider({ children }) {
 
   const [lines, setLines] = useState(() => {
     const saved = sessionStorage.getItem(storageKey)
-    return saved ? JSON.parse(saved) : []
+    return saved ? JSON.parse(saved).map(withKey) : []
   })
 
   function save(nextLines) {
@@ -21,20 +31,23 @@ export function CartProvider({ children }) {
     setLines(nextLines)
   }
 
-  // Adds several items at once: entries = [{ item, restaurant, quantity }].
-  // Sold-out items and closed restaurants are refused.
+  // Adds several items at once: entries = [{ item, restaurant, quantity, options? }].
+  // Sold-out items and closed restaurants are refused. The same item with the same choices adds to its line.
   function addItems(entries) {
     let next = [...lines]
-    for (const { item, restaurant, quantity } of entries) {
+    for (const { item, restaurant, quantity, options = [] } of entries) {
       if (!item.is_available || restaurant.open_status !== 'open') continue
 
-      const existing = next.find((line) => line.item_id === item.item_id)
+      const key = lineKey(item.item_id, options)
+      const existing = next.find((line) => line.key === key)
       if (existing) {
-        next = next.map((line) => (line.item_id === item.item_id ? { ...line, quantity: line.quantity + quantity } : line))
+        next = next.map((line) => (line.key === key ? { ...line, quantity: line.quantity + quantity } : line))
       } else {
         next.push({
+          key,
           item_id: item.item_id,
           quantity,
+          options,
           added_at: new Date().toISOString(),
           restaurant_id: restaurant.restaurant_id,
           restaurant_name: restaurant.name,
@@ -47,31 +60,31 @@ export function CartProvider({ children }) {
     save(next)
   }
 
-  // Adds one of the item (the "+" button on a menu).
-  function addItem(item, restaurant) {
-    addItems([{ item, restaurant, quantity: 1 }])
+  // Adds `quantity` of the item with these choices (the "+" button or the item sheet).
+  function addItem(item, restaurant, options = [], quantity = 1) {
+    addItems([{ item, restaurant, quantity, options }])
   }
 
-  // change = +1 or -1. A line that reaches 0 is removed.
-  function changeQuantity(item_id, change) {
+  // change = +1 or -1 on one line (by its key). A line that reaches 0 is removed.
+  function changeQuantity(key, change) {
     save(
       lines
-        .map((line) => (line.item_id === item_id ? { ...line, quantity: line.quantity + change } : line))
+        .map((line) => (line.key === key ? { ...line, quantity: line.quantity + change } : line))
         .filter((line) => line.quantity > 0),
     )
   }
 
-  function removeItems(item_ids) {
-    save(lines.filter((line) => !item_ids.includes(line.item_id)))
+  function removeItems(keys) {
+    save(lines.filter((line) => !keys.includes(line.key)))
   }
 
   function clearCart() {
     save([])
   }
 
+  // How many of an item are in the cart, all its choices together (the "2 in cart" badge)
   function quantityOf(item_id) {
-    const line = lines.find((l) => l.item_id === item_id)
-    return line ? line.quantity : 0
+    return lines.filter((l) => l.item_id === item_id).reduce((sum, l) => sum + l.quantity, 0)
   }
 
   // Stores in the cart, in the order they were added (first = main store).

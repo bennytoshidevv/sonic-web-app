@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, notFound } from '../../middleware/errors.js'
 import { toId } from '../../utils/validate.js'
 import { customerOpenStatus, openNowSql } from '../../utils/openHours.js'
+import { optionGroupsSql } from '../../utils/menuOptions.js'
 
 // Catalog (customer side): barangays, cuisines, restaurants, menus, reviews, current rates,
 // favorites and the cart's item details. Mounted at /api.
@@ -89,7 +90,8 @@ router.get('/restaurants/:id/menu', async (req, res) => {
   await requireActiveRestaurant(restaurantId)
   const { rows } = await query(
     `SELECT c.*,
-            COALESCE((SELECT json_agg(i ORDER BY i.item_id)
+            -- each item with its choice groups (flavor, drink type, sides, add-ons; utils/menuOptions.js)
+            COALESCE((SELECT json_agg(to_jsonb(i) || jsonb_build_object('option_groups', ${optionGroupsSql('i')}) ORDER BY i.item_id)
                         FROM menu_items i
                        WHERE i.menu_category_id = c.menu_category_id AND i.is_active), '[]') AS items
        FROM menu_categories c
@@ -157,7 +159,7 @@ router.get('/menu-items', async (req, res) => {
   if (ids.length === 0) return res.json([])
 
   const { rows } = await query(
-    `SELECT i.*,
+    `SELECT i.*, ${optionGroupsSql('i')} AS option_groups,
             json_build_object('restaurant_id', r.restaurant_id, 'name', r.name, 'description', r.description,
                               'open_status', CASE WHEN ${openNowSql('r')} THEN 'open' ELSE 'closed' END,
                               'closed_reason', CASE WHEN ${openNowSql('r')} THEN NULL

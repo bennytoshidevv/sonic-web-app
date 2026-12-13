@@ -7,7 +7,7 @@ import MenuItemCard from '@shared/components/MenuItemCard'
 import { getMenu } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { formatMoney, formatTimestampTime } from '@shared/utils/format'
-import { menuCards } from '@shared/utils/menu'
+import { menuCards, lineName } from '@shared/utils/menu'
 
 // "Item not available" (decision Dec 10, 2026): the store said, after checkout, that it doesn't have an item.
 // The customer (or staff, after calling them) chooses for each such item:
@@ -80,7 +80,7 @@ export default function UnavailableItems({ stores, asStaff = false, customerPhon
       {waiting.map(({ item, store }) => (
         <div key={item.order_item_id} className="flex flex-col gap-3 rounded-lg bg-sonic-bg p-3">
           <p className="text-body">
-            <span className="font-semibold">{item.item_name}</span> <span className="text-sonic-muted">×{item.quantity}</span>
+            <span className="font-semibold">{lineName(item)}</span> <span className="text-sonic-muted">×{item.quantity}</span>
             <span className="text-sonic-muted"> · {store.name} · {formatMoney(item.unit_price * item.quantity)}</span>
           </p>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -157,7 +157,7 @@ function ReplacementSheet({ choice, onClose, onPick, busy, error }) {
 
   if (!choice) return null
   const categories = menu?.order_item_id === orderItemId ? menu.categories : null
-  const missing = `${choice.item.item_name} ×${choice.item.quantity}`
+  const missing = `${lineName(choice.item)} ×${choice.item.quantity}`
 
   function goToCategory(categoryId) {
     setActiveCategory(categoryId)

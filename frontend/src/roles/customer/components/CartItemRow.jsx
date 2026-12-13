@@ -1,7 +1,8 @@
 import { Ban, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import Button from '@shared/components/Button'
 import QuantityStepper from '@customer/components/QuantityStepper'
-import { lineTotal } from '@shared/utils/calc'
+import { lineTotal, lineUnitPrice } from '@shared/utils/calc'
+import { optionsText } from '@shared/utils/menu'
 import { formatMoney } from '@shared/utils/format'
 
 // Why an item can no longer be ordered (set by the Cart page).
@@ -9,9 +10,10 @@ const PROBLEMS = {
   sold_out: { badge: 'Sold out', message: 'Sold out right now. Remove it to check out.' },
   closed: { badge: 'Closed', message: 'This restaurant is closed right now. Remove it to check out.' },
   removed: { badge: 'Unavailable', message: 'No longer on the menu. Remove it to check out.' },
+  choices_changed: { badge: 'Choices changed', message: 'The store changed the choices of this item. Remove it and add it again.' },
 }
 
-// One item in the cart: photo, name, price each, line total and quantity stepper.
+// One item in the cart: photo, name, picked choices, price each (with the choices), line total and quantity stepper.
 // Items with a `problem` are shown in red with a "Remove" button instead of the stepper.
 export default function CartItemRow({ line, onIncrease, onDecrease, onRemove }) {
   const problem = line.problem ? PROBLEMS[line.problem] : null
@@ -50,6 +52,7 @@ export default function CartItemRow({ line, onIncrease, onDecrease, onRemove }) 
           )}
         </div>
 
+        {line.options?.length > 0 && <p className="mt-0.5 text-small font-medium text-sonic-ink">{optionsText(line.options)}</p>}
         {problem ? (
           <p className="mt-1 text-small font-medium text-red-600">{problem.message}</p>
         ) : (
@@ -58,7 +61,7 @@ export default function CartItemRow({ line, onIncrease, onDecrease, onRemove }) 
 
         <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-small text-sonic-muted">{formatMoney(line.price)} each</p>
+            <p className="text-small text-sonic-muted">{formatMoney(lineUnitPrice(line))} each</p>
             <p className={`font-display text-h3 font-bold ${problem ? 'text-sonic-muted line-through' : 'text-sonic-blue'}`}>
               {formatMoney(lineTotal(line))}
             </p>

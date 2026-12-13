@@ -16,7 +16,7 @@ function CartPreview({ lines }) {
     <span className="flex items-center" aria-hidden="true">
       {shown.map((line, index) => (
         <span
-          key={line.item_id}
+          key={line.key}
           className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white text-sonic-blue ring-2 ring-sonic-blue ${index > 0 ? '-ml-3' : ''}`}
           style={{ zIndex: PREVIEW_COUNT - index }}
         >

@@ -19,6 +19,7 @@ import AssignRiderSheet from '@operator/components/AssignRiderSheet'
 import FulfillmentBadge from '@operator/components/FulfillmentBadge'
 import SendToStore from '@operator/components/SendToStore'
 import { useStaffPaths } from '@operator/hooks/useStaffPaths'
+import { lineName, optionsText } from '@shared/utils/menu'
 
 // Button text for the operator's next step
 const NEXT_LABELS = { confirmed: 'Confirm order', preparing: 'Mark preparing', ready_for_pickup: 'Mark ready for pickup' }
@@ -173,7 +174,7 @@ export default function OrderDetails() {
 
   // The store said (on Messenger or to the rider) that an item is not available: the customer is told and chooses
   async function handleItemUnavailable(item) {
-    if (!window.confirm(`Mark ${item.item_name} ×${item.quantity} as not available? The customer is told and chooses: continue without it, another item, or cancel.`)) return
+    if (!window.confirm(`Mark ${lineName(item)} ×${item.quantity} as not available? The customer is told and chooses: continue without it, another item, or cancel.`)) return
     setBusy(true)
     const result = await markItemUnavailable(order.order_id, item.order_item_id)
     setBusy(false)
@@ -218,7 +219,7 @@ export default function OrderDetails() {
       `${customer.full_name} · ${formatPhoneNumber(customer.contact_number)}`,
       ...(order.receiver_name ? [`Receiver: ${order.receiver_name} · ${formatPhoneNumber(order.receiver_contact)}`] : []),
       `${order.dropoff_street}, ${order.dropoff_barangay}, ${order.dropoff_city}`,
-      ...stores.flatMap((s) => [`${s.name}:`, ...s.items.map((i) => `  ${i.quantity}× ${i.item_name}`)]),
+      ...stores.flatMap((s) => [`${s.name}:`, ...s.items.map((i) => `  ${i.quantity}× ${lineName(i)}`)]),
       `Total: ${formatMoney(total)} (${PAYMENT_METHOD_LABELS[payment?.payment_method] || '—'})`,
     ]
     try {
@@ -415,6 +416,7 @@ export default function OrderDetails() {
                       <td className="py-2 pr-2 font-semibold">{item.quantity}×</td>
                       <td className="py-2">
                         {item.item_name}
+                        {item.options?.length > 0 && <span className="block text-caption text-sonic-ink">{optionsText(item.options)}</span>}
                         {item.unavailable_at && status !== 'cancelled' && (
                           <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
                         )}

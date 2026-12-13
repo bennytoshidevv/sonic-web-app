@@ -3,6 +3,7 @@ import { badRequest, conflict } from '../../middleware/errors.js'
 import { orderTotal } from '../../utils/calc.js'
 import { openNowSql } from '../../utils/openHours.js'
 import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../../utils/notify.js'
+import { checkLineOptions, lineOptionsSql, readOptionIds } from '../../utils/menuOptions.js'
 
 // Order logic shared by the customer, operator and rider routes.
 
@@ -11,7 +12,8 @@ import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../..
 // One JSON object per order, shaped like the mock's getOrderDetails():
 //   { order, stores, history, payment, rider }
 //   order   = customer_orders row + fulfillment_type ('to_buy' | 'to_pickup', calculated)
-//   stores  = order_restaurants (primary first) + restaurant name + that store's order_items
+//   stores  = order_restaurants (primary first) + restaurant name + that store's order_items, each with its
+//             picked choices (options: [{ group_name, option_name, extra_price }], already in unit_price)
 //   history = order_status_history, oldest first
 //   refunds = money going back to the customer, oldest first
 //   item_changes = order_item_changes (items the store didn't have), oldest first; order.waiting_for_customer
@@ -49,7 +51,7 @@ function storesSql(withContacts) {
                    'sent_by_name', (SELECT su.full_name FROM users su WHERE su.user_id = orr.sent_to_store_by),`
                  : ''}
                'items', COALESCE((
-                 SELECT jsonb_agg(to_jsonb(oi) ORDER BY oi.order_item_id)
+                 SELECT jsonb_agg(to_jsonb(oi) || jsonb_build_object('options', ${lineOptionsSql('oi')}) ORDER BY oi.order_item_id)
                    FROM order_items oi
                    JOIN menu_items mi ON mi.item_id = oi.item_id
                    JOIN menu_categories mc ON mc.menu_category_id = mi.menu_category_id
@@ -200,8 +202,9 @@ export async function getCustomerOrders(customerId) {
 export const PAYMENT_METHODS = ['cod', 'gcash', 'maya', 'qr_ph', 'card']
 const MAX_QUANTITY = 99
 
-// Checks the cart lines sent by the browser: [{ item_id, quantity }].
+// Checks the cart lines sent by the browser: [{ item_id, quantity, option_ids? }].
 // Only ids and quantities are trusted; names and prices are read from the database.
+// The same item may come twice with different choices (Iced + Hot), never twice with the same ones.
 export function readLines(lines) {
   if (!Array.isArray(lines) || lines.length === 0) throw badRequest('empty_cart', 'Your cart is empty')
   const seen = new Set()
@@ -212,9 +215,11 @@ export function readLines(lines) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       throw badRequest('invalid_quantity', `Quantity must be 1 to ${MAX_QUANTITY}`)
     }
-    if (seen.has(itemId)) throw badRequest('duplicate_item', 'Each item may appear only once')
-    seen.add(itemId)
-    return { item_id: itemId, quantity }
+    const optionIds = readOptionIds(line?.option_ids)
+    const key = `${itemId}:${optionIds.join(',')}`
+    if (seen.has(key)) throw badRequest('duplicate_item', 'Each item with the same choices may appear only once')
+    seen.add(key)
+    return { item_id: itemId, quantity, option_ids: optionIds }
   })
 }
 
@@ -272,6 +277,12 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
       }
     }
 
+    // The picked choices: the item's own, not sold out, and every group's rules (required, at most N).
+    // unit_price of a line = item price + its choices' extra prices.
+    const pickedOptions = await checkLineOptions(db, lines)
+    const unitPrice = (line, index) =>
+      Math.round((Number(byId.get(line.item_id).price) + pickedOptions.get(index).reduce((sum, o) => sum + o.extra_price, 0)) * 100) / 100
+
     // 3. Stores in cart order; the current rate gives the extra-store fee.
     const storeIds = [...new Set(lines.map((l) => byId.get(l.item_id).restaurant_id))]
     const { rows: rateRows } = await db.query(
@@ -280,7 +291,7 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
     const extraStoreFee = rateRows[0].extra_store_fee
 
     // 4. Total = items subtotal + barangay fee + extra-store fees (same formula as the cart page).
-    const subtotal = lines.reduce((sum, l) => sum + byId.get(l.item_id).price * l.quantity, 0)
+    const subtotal = lines.reduce((sum, l, index) => sum + unitPrice(l, index) * l.quantity, 0)
     const total = orderTotal(subtotal, address.delivery_fee, extraStoreFee * (storeIds.length - 1))
 
     // 5. The order number uses the order id, so take the next id first: SSD-20261125-1014
@@ -311,12 +322,19 @@ export async function placeOrder({ customerId, addressId, lines, paymentMethod, 
         [orderId, restaurantId, index === 0, index === 0 ? 0 : extraStoreFee, fulfillmentType],
       )
     }
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
       const item = byId.get(line.item_id)
-      await db.query(
-        'INSERT INTO order_items (order_id, item_id, quantity, unit_price, item_name) VALUES ($1, $2, $3, $4, $5)',
-        [orderId, line.item_id, line.quantity, item.price, item.name],
+      const { rows: itemRows } = await db.query(
+        'INSERT INTO order_items (order_id, item_id, quantity, unit_price, item_name) VALUES ($1, $2, $3, $4, $5) RETURNING order_item_id',
+        [orderId, line.item_id, line.quantity, unitPrice(line, index), item.name],
       )
+      // The picked choices, copied (name and price frozen): later menu edits never change this order
+      for (const option of pickedOptions.get(index)) {
+        await db.query(
+          'INSERT INTO order_item_options (order_item_id, option_id, group_name, option_name, extra_price) VALUES ($1, $2, $3, $4, $5)',
+          [itemRows[0].order_item_id, option.option_id, option.group_name, option.option_name, option.extra_price],
+        )
+      }
     }
     await db.query("INSERT INTO order_status_history (order_id, status, changed_by) VALUES ($1, 'pending', $2)", [
       orderId,

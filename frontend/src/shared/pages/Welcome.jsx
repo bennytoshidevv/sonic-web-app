@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowRight,
@@ -22,6 +22,7 @@ import { getCuisineTypes, getRestaurants } from '@api'
 import { sortCuisines } from '@shared/utils/cuisines'
 
 const ROLE_NAMES = { customer: 'customer', rider: 'rider', operator: 'operator', admin: 'admin' }
+const NAV_HEIGHT = 64 // px, the top bar (h-16)
 
 // "How it works": the three steps of an order
 const STEPS = [
@@ -47,6 +48,18 @@ export default function Welcome() {
   const { user } = useAuth()
   const [foods, setFoods] = useState(null) // [{ key, image, title, text }] or null while loading
   const [restaurants, setRestaurants] = useState([])
+  // The top bar sits on top of the page. While the blue hero is under it, the bar is see-through (white text, the
+  // yellow button); once the page scrolls onto the white sections, it turns white with a shadow so it still reads as a
+  // bar. The browser tells us when the hero leaves the space under the bar (IntersectionObserver: no work on every scroll).
+  const heroRef = useRef(null)
+  const [overHero, setOverHero] = useState(true)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setOverHero(entry.isIntersecting), {
+      rootMargin: `-${NAV_HEIGHT}px 0px 0px 0px`, // the screen without the bar: is any of the hero still below it?
+    })
+    observer.observe(heroRef.current)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     Promise.all([getCuisineTypes(), getRestaurants()]).then(([cuisines, stores]) => {
@@ -67,13 +80,23 @@ export default function Welcome() {
     })
   }, [])
 
+  // The top bar's main button: yellow on the blue hero, blue on white
+  const mainButton =
+    'inline-flex h-10 items-center gap-1.5 rounded-full px-4 font-display text-small font-semibold transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2'
+  const onBlue = 'bg-sonic-bolt text-sonic-ink hover:brightness-95 focus-visible:outline-white'
+  const onWhite = 'bg-sonic-blue text-white hover:bg-sonic-blue-dark focus-visible:outline-sonic-blue'
+
   const orderButton =
     'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-sonic-bolt px-6 font-display font-semibold text-sonic-ink shadow-card transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-[0.98]'
 
   return (
     <div className="flex min-h-screen flex-col bg-sonic-bg text-sonic-ink">
       {/* Top bar */}
-      <nav className="sticky top-0 z-30 border-b border-sonic-border bg-white/90 backdrop-blur">
+      <nav
+        className={`fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-300 ${
+          overHero ? 'bg-transparent' : 'bg-white shadow-lg shadow-sonic-ink/10'
+        }`}
+      >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link to="/" aria-label="Super Sonic Delivery home" className="shrink-0">
             <img src={logo} alt="Super Sonic Delivery" className="aspect-video w-24 rounded-lg object-cover md:w-28" />
@@ -82,7 +105,7 @@ export default function Welcome() {
             {user ? (
               <Link
                 to={HOME_BY_ROLE[user.role]}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                className={`${mainButton} ${overHero ? onBlue : onWhite}`}
               >
                 Continue as {user.full_name.split(' ')[0]}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -91,13 +114,15 @@ export default function Welcome() {
               <>
                 <Link
                   to="/customer/login"
-                  className="inline-flex h-10 items-center rounded-full px-3 font-display text-small font-semibold text-sonic-ink transition hover:bg-sonic-blue-50 focus-visible:outline-2 focus-visible:outline-sonic-blue"
+                  className={`inline-flex h-10 items-center rounded-full px-3 font-display text-small font-semibold transition focus-visible:outline-2 ${
+                    overHero ? 'text-white hover:bg-white/15 focus-visible:outline-white' : 'text-sonic-ink hover:bg-sonic-blue-50 focus-visible:outline-sonic-blue'
+                  }`}
                 >
                   Log in
                 </Link>
                 <Link
                   to="/customer"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+                  className={`${mainButton} ${overHero ? onBlue : onWhite}`}
                 >
                   Order now
                 </Link>
@@ -108,7 +133,8 @@ export default function Welcome() {
       </nav>
 
       {/* Hero: the page's only gradient. Words and buttons on one side, the food carousel on the other. */}
-      <header className="relative overflow-hidden bg-linear-135 from-sonic-blue to-sonic-violet text-white">
+      {/* pt-16: room for the top bar, which lies on top of the hero */}
+      <header ref={heroRef} className="relative overflow-hidden bg-linear-135 from-sonic-blue to-sonic-violet pt-16 text-white">
         <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-sonic-bolt/20 blur-3xl md:size-96" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-sonic-sky/25 blur-3xl" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-7 px-4 py-6 md:grid-cols-2 md:gap-12 md:py-16">

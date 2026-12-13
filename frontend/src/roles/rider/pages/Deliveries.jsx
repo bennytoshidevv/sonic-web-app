@@ -19,6 +19,7 @@ import {
 } from '@shared/utils/calc'
 import { formatMoney, formatTimestampTime, orderReceiver } from '@shared/utils/format'
 import { riderNextAction } from '@shared/utils/labels'
+import { lineName } from '@shared/utils/menu'
 
 const PROGRESS = ['picked_up', 'on_the_way', 'delivered']
 const PROGRESS_LABELS = { picked_up: 'Picked up', on_the_way: 'On the way', delivered: 'Delivered' }
@@ -60,7 +61,7 @@ function RouteSteps({ entry }) {
               <span className="shrink-0 rounded-full bg-sonic-bg px-2 py-0.5 text-caption text-sonic-muted">Pickup</span>
             </div>
             <p className="text-small text-sonic-muted">{store.address}</p>
-            <p className="text-caption text-sonic-muted">{store.items.map((i) => `${i.item_name} ×${i.quantity}`).join(', ')}</p>
+            <p className="text-caption text-sonic-muted">{store.items.map((i) => `${lineName(i)} ×${i.quantity}`).join(', ')}</p>
           </div>
         </li>
       ))}

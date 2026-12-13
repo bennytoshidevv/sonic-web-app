@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { audit } from '../../utils/audit.js'
 import { checkBoolean, checkMoney, optionalText, requiredText, toId } from '../../utils/validate.js'
+import { optionGroupsSql, readOptionGroups, saveOptionGroups } from '../../utils/menuOptions.js'
 
 // Operator management, part 2 (module 6): menus. Mounted at /api/staff/menus.
 // Operators and the admin only. Edits (especially prices) are written to audit_logs, like the mock.
@@ -39,7 +40,7 @@ async function checkCategoryName(db, restaurantId, name, exceptId = 0) {
 router.get('/:restaurantId', async (req, res) => {
   const { rows } = await query(
     `SELECT c.*,
-            COALESCE((SELECT json_agg(i ORDER BY i.item_id) FROM menu_items i
+            COALESCE((SELECT json_agg(to_jsonb(i) || jsonb_build_object('option_groups', ${optionGroupsSql('i')}) ORDER BY i.item_id) FROM menu_items i
                        WHERE i.menu_category_id = c.menu_category_id AND i.is_active), '[]') AS items
        FROM menu_categories c
       WHERE c.restaurant_id = $1
@@ -115,7 +116,10 @@ router.post('/categories/:id/move', async (req, res) => {
   res.json({ ok: true })
 })
 
-// The item form: { menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name? }.
+// The item form: { menu_category_id, name, description, price, is_available, photo_url?, variant_group?, variant_name?,
+//                  option_groups? }.
+// option_groups: the item's choices (flavor, drink type, sides, add-ons), saved as sent: groups / choices left out are
+// deleted (left out entirely = keep them). Rules in utils/menuOptions.js.
 // photo_url is optional: a URL from POST /api/uploads/menu-items (left out = keep the current photo).
 // variant_group + variant_name: a size of one dish, e.g. "Americano" + "16oz" (both or none; left out = keep them).
 function readVariant(body) {
@@ -137,6 +141,7 @@ function readItem(body) {
     is_available: body?.is_available === undefined ? true : checkBoolean(body.is_available, 'is_available'),
     photo_url: body?.photo_url === undefined ? undefined : optionalText(body.photo_url, 'Photo URL', 255),
     variant: readVariant(body),
+    option_groups: readOptionGroups(body?.option_groups),
   }
 }
 
@@ -156,8 +161,9 @@ router.post('/items', async (req, res) => {
       [data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null,
         data.variant?.group ?? null, data.variant?.name ?? null],
     )
-    await audit(db, { user_id: req.user.user_id, action: 'create_menu_item', target_entity: 'menu_items', target_id: rows[0].item_id, new_value: rows[0] })
-    return rows[0]
+    const optionGroups = await saveOptionGroups(db, rows[0].item_id, data.option_groups ?? [])
+    await audit(db, { user_id: req.user.user_id, action: 'create_menu_item', target_entity: 'menu_items', target_id: rows[0].item_id, new_value: { ...rows[0], option_groups: optionGroups } })
+    return { ...rows[0], option_groups: optionGroups }
   })
   res.status(201).json({ item })
 })
@@ -168,6 +174,7 @@ router.put('/items/:id', async (req, res) => {
   const data = readItem(req.body)
   const item = await withTransaction(async (db) => {
     const old = await lockItem(db, itemId)
+    const { rows: oldGroups } = await db.query(`SELECT ${optionGroupsSql('i')} AS option_groups FROM menu_items i WHERE i.item_id = $1`, [itemId])
     await checkCategoryExists(db, data.menu_category_id)
     const { rows } = await db.query(
       `UPDATE menu_items SET menu_category_id = $2, name = $3, description = $4, price = $5, is_available = $6,
@@ -178,8 +185,11 @@ router.put('/items/:id', async (req, res) => {
       [itemId, data.menu_category_id, data.name, data.description, data.price, data.is_available, data.photo_url ?? null,
         data.variant !== undefined, data.variant?.group ?? null, data.variant?.name ?? null],
     )
-    await audit(db, { user_id: req.user.user_id, action: 'update_menu_item', target_entity: 'menu_items', target_id: itemId, old_value: old, new_value: rows[0] })
-    return rows[0]
+    // Choice prices are audited like the item price (old and new groups in the log)
+    const optionGroups = data.option_groups === undefined ? oldGroups[0].option_groups : await saveOptionGroups(db, itemId, data.option_groups)
+    await audit(db, { user_id: req.user.user_id, action: 'update_menu_item', target_entity: 'menu_items', target_id: itemId,
+      old_value: { ...old, option_groups: oldGroups[0].option_groups }, new_value: { ...rows[0], option_groups: optionGroups } })
+    return { ...rows[0], option_groups: optionGroups }
   })
   res.json({ item })
 })

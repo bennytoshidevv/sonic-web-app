@@ -1,5 +1,6 @@
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { formatMoney, notify, notifyStaff } from '../../utils/notify.js'
+import { itemLabel, lineOptionsSql } from '../../utils/menuOptions.js'
 
 // "Item not available" (decision Dec 10, 2026). A store may say, after the customer ordered, that an item is not
 // available: the operator hears it on Messenger (to pickup), the rider sees it at the store (to buy).
@@ -29,10 +30,11 @@ export async function checkNotWaitingForCustomer(db, orderId) {
   }
 }
 
-// One item of the order with its store, locked until the transaction ends (404 when it is not in this order)
+// One item of the order with its store, locked until the transaction ends (404 when it is not in this order).
+// item_name gets the picked choices ("Milk Tea (Wintermelon, Iced)"), so messages and the history say which line it is.
 async function lockItem(db, orderId, orderItemId) {
   const { rows } = await db.query(
-    `SELECT oi.*, mc.restaurant_id, r.name AS store_name
+    `SELECT oi.*, mc.restaurant_id, r.name AS store_name, ${lineOptionsSql('oi')} AS options
        FROM order_items oi
        JOIN menu_items mi ON mi.item_id = oi.item_id
        JOIN menu_categories mc ON mc.menu_category_id = mi.menu_category_id
@@ -42,7 +44,7 @@ async function lockItem(db, orderId, orderItemId) {
     [orderId, orderItemId],
   )
   if (!rows[0]) throw notFound('not_found', 'This item is not in the order')
-  return rows[0]
+  return { ...rows[0], item_name: itemLabel(rows[0].item_name, rows[0].options).slice(0, 150) }
 }
 
 // The latest payment and what is left of it after refunds
@@ -196,8 +198,12 @@ export async function resolveUnavailable(db, { order, orderItemId, action, repla
     summary = `continue without ${label}`
   } else {
     const chosen = await readReplacement(db, item, replacement)
+    // The replacement comes without choices, so it joins a line of the same item only when that line has none either
     const { rows: same } = await db.query(
-      'SELECT order_item_id, unavailable_at FROM order_items WHERE order_id = $1 AND item_id = $2 FOR UPDATE',
+      `SELECT order_item_id, unavailable_at FROM order_items oi
+        WHERE oi.order_id = $1 AND oi.item_id = $2
+          AND NOT EXISTS (SELECT 1 FROM order_item_options x WHERE x.order_item_id = oi.order_item_id)
+          FOR UPDATE`,
       [order.order_id, chosen.item_id],
     )
     if (same[0]?.unavailable_at) throw badRequest('invalid_item', 'That item is not available either')
@@ -206,6 +212,8 @@ export async function resolveUnavailable(db, { order, orderItemId, action, repla
       await db.query('UPDATE order_items SET quantity = quantity + $2 WHERE order_item_id = $1', [same[0].order_item_id, chosen.quantity])
       await db.query('DELETE FROM order_items WHERE order_item_id = $1', [item.order_item_id])
     } else {
+      // The old item's choices go with it (the replacement has none)
+      await db.query('DELETE FROM order_item_options WHERE order_item_id = $1', [item.order_item_id])
       await db.query(
         `UPDATE order_items SET item_id = $2, item_name = $3, unit_price = $4, quantity = $5, unavailable_at = NULL, unavailable_by = NULL
           WHERE order_item_id = $1`,

@@ -4,6 +4,7 @@ import StatusBadge from '@shared/components/StatusBadge'
 import { averageRating, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
 import { orderStatusMessage } from '@shared/utils/labels'
+import { lineName } from '@shared/utils/menu'
 
 const primaryLink =
   'inline-flex min-h-10 items-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue'
@@ -61,7 +62,7 @@ export default function OrderCard({ entry, onReorder }) {
           <span className="font-semibold">
             {itemCount} {itemCount === 1 ? 'item' : 'items'}:
           </span>{' '}
-          {items.map((item) => `${item.item_name} ×${item.quantity}`).join(', ')}
+          {items.map((item) => `${lineName(item)} ×${item.quantity}`).join(', ')}
         </p>
       </div>
 

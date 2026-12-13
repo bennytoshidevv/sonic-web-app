@@ -2,6 +2,7 @@ import { query, withTransaction } from '../../db.js'
 import { conflict, notFound } from '../../middleware/errors.js'
 import { notify, notifyStaff } from '../../utils/notify.js'
 import { processRefundEvent } from './refunds.service.js'
+import { itemLabel, lineOptionsSql } from '../../utils/menuOptions.js'
 import { createSession, expireSession, isOnlineMethod, isPaymongoReady, paidPaymentOf, retrieveSession, toCentavos } from './paymongo.js'
 
 // Online payments. The checkout session id (cs_...) is kept in payments.provider_reference_id.
@@ -10,14 +11,14 @@ const METHOD_NAMES = { gcash: 'GCash', maya: 'Maya', qr_ph: 'QR Ph', card: 'card
 
 // What the customer sees on the PayMongo page, from the order's own snapshots: items, delivery fee, extra stores.
 async function lineItemsOf(db, order) {
-  const { rows: items } = await db.query('SELECT item_name, unit_price, quantity FROM order_items WHERE order_id = $1 ORDER BY order_item_id', [
+  const { rows: items } = await db.query(`SELECT oi.item_name, oi.unit_price, oi.quantity, ${lineOptionsSql('oi')} AS options FROM order_items oi WHERE oi.order_id = $1 ORDER BY oi.order_item_id`, [
     order.order_id,
   ])
   const { rows: extra } = await db.query('SELECT COALESCE(sum(extra_store_fee), 0) AS fee FROM order_restaurants WHERE order_id = $1', [
     order.order_id,
   ])
   return [
-    ...items.map((i) => ({ name: i.item_name, amount: toCentavos(i.unit_price), quantity: i.quantity })),
+    ...items.map((i) => ({ name: itemLabel(i.item_name, i.options), amount: toCentavos(i.unit_price), quantity: i.quantity })),
     { name: 'Delivery fee', amount: toCentavos(order.base_delivery_fee), quantity: 1 },
     { name: 'Extra-store fee', amount: toCentavos(extra[0].fee), quantity: 1 },
   ]

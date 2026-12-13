@@ -9,6 +9,7 @@ import { useAuth } from '@shared/auth/AuthContext'
 import { useCart } from '@customer/context/CartContext'
 import { getCartItemDetails, getCustomerOrders } from '@api'
 import { findProblem } from '@customer/hooks/useCartDetails'
+import { sameChoices } from '@shared/utils/menu'
 
 // Delivered and cancelled orders are "past"; every other status is "active".
 function isPast(entry) {
@@ -49,7 +50,10 @@ export default function Orders() {
     const toAdd = []
     for (const ordered of orderedItems) {
       const item = current.find((c) => c.item_id === ordered.item_id)
-      if (item && !findProblem(item)) toAdd.push({ item, restaurant: item.restaurant, quantity: ordered.quantity })
+      if (!item || findProblem(item)) continue
+      // The same choices, if the store still has them all (else this line is skipped: the customer picks again)
+      const options = sameChoices(item, ordered.options ?? [])
+      if (options) toAdd.push({ item, restaurant: item.restaurant, quantity: ordered.quantity, options })
     }
 
     if (toAdd.length === 0) {

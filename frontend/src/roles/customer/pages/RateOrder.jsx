@@ -11,6 +11,7 @@ import { getOrderDetails, getOrderReviews, getRiderReviews, submitOrderReviews }
 import { errorText } from '@shared/utils/errors'
 import { averageRating, minutesBetween } from '@shared/utils/calc'
 import { formatDate, formatTimestampTime } from '@shared/utils/format'
+import { lineName } from '@shared/utils/menu'
 
 const RATING_WORDS = ['', 'Terrible', 'Poor', 'Okay', 'Good', 'Excellent!']
 const STORE_CHIPS = ['Delicious food', 'Hot & fresh', 'Secure packaging', 'Generous portion']
@@ -177,7 +178,7 @@ export default function RateOrder() {
   const alreadyRated = reviews.restaurantReviews.length > 0 || reviews.riderReview !== null
   const firstReview = reviews.restaurantReviews[0] || reviews.riderReview
 
-  const storeSubtitle = (store) => store.items.map((i) => `${i.item_name} ×${i.quantity}`).join(', ')
+  const storeSubtitle = (store) => store.items.map((i) => `${lineName(i)} ×${i.quantity}`).join(', ')
   const storeBadge = (index) => (stores.length > 1 ? `Store ${index + 1}` : null)
   const riderSubtitle = rider
     ? [rider.vehicle_type, rider.plate_number, deliveryMinutes !== null && `Delivered in ${deliveryMinutes} min`]

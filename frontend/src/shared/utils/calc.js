@@ -12,9 +12,14 @@ export function cartItemCount(lines) {
   return lines.reduce((sum, line) => sum + line.quantity, 0)
 }
 
-// One cart line: price × quantity.
+// Price of ONE of a cart line: the item price + the extra prices of its picked choices (flavor, add-ons, ...).
+export function lineUnitPrice(line) {
+  return Number(line.price) + (line.options ?? []).reduce((sum, option) => sum + Number(option.extra_price), 0)
+}
+
+// One cart line: (item price + choices) × quantity.
 export function lineTotal(line) {
-  return line.price * line.quantity
+  return lineUnitPrice(line) * line.quantity
 }
 
 // Items subtotal: all line totals added up.

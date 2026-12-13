@@ -332,6 +332,31 @@ export const menu_items = [
   menuItem(24, 11, 'Carbonara', 149.0, 'Creamy carbonara with bacon and garlic bread.'),
 ]
 
+// Choices on a menu item (decision Dec 14, 2026): flavor, drink type, sides, add-ons. Set per item by staff.
+// max_choices 1 = pick one; more = pick up to N. min_choices 1 = required. extra_price is added to the item price.
+export const menu_option_groups = [
+  { group_id: 1, item_id: 14, name: 'Sugar level', min_choices: 1, max_choices: 1, sort_order: 0 },
+  { group_id: 2, item_id: 14, name: 'Drink type', min_choices: 1, max_choices: 1, sort_order: 1 },
+  { group_id: 3, item_id: 14, name: 'Add-ons', min_choices: 0, max_choices: 3, sort_order: 2 },
+  { group_id: 4, item_id: 10, name: 'Sides', min_choices: 0, max_choices: 2, sort_order: 0 },
+]
+
+export const menu_options = [
+  { option_id: 1, group_id: 1, name: '100% sweet', extra_price: 0, is_available: true, sort_order: 0 },
+  { option_id: 2, group_id: 1, name: '50% sweet', extra_price: 0, is_available: true, sort_order: 1 },
+  { option_id: 3, group_id: 1, name: '25% sweet', extra_price: 0, is_available: true, sort_order: 2 },
+  { option_id: 4, group_id: 2, name: 'Iced', extra_price: 0, is_available: true, sort_order: 0 },
+  { option_id: 5, group_id: 2, name: 'Hot', extra_price: 0, is_available: true, sort_order: 1 },
+  { option_id: 6, group_id: 3, name: 'Extra pearls', extra_price: 10, is_available: true, sort_order: 0 },
+  { option_id: 7, group_id: 3, name: 'Nata de coco', extra_price: 10, is_available: true, sort_order: 1 },
+  { option_id: 8, group_id: 3, name: 'Cream cheese', extra_price: 20, is_available: false, sort_order: 2 },
+  { option_id: 9, group_id: 4, name: 'Java rice', extra_price: 25, is_available: true, sort_order: 0 },
+  { option_id: 10, group_id: 4, name: 'Atchara', extra_price: 15, is_available: true, sort_order: 1 },
+]
+
+// The picked choices of an order line, copied at checkout (order_items.unit_price already includes them).
+export const order_item_options = []
+
 // ---------- restaurant_reviews ----------
 // One review per delivered order per restaurant (order_id points to customer_orders, mocked later).
 export const restaurant_reviews = [
@@ -525,13 +550,23 @@ export async function getRestaurant(restaurant_id) {
 }
 
 // A restaurant's active menu categories (in display order), each with its active items.
+// A menu item with its choice groups (option_groups: [{ group_id, name, min_choices, max_choices, options: [...] }]),
+// as every menu, cart and staff read returns it.
+function withOptionGroups(item) {
+  const option_groups = menu_option_groups
+    .filter((g) => g.item_id === item.item_id)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((g) => ({ ...g, options: menu_options.filter((o) => o.group_id === g.group_id).sort((a, b) => a.sort_order - b.sort_order) }))
+  return { ...item, option_groups }
+}
+
 export async function getMenu(restaurant_id) {
   return menu_categories
     .filter((c) => c.restaurant_id === restaurant_id && c.is_active)
     .sort((a, b) => a.display_order - b.display_order)
     .map((c) => ({
       ...c,
-      items: menu_items.filter((i) => i.menu_category_id === c.menu_category_id && i.is_active),
+      items: menu_items.filter((i) => i.menu_category_id === c.menu_category_id && i.is_active).map(withOptionGroups),
     }))
 }
 
@@ -637,7 +672,7 @@ export async function getCartItemDetails(item_ids) {
       const category = menu_categories.find((c) => c.menu_category_id === item.menu_category_id)
       const r = restaurants.find((x) => x.restaurant_id === category.restaurant_id)
       return {
-        ...item,
+        ...withOptionGroups(item),
         restaurant: {
           restaurant_id: r.restaurant_id,
           name: r.name,
@@ -837,6 +872,10 @@ export async function getPaymentMethods() {
 // Returns { order } or { error: 'unavailable' | 'fee_not_set' | 'payment_method_unavailable' }.
 // payment_method_unavailable: an online method that is not switched on (getPaymentMethods), refused before the order exists.
 // receiver_name / receiver_contact: someone else receives the order (both or none; none = the customer).
+// Choices: each line may have option_ids (menu_options of that item). Every group's rules must hold (a required group
+// without a choice or more than max_choices -> 400 invalid_options), a sold-out or unknown choice -> 409 unavailable.
+// unit_price = item price + the choices' extra prices; the choices are copied into order_item_options. The same item
+// may be two lines with different choices (same choices twice -> 400 duplicate_item).
 export async function placeOrder({ customer_id, address, lines, stores, payment_method, order_notes, amount, receiver_name = null, receiver_contact = null }) {
   if (Boolean(receiver_name) !== Boolean(receiver_contact)) return { error: 'receiver_incomplete' }
   if (!(await getPaymentMethods()).methods.includes(payment_method)) return { error: 'payment_method_unavailable' }
@@ -848,6 +887,12 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
     const restaurant = category && restaurants.find((r) => r.restaurant_id === category.restaurant_id)
     if (!item || !item.is_active || !item.is_available || !restaurant.is_active || !isOpenNow(restaurant)) {
       return { error: 'unavailable' }
+    }
+    const picked = line.option_ids ?? []
+    for (const group of withOptionGroups(item).option_groups) {
+      const inGroup = group.options.filter((o) => picked.includes(o.option_id))
+      if (inGroup.some((o) => !o.is_available)) return { error: 'unavailable' }
+      if (inGroup.length < group.min_choices || inGroup.length > group.max_choices) return { error: 'invalid_options' }
     }
   }
 
@@ -892,14 +937,21 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
   })
 
   for (const line of lines) {
+    const order_item_id = order_items.length + 1
+    const picked = menu_options.filter((o) => (line.option_ids ?? []).includes(o.option_id))
     order_items.push({
-      order_item_id: order_items.length + 1,
+      order_item_id,
       order_id,
       item_id: line.item_id,
       quantity: line.quantity,
-      unit_price: line.price,
+      unit_price: line.price + picked.reduce((sum, o) => sum + o.extra_price, 0),
       item_name: line.name,
     })
+    for (const option of picked) {
+      const group = menu_option_groups.find((g) => g.group_id === option.group_id)
+      order_item_options.push({ order_item_option_id: order_item_options.length + 1, order_item_id, option_id: option.option_id,
+        group_name: group.name, option_name: option.name, extra_price: option.extra_price })
+    }
   }
 
   order_status_history.push({
@@ -2767,7 +2819,7 @@ export async function getMenuForStaff(restaurant_id) {
   return menu_categories
     .filter((c) => c.restaurant_id === restaurant_id)
     .sort((a, b) => a.display_order - b.display_order)
-    .map((c) => ({ ...c, items: menu_items.filter((i) => i.menu_category_id === c.menu_category_id && i.is_active).map((i) => ({ ...i })) }))
+    .map((c) => ({ ...c, items: menu_items.filter((i) => i.menu_category_id === c.menu_category_id && i.is_active).map(withOptionGroups) }))
 }
 
 export async function saveMenuCategory(staff_id, restaurant_id, { menu_category_id, category_name }) {
@@ -2803,6 +2855,9 @@ export async function moveMenuCategory(staff_id, menu_category_id, direction) {
 }
 
 // Add or edit a menu item. Price changes only affect new carts (placed orders keep order_items.unit_price).
+// option_groups (optional): the item's choices as the form shows them, saved as sent (groups and choices left out are
+// deleted; left out entirely = keep them). Each group: name, min_choices (0 optional, 1 required), max_choices
+// (1 = pick one, at most the number of choices), options [{ name, extra_price >= 0, is_available }] -> else 400 invalid_options.
 export async function saveMenuItem(staff_id, data) {
   const price = Math.round(Number(data.price) * 100) / 100
   if (!data.name.trim() || !(price > 0) || !data.menu_category_id) return { error: 'invalid' }

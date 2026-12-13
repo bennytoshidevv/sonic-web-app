@@ -124,7 +124,7 @@ export function placeOrder({ address, lines, stores, payment_method, order_notes
   const sorted = [...lines].sort((a, b) => storeOrder.indexOf(a.restaurant_id) - storeOrder.indexOf(b.restaurant_id))
   return api.post('/orders', {
     address_id: address.address_id,
-    lines: sorted.map((line) => ({ item_id: line.item_id, quantity: line.quantity })),
+    lines: sorted.map((line) => ({ item_id: line.item_id, quantity: line.quantity, option_ids: (line.options ?? []).map((o) => o.option_id) })),
     payment_method,
     order_notes,
     receiver_name,

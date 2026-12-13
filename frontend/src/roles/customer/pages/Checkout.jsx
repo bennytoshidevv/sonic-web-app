@@ -27,6 +27,7 @@ import { useCart } from '@customer/context/CartContext'
 import { getBarangays, getPaymentMethods, placeOrder, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
 import { cartItemCount, cartSubtotal, extraStoreFees, lineTotal, orderTotal } from '@shared/utils/calc'
+import { optionsText } from '@shared/utils/menu'
 import { formatDeliveryFee, formatMoney, formatStreetLine } from '@shared/utils/format'
 import { PAYMENT_METHOD_LABELS } from '@shared/utils/labels'
 import { useCartDetails } from '@customer/hooks/useCartDetails'
@@ -413,9 +414,10 @@ export default function Checkout() {
                     </summary>
                     <ul className="flex flex-col gap-1 px-3 pb-3 text-small text-sonic-muted">
                       {storeLines.map((line) => (
-                        <li key={line.item_id} className="flex justify-between gap-3">
+                        <li key={line.key} className="flex justify-between gap-3">
                           <span>
                             {line.quantity}× {line.name}
+                            {line.options?.length > 0 && <span className="block text-caption">{optionsText(line.options)}</span>}
                           </span>
                           <span>{formatMoney(lineTotal(line))}</span>
                         </li>

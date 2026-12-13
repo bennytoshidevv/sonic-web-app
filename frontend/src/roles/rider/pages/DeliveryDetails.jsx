@@ -26,6 +26,7 @@ import {
 import { formatMoney, formatPhoneNumber, formatTimeAgo, formatTimestampTime, mapsLink, orderReceiver } from '@shared/utils/format'
 import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS, riderNextAction } from '@shared/utils/labels'
 import useShareLocation from '@rider/hooks/useShareLocation'
+import { lineName, optionsText } from '@shared/utils/menu'
 
 // "Liza Bautista" → "LB"
 function initials(name) {
@@ -198,7 +199,7 @@ export default function DeliveryDetails() {
   }
 
   async function itemUnavailable(item) {
-    if (!window.confirm(`${item.item_name} ×${item.quantity} is not available at the store? The customer is told and chooses what to do. Wait before buying the rest.`)) return
+    if (!window.confirm(`${lineName(item)} ×${item.quantity} is not available at the store? The customer is told and chooses what to do. Wait before buying the rest.`)) return
     setError('')
     setBusy(true)
     const result = await markItemUnavailableByRider(order.order_id, item.order_item_id)
@@ -522,6 +523,8 @@ export default function DeliveryDetails() {
                       )}
                       <span className="min-w-0 flex-1">
                         <span className="font-semibold">{item.quantity}×</span> {item.item_name}
+                        {/* the choices, so the rider orders exactly this at the store */}
+                        {item.options?.length > 0 && <span className="block text-caption font-medium text-sonic-ink">{optionsText(item.options)}</span>}
                         {item.unavailable_at && (
                           <span className="ml-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-red-700">Not available</span>
                         )}

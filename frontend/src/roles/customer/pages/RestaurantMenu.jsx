@@ -8,7 +8,7 @@ import CartBar from '@customer/components/CartBar'
 import Chip from '@shared/components/Chip'
 import EmptyState from '@shared/components/EmptyState'
 import MenuItemCard from '@shared/components/MenuItemCard'
-import SizePicker from '@customer/components/SizePicker'
+import ItemSheet from '@customer/components/ItemSheet'
 import { menuCards } from '@shared/utils/menu'
 import StatusBadge from '@shared/components/StatusBadge'
 import Toast from '@shared/components/Toast'
@@ -60,8 +60,8 @@ export default function RestaurantMenu() {
   const [loading, setLoading] = useState(true)
   const [showHours, setShowHours] = useState(false)
   const [activeCategory, setActiveCategory] = useState(null)
-  const [pendingItem, setPendingItem] = useState(null) // item waiting for the "another store?" answer
-  const [pickingSize, setPickingSize] = useState(null) // a dish with sizes whose + was tapped (SizePicker)
+  const [pendingItem, setPendingItem] = useState(null) // { item, options, quantity } waiting for the "another store?" answer
+  const [openCard, setOpenCard] = useState(null) // the card whose item sheet is open (ItemSheet)
   const [today] = useState(() => new Date().getDay()) // 0 = Sunday, read once when the page opens
   const [liked, setLiked] = useState(false)
   const [toast, setToast] = useState('')
@@ -172,14 +172,26 @@ export default function RestaurantMenu() {
   // This store would be an extra store if the cart already has items from other stores.
   const isExtraStore = stores.length > 0 && !stores.some((s) => s.restaurant_id === restaurant.restaurant_id)
 
-  function handleAdd(item) {
-    if (isExtraStore) setPendingItem(item) // ask first: an extra store adds a fee
-    else addItem(item, restaurant)
+  // options = the picked choices (flavor, add-ons, ...), quantity from the item sheet (the + button adds 1)
+  function handleAdd(item, options = [], quantity = 1) {
+    if (isExtraStore) setPendingItem({ item, options, quantity }) // ask first: an extra store adds a fee
+    else addToCart({ item, options, quantity })
+  }
+
+  function addToCart({ item, options, quantity }) {
+    addItem(item, restaurant, options, quantity)
+    if (quantity > 1 || options.length > 0) showToast(`Added ${quantity} × ${item.name} to your cart`)
   }
 
   function confirmExtraStore() {
-    addItem(pendingItem, restaurant)
+    addToCart(pendingItem)
     setPendingItem(null)
+  }
+
+  // The + on a card: an item with sizes or choices opens its sheet (the customer must choose); a plain item is added
+  function quickAdd(card) {
+    if (card.sizes || card.item.option_groups?.length > 0) setOpenCard(card)
+    else handleAdd(card.item)
   }
 
   async function toggleLike() {
@@ -440,7 +452,8 @@ export default function RestaurantMenu() {
                       <p className="text-small text-sonic-muted">No items in this category yet.</p>
                     ) : (
                       <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] md:gap-4">
-                        {/* Sizes of one dish (Americano 16oz / 22oz) are one card; its + opens the size picker */}
+                        {/* Sizes of one dish (Americano 16oz / 22oz) are one card. Tapping a card opens its item sheet
+                            (description, sizes, choices); + adds a plain item right away. */}
                         {menuCards(category.items).map((card) =>
                           card.sizes ? (
                             <MenuItemCard
@@ -448,7 +461,8 @@ export default function RestaurantMenu() {
                               sizes={card.sizes}
                               quantity={card.sizes.reduce((sum, s) => sum + quantityOf(s.item_id), 0)}
                               canOrder={isOpen}
-                              onAdd={() => setPickingSize(card)}
+                              onOpen={() => setOpenCard(card)}
+                              onAdd={() => quickAdd(card)}
                             />
                           ) : (
                             <MenuItemCard
@@ -456,7 +470,8 @@ export default function RestaurantMenu() {
                               item={card.item}
                               quantity={quantityOf(card.item.item_id)}
                               canOrder={isOpen}
-                              onAdd={() => handleAdd(card.item)}
+                              onOpen={() => setOpenCard(card)}
+                              onAdd={() => quickAdd(card)}
                             />
                           ),
                         )}
@@ -471,7 +486,7 @@ export default function RestaurantMenu() {
       </div>
 
       {/* "Add from another store?" prompt (extra-store fee from rate_settings) */}
-      <SizePicker dish={pickingSize} quantityOf={quantityOf} onAdd={handleAdd} onClose={() => setPickingSize(null)} />
+      <ItemSheet card={openCard} canOrder={isOpen} quantityOf={quantityOf} onAdd={handleAdd} onClose={() => setOpenCard(null)} />
 
       <BottomSheet
         open={pendingItem !== null}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getCartItemDetails, getRateSettings } from '@api'
+import { sameChoices } from '@shared/utils/menu'
 
 // Checks a cart item against the current menu data. Returns null when it can be ordered,
 // or the reason it cannot: 'removed', 'closed' (restaurant closed) or 'sold_out'.
@@ -11,8 +12,8 @@ export function findProblem(current) {
 }
 
 // Used by the Cart and Checkout pages. Loads the current data for the items in the cart and
-// the rate settings, and returns the cart lines with the current price, photo, description
-// and any `problem` (sold out, closed, removed).
+// the rate settings, and returns the cart lines with the current price, photo, description, choices (today's prices)
+// and any `problem` (sold out, closed, removed, choices_changed).
 export function useCartDetails(lines) {
   const [details, setDetails] = useState(null) // item_id → current menu item + restaurant status
   const [rates, setRates] = useState(null)
@@ -31,12 +32,14 @@ export function useCartDetails(lines) {
 
   const cartLines = lines.map((line) => {
     const current = details[line.item_id]
+    const options = current ? sameChoices(current, line.options ?? []) : line.options
     return {
       ...line,
       price: current ? current.price : line.price,
+      options: options ?? line.options,
       description: current ? current.description : null,
       photo_url: current ? current.photo_url : null,
-      problem: findProblem(current),
+      problem: findProblem(current) ?? (options === null ? 'choices_changed' : null),
     }
   })
 

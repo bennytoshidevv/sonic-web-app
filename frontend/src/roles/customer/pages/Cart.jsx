@@ -54,7 +54,7 @@ export default function Cart() {
   const canCheckout = blockMessage === null
 
   function removeProblems() {
-    removeItems(problemLines.map((line) => line.item_id))
+    removeItems(problemLines.map((line) => line.key))
   }
 
   function handleClearCart() {
@@ -202,11 +202,11 @@ export default function Cart() {
 
                 {storeLines.map((line) => (
                   <CartItemRow
-                    key={line.item_id}
+                    key={line.key}
                     line={line}
-                    onIncrease={() => changeQuantity(line.item_id, 1)}
-                    onDecrease={() => changeQuantity(line.item_id, -1)}
-                    onRemove={() => removeItems([line.item_id])}
+                    onIncrease={() => changeQuantity(line.key, 1)}
+                    onDecrease={() => changeQuantity(line.key, -1)}
+                    onRemove={() => removeItems([line.key])}
                   />
                 ))}
               </section>

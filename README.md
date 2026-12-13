@@ -321,6 +321,18 @@ Every `git push` to `main` updates both. Vercel rebuilds the website; Render red
   (**Environment**). The webhook address is `https://<your service>.onrender.com/api/payments/webhook`. Until both are
   set, checkout offers COD only. `ONLINE_PAYMENT_METHODS` (default `gcash,qr_ph`) can add `maya` / `card`.
 
+## Staff login (operator and admin)
+
+The landing page has no Operator or Admin buttons, on purpose: it is for customers and riders. Staff open their login
+page directly; save it as a bookmark on the office computer or phone:
+
+- Operator: `https://sonic-web-app-omega.vercel.app/operator/login` (locally `http://localhost:5173/operator/login`)
+- Admin: `https://sonic-web-app-omega.vercel.app/admin/login` (locally `http://localhost:5173/admin/login`)
+
+Hiding the links is not the protection: the passwords, the role check on every request and the login attempt limit are.
+After 5 wrong passwords for one email within 15 minutes, logins with that email are refused until the 15 minutes are over
+(`backend/src/middleware/loginLimit.js`). Give the live admin a strong password (`ADMIN_PASSWORD`), never `sonic1234`.
+
 ## Continue with Google (customers and riders)
 
 The customer and rider login pages, the customer sign-up and the rider application have Google's

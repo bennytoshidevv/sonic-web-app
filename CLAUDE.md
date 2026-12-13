@@ -137,6 +137,9 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   webhook `payment.refund.updated` or "Check status") or "Mark refunded by hand" (reference number). The customer sees
   the refund and its status on the order and is notified. Logic: `backend/src/modules/payments/refunds.service.js`.
   Existing DB: `npm run db:migrate:refunds`.
+- Staff login and attempt limit (decision Dec 14, 2026): the landing page links customers and riders only; staff open
+  `/operator/login` / `/admin/login` directly (root README "Staff login"). `POST /api/auth/login` has `loginLimit`
+  (express-rate-limit, `backend/src/middleware/loginLimit.js`): 5 wrong passwords per email in 15 minutes → 429 `too_many_attempts`.
 - Continue with Google (decision Dec 14, 2026): customer and rider login / sign-up / rider application use Google
   Identity Services (`frontend/src/shared/auth/GoogleSignIn.jsx`, `VITE_GOOGLE_CLIENT_ID`); the API checks the ID token
   with google-auth-library (`modules/auth/google.js`, `GOOGLE_CLIENT_ID`, `POST /api/auth/google`). `users.google_id`;

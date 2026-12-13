@@ -75,6 +75,30 @@ describe('login', () => {
     // An unknown page name
     assert.equal((await onPage('customer@sonic.ph', 'boss')).body.error, 'invalid_role')
   })
+
+  test('after 5 wrong passwords for one email, logins with it are refused for 15 minutes (429)', async () => {
+    const email = `guess${Date.now()}@test.ph`
+    const reg = await call('POST', '/auth/register', {
+      full_name: 'Guess Test', email, contact_number: '09170000001', password: 'password123',
+    })
+    assert.equal(reg.status, 201)
+    // Correct logins don't use up attempts
+    for (let i = 0; i < 3; i++) assert.equal((await login(email, 'password123')).status, 200)
+    // 5 wrong passwords (any capitals: the same email) are answered normally
+    for (let i = 0; i < 5; i++) {
+      const wrong = await login(i === 0 ? email.toUpperCase() : email, `wrong${i}`)
+      assert.equal(wrong.status, 401)
+    }
+    // Then even the right password is refused
+    for (const password of ['wrong5', 'password123']) {
+      const res = await login(email, password)
+      assert.equal(res.status, 429)
+      assert.equal(res.body.error, 'too_many_attempts')
+      assert.equal(res.body.retry_after_minutes, 15)
+    }
+    // Other accounts are not affected
+    assert.equal((await login('customer@sonic.ph')).status, 200)
+  })
 })
 
 describe('register and apply', () => {

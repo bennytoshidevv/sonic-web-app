@@ -14,11 +14,11 @@ npm run build
 
 | Role | Section | Login | Sign up |
 |---|---|---|---|
-| Everyone | `/` (welcome page: choose how to continue) | | |
+| Everyone | `/` (landing page: customers and riders; staff are not linked there) | | |
 | Customer | `/customer` | `/customer/login` | `/customer/register` (active right away) |
 | Rider | `/rider` | `/rider/login` | `/rider/apply` (needs an operator's approval) |
-| Operator | `/operator` | `/operator/login` | `/operator/apply` (needs the admin's approval) |
-| Admin | `/admin` (Reports, Rider savings, Settings + all operator pages) | `/admin/login` | none |
+| Operator | `/operator` (open the login directly, e.g. a bookmark) | `/operator/login` | `/operator/apply` (needs the admin's approval) |
+| Admin | `/admin` (Reports, Rider savings, Settings + all operator pages; open the login directly) | `/admin/login` | none |
 
 ## Demo accounts
 

@@ -7,6 +7,7 @@ import { checkContactNumber, checkPassword, cleanEmail, requireFields } from '..
 import { audit } from '../../utils/audit.js'
 import { notifyStaff } from '../../utils/notify.js'
 import { verifyGoogleCredential } from './google.js'
+import { loginLimit } from '../../middleware/loginLimit.js'
 
 // Auth: login, customer sign-up, rider/operator applications, own profile and password.
 // Responses keep the same shape as the mock functions ({ user }, { ok: true }, { error }).
@@ -29,7 +30,8 @@ async function emailTaken(email, exceptUserId = 0) {
 
 // POST /api/auth/login  { email, password, role? } -> { token, user }
 // Errors: 401 invalid, 403 wrong_login_page (+ the account's role), 403 suspended, 403 inactive, 400 invalid_role
-router.post('/login', async (req, res) => {
+// loginLimit: after 5 wrong passwords for one email in 15 minutes, 429 too_many_attempts (middleware/loginLimit.js)
+router.post('/login', loginLimit, async (req, res) => {
   requireFields(req.body, ['email', 'password'])
   const email = String(req.body.email).trim().toLowerCase()
 

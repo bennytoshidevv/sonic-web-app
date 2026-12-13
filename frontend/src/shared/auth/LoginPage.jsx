@@ -45,6 +45,11 @@ const BLOCKED_MESSAGES = {
     title: 'Account suspended.',
     text: 'This account has been restricted. Please contact Super Sonic Delivery operations.',
   },
+  // The API's login attempt limit: 5 wrong passwords for this email within 15 minutes (backend middleware/loginLimit.js)
+  too_many_attempts: {
+    title: 'Too many wrong passwords.',
+    text: 'To keep this account safe, logging in with this email is paused for up to 15 minutes. Please wait, then try again.',
+  },
   network: {
     title: "Can't reach the server.",
     text: 'Check your connection, then try again.',

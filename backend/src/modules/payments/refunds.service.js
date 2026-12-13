@@ -112,11 +112,18 @@ const REFUSED = {
   payment_not_refundable: 'PayMongo does not allow refunds for this payment. Refund it by hand.',
   livemode_mismatched: 'This payment was made in the other PayMongo mode (test / live) than the current key. Refund it by hand.',
 }
+// The answer also carries PayMongo's own words (provider_message, provider_code, provider_field: which field it
+// objected to), shown on the Refunds page under our explanation, so nobody has to dig in the server log.
 function refusedBy(err) {
   if (!err.providerErrors?.length) return err // PayMongo could not be reached at all
   const [first] = err.providerErrors
-  const text = REFUSED[first.code] ?? `PayMongo refused the refund: ${first.detail ?? first.code}. Refund it by hand.`
-  return new HttpError(502, 'paymongo_refused', text)
+  const refused = new HttpError(502, 'paymongo_refused', REFUSED[first.code] ?? 'PayMongo refused the refund. Refund it by hand.')
+  refused.extra = {
+    provider_code: first.code ?? null,
+    provider_message: err.providerErrors.map((e) => e.detail ?? e.code).filter(Boolean).join(' ') || null,
+    provider_field: first.source?.attribute ?? null,
+  }
+  return refused
 }
 
 export async function refundViaPaymongo(refundId, userId) {

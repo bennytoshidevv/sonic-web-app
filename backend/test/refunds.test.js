@@ -171,8 +171,16 @@ describe('refund via PayMongo', () => {
     assert.equal(res.status, 502)
     assert.equal(res.body.error, 'paymongo_refused')
     assert.match(res.body.message, /balance is too low/)
+    assert.equal(res.body.provider_code, 'available_balance_insufficient')
+    assert.equal(res.body.provider_message, 'Refund amount is greater than the available payout amount.')
+    // PayMongo's own words and the field it objected to come back too
+    nextRefund = { errors: [{ code: 'parameter_invalid', detail: 'reason is not valid.', source: { pointer: 'reason', attribute: 'reason' } }] }
+    const invalid = (await staff(`/${refund.refund_id}/paymongo`)).body
+    assert.deepEqual([invalid.provider_code, invalid.provider_message, invalid.provider_field], ['parameter_invalid', 'reason is not valid.', 'reason'])
     nextRefund = { errors: [{ code: 'something_new', detail: 'QR Ph refunds are paused.' }] }
-    assert.match((await staff(`/${refund.refund_id}/paymongo`)).body.message, /PayMongo refused the refund: QR Ph refunds are paused./)
+    const other = (await staff(`/${refund.refund_id}/paymongo`)).body
+    assert.equal(other.message, 'PayMongo refused the refund. Refund it by hand.')
+    assert.equal(other.provider_message, 'QR Ph refunds are paused.')
     assert.deepEqual((await refundOf(orderId)).map((r) => [r.refund_status, r.refund_method]), [['pending', null]])
     nextRefund = { status: 'processing', transfer_link: 'https://claim.test/retry' }
     assert.equal((await staff(`/${refund.refund_id}/paymongo`)).status, 200) // can try again

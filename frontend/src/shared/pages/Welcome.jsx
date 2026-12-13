@@ -48,7 +48,7 @@ export default function Welcome() {
   const { user } = useAuth()
   const [foods, setFoods] = useState(null) // [{ key, image, title, text }] or null while loading
   const [restaurants, setRestaurants] = useState([])
-  // The top bar sits on top of the page. While the blue hero is under it, the bar is see-through (white text, the
+  // The top bar sits on top of the page. While the blue hero is under it, the bar is solid blue (white text, the
   // yellow button); once the page scrolls onto the white sections, it turns white with a shadow so it still reads as a
   // bar. The browser tells us when the hero leaves the space under the bar (IntersectionObserver: no work on every scroll).
   const heroRef = useRef(null)
@@ -94,7 +94,7 @@ export default function Welcome() {
       {/* Top bar */}
       <nav
         className={`fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-300 ${
-          overHero ? 'bg-transparent' : 'bg-white shadow-lg shadow-sonic-ink/10'
+          overHero ? 'bg-sonic-blue' : 'bg-white shadow-lg shadow-sonic-ink/10'
         }`}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">

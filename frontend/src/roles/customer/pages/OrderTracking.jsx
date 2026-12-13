@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Banknote, Loader2, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Banknote, Loader2, Undo2, Bike, ExternalLink, MapPin, MessageSquareText, PackageCheck, Phone, ReceiptText, RefreshCw, Star, StickyNote, Store, Wallet, XCircle, Zap } from 'lucide-react'
 import BottomSheet from '@shared/components/BottomSheet'
 import ContactSonic from '@customer/components/ContactSonic'
 import Button from '@shared/components/Button'
@@ -19,6 +19,41 @@ import { PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 // "09181234567" → "0918 123 4567"
 function formatPhone(number) {
   return number.replace(/^(\d{4})(\d{3})(\d{4})$/, '$1 $2 $3')
+}
+
+// One refund on the order: amount and where it stands. QR Ph: PayMongo gives a link where the customer claims the
+// money (valid 3 days). A PayMongo failure is shown as "processing": staff then send it another way.
+function RefundRow({ refund, method }) {
+  const done = refund.refund_status === 'completed'
+  let text
+  if (done && refund.refund_method === 'manual') text = `Refunded ${formatDate(refund.processed_at)}${refund.reference_number ? ` · ref ${refund.reference_number}` : ''}`
+  else if (done) text = `Refunded to your ${method}, ${formatDate(refund.processed_at)}`
+  else if (refund.transfer_link && refund.provider_status !== 'failed') text = 'Ready: claim it within 3 days'
+  else if (refund.provider_status && refund.provider_status !== 'failed') text = `Being sent back to your ${method}`
+  else text = `Sonic will send it back to your ${method} soon`
+
+  return (
+    <div className={`flex flex-col gap-1 rounded-lg px-3 py-2.5 ${done ? 'bg-green-50' : 'bg-amber-500/10'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-small font-semibold text-sonic-ink">
+          <Undo2 className={`size-4 ${done ? 'text-green-700' : 'text-amber-700'}`} aria-hidden="true" />
+          Refund {formatMoney(refund.amount)}
+        </span>
+        <span className={`text-right text-small ${done ? 'font-semibold text-green-700' : 'text-amber-700'}`}>{text}</span>
+      </div>
+      {!done && refund.transfer_link && refund.provider_status !== 'failed' && (
+        <a
+          href={refund.transfer_link}
+          target="_blank"
+          rel="noreferrer"
+          className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-sonic-blue px-4 font-display text-small font-semibold text-white shadow-card transition hover:bg-sonic-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sonic-blue"
+        >
+          <ExternalLink className="size-4" aria-hidden="true" />
+          Claim your refund
+        </a>
+      )}
+    </div>
+  )
 }
 
 export default function OrderTracking() {
@@ -526,6 +561,11 @@ export default function OrderTracking() {
                 </span>
               </div>
             )}
+
+            {/* Money going back (cancelled or rejected after paying online, or a lower total): what Sonic did with it */}
+            {data.refunds?.map((refund) => (
+              <RefundRow key={refund.refund_id} refund={refund} method={PAYMENT_METHOD_LABELS[payment?.payment_method] ?? 'account'} />
+            ))}
           </section>
 
           {/* Just paid on PayMongo: confirming, instead of a "Pay now" that looks like it wasn't paid */}

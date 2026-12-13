@@ -899,6 +899,8 @@ export async function placeOrder({ customer_id, address, lines, stores, payment_
 //   history = order_status_history, oldest first
 //   payment = the latest payments row
 //   rider   = the current (or completing) rider with vehicle details, or null if none yet
+//   refunds = money going back to the customer (amount, refund_status, refund_method, provider_status, transfer_link,
+//             reference_number, processed_at), oldest first
 //   item_changes = order_item_changes (items the store didn't have), oldest first, with changed_by_role;
 //   order.waiting_for_customer = an item is not available and the customer has not chosen yet
 export async function getOrderDetails(order_id, customer_id) {
@@ -960,6 +962,7 @@ export async function getOrderDetails(order_id, customer_id) {
   return {
     order: { ...order, fulfillment_type: orderFulfillmentType(stores), waiting_for_customer: hasUnavailableItem(order_id) },
     stores, history: orderHistory, item_changes, payment, rider, rider_location,
+    refunds: refunds.filter((r) => payments.some((p) => p.payment_id === r.payment_id && p.order_id === order_id)),
   }
 }
 
@@ -1001,8 +1004,72 @@ export async function cancelOrder(order_id, customer_id, reason) {
 // Notifications (API): report → the customer ("Kusina doesn't have Tapsilog ×2 right now. Open your order to choose…")
 // + staff and the rider; a choice → staff and the rider (by the customer) or the customer (by staff).
 export const order_item_changes = []
-// Pending refunds (the API's refunds table; staff process them on Payments). No demo rows.
+// Refunds (the API's refunds table). No demo rows. Staff pay them back on the Refunds page (getRefunds below).
 export const refunds = []
+
+// ---------- Refunds page (decision Dec 14, 2026; the API's refunds.service.js) ----------
+// A refund row is made when a paid online order is cancelled or rejected, paid after cancelling, or its total gets
+// lower (an item the store didn't have). Staff pay it back: "Refund via PayMongo" (PayMongo's refund API sends it to the
+// same GCash / QR Ph account; it may finish later: webhook payment.refund.updated or "Check status"; QR Ph gives a
+// transfer_link the customer opens within 3 days) or "Mark refunded by hand" (with the reference number).
+// Completed → the customer is notified and sees it on the order (getOrderDetails: refunds); audit 'refund_completed'.
+const refundView = (refund) => {
+  const payment = payments.find((p) => p.payment_id === refund.payment_id)
+  const order = customer_orders.find((o) => o.order_id === payment.order_id)
+  const customer = users.find((u) => u.user_id === order.customer_id)
+  return {
+    ...refund, payment_method: payment.payment_method, order_id: order.order_id, order_number: order.order_number,
+    paid_online: Boolean(payment.provider_reference_id), customer_name: customer.full_name, customer_contact: customer.contact_number,
+  }
+}
+
+// GET /staff/refunds -> { refunds }: pending ones (oldest first), then those done in the last 14 days
+export async function getRefunds() {
+  const recent = (r) => r.processed_at && Date.now() - new Date(r.processed_at) < 14 * 86400000
+  return {
+    refunds: [
+      ...refunds.filter((r) => r.refund_status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at)),
+      ...refunds.filter((r) => r.refund_status !== 'pending' && recent(r)).sort((a, b) => b.processed_at.localeCompare(a.processed_at)),
+    ].map(refundView),
+  }
+}
+
+// POST /staff/refunds/:id/paymongo -> { refund } or { error: 'not_pending' | 'already_sent' | 'not_online' | 'payments_unavailable' }
+// (here PayMongo always answers "processing"; the real one may also succeed at once, or give a QR Ph transfer_link)
+export async function refundViaPaymongo(staff_id, refund_id) {
+  const refund = refunds.find((r) => r.refund_id === refund_id)
+  if (!refund) return { error: 'not_found' }
+  if (refund.refund_status !== 'pending') return { error: 'not_pending' }
+  if (refund.provider_refund_id && refund.provider_status !== 'failed') return { error: 'already_sent' }
+  if (!refundView(refund).paid_online) return { error: 'not_online' }
+  Object.assign(refund, { refund_method: 'paymongo', provider_refund_id: `ref_${refund_id}`, provider_status: 'processing', processed_by: staff_id })
+  return { refund: refundView(refund) }
+}
+
+// POST /staff/refunds/:id/check -> { refund } or { error: 'not_sent' }: asks PayMongo (here: it has finished)
+export async function checkRefundStatus(staff_id, refund_id) {
+  const refund = refunds.find((r) => r.refund_id === refund_id)
+  if (!refund) return { error: 'not_found' }
+  if (!refund.provider_refund_id) return { error: 'not_sent' }
+  if (refund.refund_status === 'pending') {
+    Object.assign(refund, { provider_status: 'succeeded', refund_status: 'completed', processed_at: new Date().toISOString() })
+    audit(staff_id, 'refund_completed', 'refunds', refund_id, null, { amount: refund.amount, method: 'paymongo' })
+  }
+  return { refund: refundView(refund) }
+}
+
+// POST /staff/refunds/:id/manual { reference_number } -> { refund } or { error: 'reference_required' | 'not_pending' | 'already_sent' }
+export async function markRefundedByHand(staff_id, refund_id, reference_number) {
+  const refund = refunds.find((r) => r.refund_id === refund_id)
+  if (!refund) return { error: 'not_found' }
+  const reference = String(reference_number ?? '').trim()
+  if (!reference || reference.length > 100) return { error: 'reference_required' }
+  if (refund.refund_status !== 'pending') return { error: 'not_pending' }
+  if (refund.provider_refund_id && refund.provider_status !== 'failed') return { error: 'already_sent' }
+  Object.assign(refund, { refund_status: 'completed', refund_method: 'manual', reference_number: reference, processed_by: staff_id, processed_at: new Date().toISOString() })
+  audit(staff_id, 'refund_completed', 'refunds', refund_id, null, { amount: refund.amount, method: 'manual', reference_number: reference })
+  return { refund: refundView(refund) }
+}
 export const BEFORE_PICKUP = ['pending', 'confirmed', 'preparing', 'ready_for_pickup']
 
 function hasUnavailableItem(order_id) {

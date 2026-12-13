@@ -1,6 +1,7 @@
 import { query, withTransaction } from '../../db.js'
 import { conflict, notFound } from '../../middleware/errors.js'
 import { notify, notifyStaff } from '../../utils/notify.js'
+import { processRefundEvent } from './refunds.service.js'
 import { createSession, expireSession, isOnlineMethod, isPaymongoReady, paidPaymentOf, retrieveSession, toCentavos } from './paymongo.js'
 
 // Online payments. The checkout session id (cs_...) is kept in payments.provider_reference_id.
@@ -161,8 +162,11 @@ export async function handleEvent(event) {
     const { rows } = await db.query('SELECT event_id, processed_at FROM payment_webhook_events WHERE provider_event_id = $1 FOR UPDATE', [eventId])
     if (rows[0].processed_at) return
 
+    // payment.refund.updated: a refund sent from the Refunds page finished or failed (refunds.service.js).
     // Other events (e.g. payment.failed: the customer may simply try again on the same page) are only stored.
-    const paymentId = type === 'checkout_session.payment.paid' ? await processPaidSession(db, event.data.attributes.data) : null
+    let paymentId = null
+    if (type === 'checkout_session.payment.paid') paymentId = await processPaidSession(db, event.data.attributes.data)
+    if (type === 'payment.refund.updated') paymentId = await processRefundEvent(db, event.data.attributes.data)
     await db.query('UPDATE payment_webhook_events SET processed_at = now(), payment_id = $2 WHERE event_id = $1', [rows[0].event_id, paymentId])
   })
 }

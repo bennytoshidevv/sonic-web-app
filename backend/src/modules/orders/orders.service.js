@@ -13,6 +13,7 @@ import { PAYMENT_METHOD_NAMES, firstName, formatMoney, notifyStaff } from '../..
 //   order   = customer_orders row + fulfillment_type ('to_buy' | 'to_pickup', calculated)
 //   stores  = order_restaurants (primary first) + restaurant name + that store's order_items
 //   history = order_status_history, oldest first
+//   refunds = money going back to the customer, oldest first
 //   item_changes = order_item_changes (items the store didn't have), oldest first; order.waiting_for_customer
 //   payment = the latest payments row
 //   rider   = the current rider who accepted, else the rider who completed it, else null
@@ -95,6 +96,15 @@ function orderDetailsSql({ storeContacts = false, historyNames = false, waitingF
       SELECT to_jsonb(p) FROM payments p
        WHERE p.order_id = o.order_id
        ORDER BY p.payment_id DESC LIMIT 1),
+    -- Money going back to the customer (refunds.service.js), oldest first. transfer_link: QR Ph, where they claim it.
+    'refunds', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('refund_id', r.refund_id, 'amount', r.amount, 'reason', r.reason,
+                                          'refund_status', r.refund_status, 'refund_method', r.refund_method,
+                                          'provider_status', r.provider_status, 'transfer_link', r.transfer_link,
+                                          'reference_number', r.reference_number, 'created_at', r.created_at,
+                                          'processed_at', r.processed_at) ORDER BY r.refund_id)
+        FROM refunds r JOIN payments rp ON rp.payment_id = r.payment_id
+       WHERE rp.order_id = o.order_id), '[]'),
     'rider', (
       SELECT jsonb_build_object('user_id', u.user_id, 'full_name', u.full_name, 'contact_number', u.contact_number,
                                 'vehicle_type', rp.vehicle_type, 'plate_number', rp.plate_number)

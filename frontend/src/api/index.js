@@ -136,7 +136,7 @@ export const checkOnlinePayment = (order_id) => api.post(`/payments/orders/${ord
 export const startOnlinePayment = (order_id) => api.post(`/payments/orders/${order_id}/checkout`)
 
 export const getCustomerOrders = () => api.get('/orders')
-// { order, stores, history, item_changes, payment, rider }, or null when it isn't this customer's order.
+// { order, stores, history, item_changes, payment, refunds, rider }, or null when it isn't this customer's order.
 export const getOrderDetails = async (order_id) => orNull(await api.get(`/orders/${order_id}`))
 
 // Returns { order } or { error: 'not_cancellable' }.
@@ -211,6 +211,16 @@ export const getOrderForStaff = async (order_id) => orNull(await api.get(`/staff
 // A to-buy order stops at confirmed (a rider is auto-assigned); a to-pickup order needs its stores sent before preparing.
 export const advanceOrderByStaff = (order_id) => api.post(`/staff/orders/${order_id}/advance`)
 // Returns { order } or { error: 'not_allowed' | 'reason_required' }.
+// ---- Refunds page ----
+// { refunds }: every refund still to pay back, then those done in the last 14 days (with order, customer, method)
+export const getRefunds = () => api.get('/staff/refunds')
+// PayMongo sends it back to the same GCash / QR Ph account. Returns { refund } or { error: 'already_sent' | 'not_online' | ... }
+export const refundViaPaymongo = (refund_id) => api.post(`/staff/refunds/${refund_id}/paymongo`)
+// Asks PayMongo how a sent refund is doing. Returns { refund } or { error: 'not_sent' }
+export const checkRefundStatus = (refund_id) => api.post(`/staff/refunds/${refund_id}/check`)
+// Staff sent it themselves. Returns { refund } or { error: 'reference_required' | 'not_pending' | 'already_sent' }
+export const markRefundedByHand = (refund_id, reference_number) => api.post(`/staff/refunds/${refund_id}/manual`, { reference_number })
+
 export const rejectOrderByStaff = (order_id, reason) => api.post(`/staff/orders/${order_id}/reject`, { reason })
 // The store said an item is not available (the customer is told and chooses). Returns { ok } or { error }.
 export const markItemUnavailable = (order_id, order_item_id) => api.post(`/staff/orders/${order_id}/items/${order_item_id}/unavailable`)

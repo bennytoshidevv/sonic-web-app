@@ -12,6 +12,7 @@ import LiveOrders from '@operator/pages/LiveOrders'
 import Menus from '@operator/pages/Menus'
 import OrderDetails from '@operator/pages/OrderDetails'
 import Restaurants from '@operator/pages/Restaurants'
+import Refunds from '@operator/pages/Refunds'
 import Settlements from '@operator/pages/Settlements'
 import Users from '@operator/pages/Users'
 
@@ -39,6 +40,7 @@ export default function AdminRoutes() {
         <Route path="menus" element={<Menus />} />
         <Route path="users" element={<Users />} />
         <Route path="settlements" element={<Settlements />} />
+        <Route path="refunds" element={<Refunds />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<AccountProfile loginPath="/admin/login" />} />
       </Route>

@@ -67,6 +67,14 @@ export function createSession({ order, payment, lineItems }) {
 export const retrieveSession = (id) => call('GET', `/v1/checkout_sessions/${encodeURIComponent(id)}`)
 export const expireSession = (id) => call('POST', `/v1/checkout_sessions/${encodeURIComponent(id)}/expire`)
 
+// Refunds (POST /v1/refunds): sends money of a paid payment (pay_...) back to the same GCash / QR Ph / card account.
+// amount in centavos (at least 100). For QR Ph, PayMongo answers with a transfer_link where the customer claims it.
+// Returns the refund { id: 'ref_...', attributes: { status, transfer_link, ... } }.
+export function createRefund({ paymentId, amount, notes }) {
+  return call('POST', '/v1/refunds', { amount: toCentavos(amount), payment_id: paymentId, reason: 'requested_by_customer', notes })
+}
+export const retrieveRefund = (id) => call('GET', `/v1/refunds/${encodeURIComponent(id)}`)
+
 // The paid payment inside a session (PayMongo: at most one), or undefined.
 export function paidPaymentOf(session) {
   return session?.attributes?.payments?.find((p) => p?.attributes?.status === 'paid')

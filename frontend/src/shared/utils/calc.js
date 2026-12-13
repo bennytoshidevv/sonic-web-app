@@ -149,3 +149,13 @@ export function percentChange(current, previous) {
 export function orderFulfillmentType(stores) {
   return stores.some((s) => s.fulfillment_type === 'to_pickup') ? 'to_pickup' : 'to_buy'
 }
+
+// Customer cancel window (decision Dec 14, 2026): a customer may cancel a pending order only within 10 minutes of
+// placing it; after that only Sonic can cancel it (so a paid online order is refunded only if cancelled in time or by
+// Sonic). Exception: while an item the store didn't have waits for the customer's choice, they may still cancel.
+export const CANCEL_WINDOW_MINUTES = 10
+
+// The moment the customer can no longer cancel (a Date), from the order's placed_at.
+export function cancelDeadline(placedAt) {
+  return new Date(new Date(placedAt).getTime() + CANCEL_WINDOW_MINUTES * 60 * 1000)
+}

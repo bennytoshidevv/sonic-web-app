@@ -127,6 +127,10 @@ the blank start's admin uses `ADMIN_PASSWORD` (empty = `sonic1234` on a local DB
   COD amount follows the new total, a paid online order gets a pending refund (a replacement may not cost more:
   409 `over_paid_amount`). Logic: `backend/src/modules/orders/items.service.js` (+ shared `cancel.service.js`), UI:
   `frontend/src/shared/components/UnavailableItems.jsx`. Existing DB: `npm run db:migrate:item-unavailable`.
+- Customer cancel window (decision Dec 14, 2026): customers may cancel a pending order only within 10 minutes of placing it
+  (`CANCEL_WINDOW_MINUTES` / `cancelDeadline()` in calc.js, both copies; 409 `cancel_time_over`), so a paid online order is
+  refunded only if cancelled in time or by Sonic. Staff reject / cancel is unchanged; the item-not-available cancel is
+  allowed at any time until pickup. No database change (`placed_at`).
 - Refunds (decision Dec 14, 2026): a paid online order that is cancelled / rejected (or gets a lower total) gets a
   pending `refunds` row. Staff pay it back on the Refunds page (`/operator/refunds`, `/api/staff/refunds`): "Refund via
   PayMongo" (refund API, back to the same GCash / QR Ph account; QR Ph gives a claim link valid 3 days; finished by the

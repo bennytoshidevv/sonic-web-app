@@ -15,7 +15,7 @@ import { useRefundDone } from '@customer/hooks/useRefundDone'
 import { useAuth } from '@shared/auth/AuthContext'
 import { cancelOrder, checkOnlinePayment, confirmOrderReceived, getOrderDetails, reportNotReceived, resolveUnavailableItem, startOnlinePayment } from '@api'
 import { errorText } from '@shared/utils/errors'
-import { orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
+import { CANCEL_WINDOW_MINUTES, cancelDeadline, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime, mapsLink } from '@shared/utils/format'
 import { CUSTOMER_CANCEL_REASONS, OTHER_REASON, PAYMENT_METHOD_LABELS, orderStatusMessage } from '@shared/utils/labels'
 import { isValidReason } from '@shared/utils/validate'
@@ -106,6 +106,19 @@ export default function OrderTracking() {
   }, [needsCheck, checks, maxChecks, orderId])
   const checkingPayment = needsCheck && checks < maxChecks
 
+  // Cancel window: a pending order can be cancelled only within 10 minutes of placing it (cancelDeadline() in calc.js,
+  // the API checks the same rule). `now` ticks every 15 s while the window is open, so "X min left" counts down and
+  // the Cancel button goes away by itself when the time is up.
+  const [now, setNow] = useState(() => Date.now())
+  const deadline = data ? cancelDeadline(data.order.placed_at).getTime() : 0
+  const inCancelTime = now < deadline
+  const pendingNow = data?.order.order_status === 'pending'
+  useEffect(() => {
+    if (!pendingNow || !inCancelTime) return
+    const timer = setInterval(() => setNow(Date.now()), 15 * 1000)
+    return () => clearInterval(timer)
+  }, [pendingNow, inCancelTime])
+
   function refresh() {
     setRefreshing(true)
     setRefreshKey(refreshKey + 1)
@@ -132,7 +145,8 @@ export default function OrderTracking() {
   const waitingForReceipt = status === 'delivered' && !order.received_at
   // The store didn't have an item: the order waits for the customer's choice, who may also cancel it (until pickup)
   const waitingForMe = Boolean(order.waiting_for_customer) && !isCancelled
-  const canCancel = status === 'pending' || waitingForMe
+  const canCancel = (status === 'pending' && inCancelTime) || waitingForMe
+  const minutesLeft = Math.max(1, Math.ceil((deadline - now) / 60000))
 
   // Totals from the frozen order data (calc.js)
   const allItems = stores.flatMap((store) => store.items)
@@ -190,9 +204,10 @@ export default function OrderTracking() {
       const text = {
         reason_required: 'Please choose a reason.',
         invalid_reason: 'Please write your reason in words (at least 5 characters).',
+        cancel_time_over: `Sorry, orders can be cancelled only within ${CANCEL_WINDOW_MINUTES} minutes of placing them. Need help? Call Sonic.`,
       }[result.error]
       setCancelError(text ?? errorText(result, 'This order can no longer be cancelled: the store already confirmed it.'))
-      if (result.error === 'not_cancellable') refresh()
+      if (result.error === 'not_cancellable' || result.error === 'cancel_time_over') refresh()
       return
     }
     setCancelOpen(false)
@@ -590,10 +605,22 @@ export default function OrderTracking() {
           {/* Actions: cancel while pending (or while an item waits for the customer's choice), rate once received */}
           {/* While an item waits, the card above has "Cancel the whole order" */}
           {canCancel && !waitingForMe && (
-            <Button variant="danger" fullWidth onClick={openCancel}>
-              <XCircle className="size-5" aria-hidden="true" />
-              Cancel order
-            </Button>
+            <div className="flex flex-col gap-1.5">
+              <Button variant="danger" fullWidth onClick={openCancel}>
+                <XCircle className="size-5" aria-hidden="true" />
+                Cancel order
+              </Button>
+              <p className="text-center text-caption text-sonic-muted">
+                You can cancel until {formatTimestampTime(deadline)} ({minutesLeft} min left).
+              </p>
+            </div>
+          )}
+          {/* Pending but the 10 minutes are over: say why there is no Cancel button */}
+          {status === 'pending' && !inCancelTime && !waitingForMe && (
+            <p className="rounded-lg bg-sonic-bg px-3 py-2 text-center text-small text-sonic-muted">
+              Orders can be cancelled only within {CANCEL_WINDOW_MINUTES} minutes of placing them. Need to change something?
+              Call or text Sonic below.
+            </p>
           )}
           {status === 'delivered' && order.received_at && (
             <Button fullWidth onClick={() => navigate(`/customer/orders/${order.order_id}/rate`)}>

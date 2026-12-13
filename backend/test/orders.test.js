@@ -159,6 +159,28 @@ describe('cancelling', () => {
     assert.equal((await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Ordered by mistake' }, token)).status, 200)
   })
 
+  test('only within 10 minutes of placing it (409 cancel_time_over), and the order stays pending', async () => {
+    const late = (await place({})).body.order
+    await pool.query("UPDATE customer_orders SET placed_at = now() - interval '11 minutes' WHERE order_id = $1", [late.order_id])
+    const res = await call('POST', `/orders/${late.order_id}/cancel`, { reason: 'Changed my mind' }, token)
+    assert.equal(res.status, 409)
+    assert.equal(res.body.error, 'cancel_time_over')
+    assert.equal((await call('GET', `/orders/${late.order_id}`, null, token)).body.order.order_status, 'pending')
+
+    const inTime = (await place({})).body.order
+    await pool.query("UPDATE customer_orders SET placed_at = now() - interval '9 minutes' WHERE order_id = $1", [inTime.order_id])
+    assert.equal((await call('POST', `/orders/${inTime.order_id}/cancel`, { reason: 'Changed my mind' }, token)).status, 200)
+  })
+
+  test('after 10 minutes still allowed while an item the store did not have waits for the customer', async () => {
+    const { order } = (await place({})).body
+    await pool.query("UPDATE customer_orders SET placed_at = now() - interval '30 minutes' WHERE order_id = $1", [order.order_id])
+    await pool.query("UPDATE order_items SET unavailable_at = now(), unavailable_by = (SELECT user_id FROM users WHERE role = 'operator' LIMIT 1) WHERE order_id = $1", [order.order_id])
+    const res = await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'They did not have it' }, token)
+    assert.equal(res.status, 200)
+    assert.equal(res.body.order.order_status, 'cancelled')
+  })
+
   test("not after it was confirmed, and not someone else's order", async () => {
     assert.equal((await call('POST', '/orders/1001/cancel', {}, maria)).body.error, 'not_cancellable')
     assert.equal((await call('POST', '/orders/1004/cancel', {}, token)).status, 404)

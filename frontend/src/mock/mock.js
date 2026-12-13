@@ -1,4 +1,5 @@
 import {
+  cancelDeadline,
   deliveryGross,
   gasAllowanceFor,
   orderExtraStoreFees,
@@ -1053,16 +1054,19 @@ export async function getOrderDetails(order_id, customer_id) {
   }
 }
 
-// Customers can cancel while the order is pending, and until pickup when the store didn't have an item and the order
-// waits for their choice ("Cancel the whole order"). Like staff rejecting it: the rider is freed and a paid online
+// Customers can cancel while the order is pending and only within 10 minutes of placing it (CANCEL_WINDOW_MINUTES,
+// cancelDeadline() in calc.js; decision Dec 14, 2026: after that only Sonic can cancel, so no refund for a late change
+// of mind): 'cancel_time_over'. At any time until pickup when the store didn't have an item and the order waits for
+// their choice ("Cancel the whole order"). Like staff rejecting it: the rider is freed and a paid online
 // payment gets a pending refund of what was not refunded yet (the API's cancel.service.js).
 // The reason is required and must be a real one (isRealReason: 5+ characters, 3+ letters, not one letter repeated);
 // the page offers a list (CUSTOMER_CANCEL_REASONS in labels.js) or "Other reason" written in words.
-// Returns { order } or { error: 'not_cancellable' | 'reason_required' | 'invalid_reason' }.
+// Returns { order } or { error: 'not_cancellable' | 'cancel_time_over' | 'reason_required' | 'invalid_reason' }.
 export async function cancelOrder(order_id, customer_id, reason) {
   const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
   const waitingForMe = order && BEFORE_PICKUP.includes(order.order_status) && hasUnavailableItem(order_id)
   if (!order || (order.order_status !== 'pending' && !waitingForMe)) return { error: 'not_cancellable' }
+  if (!waitingForMe && Date.now() >= cancelDeadline(order.placed_at).getTime()) return { error: 'cancel_time_over' }
   if (!reason || !reason.trim()) return { error: 'reason_required' }
   if (!isRealReason(reason.trim())) return { error: 'invalid_reason' }
   reason = reason.trim()

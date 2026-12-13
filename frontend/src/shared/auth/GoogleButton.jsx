@@ -20,7 +20,7 @@ function GoogleLogo() {
 // "Continue with Google" / "Sign up with Google". onCredential(credential) runs after the person chose their Google
 // account. text: 'continue_with' | 'signup_with'.
 // Google draws its own button in a frame we can't restyle (only 32px or 40px tall, its own font). So the button you see
-// is ours, the same size and font as "Log in" with the Google logo (allowed by Google's branding rules), and Google's
+// is ours, the same size as "Log in" (text in Inter, not bold) with the Google logo (allowed by Google's branding rules), and Google's
 // real button lies on top of it, invisible and stretched to cover it: a tap or click still goes straight to Google.
 export default function GoogleButton({ onCredential, text = 'continue_with' }) {
   const outer = useRef(null)
@@ -66,7 +66,7 @@ export default function GoogleButton({ onCredential, text = 'continue_with' }) {
       {/* What people see (hover and keyboard focus show through from Google's invisible button) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-3 rounded-full border border-sonic-border bg-white font-display text-base font-semibold text-sonic-ink transition group-hover:bg-sonic-bg group-focus-within:outline-2 group-focus-within:outline-offset-2 group-focus-within:outline-sonic-blue"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center gap-3 rounded-full border border-sonic-border bg-white font-sans text-base font-medium text-sonic-ink transition group-hover:bg-sonic-bg group-focus-within:outline-2 group-focus-within:outline-offset-2 group-focus-within:outline-sonic-blue"
       >
         <GoogleLogo />
         {LABELS[text] ?? LABELS.continue_with}

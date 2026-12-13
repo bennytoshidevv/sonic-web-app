@@ -104,6 +104,30 @@ export async function startCheckout(orderId, customerId) {
   return result
 }
 
+// "Is my order paid?" (POST /payments/orders/:id/check). The order page asks this when it opens, and a few times right
+// after the customer comes back from PayMongo, so they don't see "Pay now" for an order they just paid while the
+// webhook is on its way (or was missed). Only ASKS PayMongo about the page already opened: it never opens a new one.
+// Returns { payment_status: 'pending' | 'paid' | ... }.
+export async function checkPayment(orderId, customerId) {
+  return withTransaction(async (db) => {
+    const { rows: orders } = await db.query('SELECT * FROM customer_orders WHERE order_id = $1 AND customer_id = $2 FOR UPDATE', [orderId, customerId])
+    const order = orders[0]
+    if (!order) throw notFound('not_found', 'Order not found')
+    const { rows: payments } = await db.query('SELECT * FROM payments WHERE order_id = $1 ORDER BY payment_id DESC LIMIT 1 FOR UPDATE', [orderId])
+    const payment = payments[0]
+    if (!payment || !isOnlineMethod(payment.payment_method)) throw conflict('not_online', 'This order is paid in cash on delivery')
+    // Nothing to ask: not pending, or the PayMongo page was never opened. A cancelled order is asked too: if the
+    // customer paid just before cancelling, markPaid records the refund.
+    if (payment.payment_status !== 'pending' || !payment.provider_reference_id || !isPaymongoReady()) {
+      return { payment_status: payment.payment_status }
+    }
+    const session = await retrieveSession(payment.provider_reference_id)
+    if (!paidPaymentOf(session)) return { payment_status: 'pending' }
+    await markPaid(db, order, payment, session)
+    return { payment_status: 'paid' }
+  })
+}
+
 // After an order is cancelled, close its checkout page so it can't be paid any more. Best effort: the order is
 // already cancelled, and if the customer was just paying, markPaid records a refund.
 export async function closeCheckout(orderId) {

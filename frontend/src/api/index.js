@@ -128,6 +128,10 @@ export async function getPaymentMethods() {
   return result.error ? { methods: ['cod'] } : result
 }
 
+// "Is my order paid?": asks PayMongo about the order's open payment page (never opens a new one) and marks it paid
+// if so. Returns { payment_status } or { error }.
+export const checkOnlinePayment = (order_id) => api.post(`/payments/orders/${order_id}/check`)
+
 // Opens the PayMongo page of an unpaid online order. Returns { checkout_url } or { error: 'already_paid' | ... }.
 export const startOnlinePayment = (order_id) => api.post(`/payments/orders/${order_id}/checkout`)
 

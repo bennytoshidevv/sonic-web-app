@@ -214,6 +214,7 @@ An id in the path or query that is not a positive whole number gives 400 `invali
 | **Online payments** (module 10) | | | Off (503 `payments_unavailable`) while the PayMongo keys are empty; COD is not affected |
 | GET | `/api/payments/methods` | public | → `{ methods }`: what checkout offers now: `['cod']`, plus `ONLINE_PAYMENT_METHODS` (default `gcash`, `qr_ph`) when both PayMongo keys are set (`getPaymentMethods`) |
 | POST | `/api/payments/orders/:id/checkout` | customer | → `{ checkout_url }` (PayMongo page for my unpaid gcash/maya/qr_ph/card order; an open session is reused). 404 `not_found`; 409 `not_online`, `already_paid`, `not_payable`; 502 `payment_provider_error` |
+| POST | `/api/payments/orders/:id/check` | customer | → `{ payment_status }`: "is my order paid?" Asks PayMongo about the open payment page (never opens a new one) and marks it paid if so. The order page asks once when it opens, and up to 6 times after PayMongo sends the customer back (`?payment=done`), so "Pay now" only shows for a really unpaid order. 404 `not_found`, 409 `not_online` (`checkOnlinePayment`) |
 | POST | `/api/payments/webhook` | PayMongo (signed) | PayMongo event → `{ ok }`; 401 `invalid_signature`. Raw event stored once; `checkout_session.payment.paid` marks the payment paid |
 
 ## Folder structure

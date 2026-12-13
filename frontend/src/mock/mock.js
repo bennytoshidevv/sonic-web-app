@@ -775,6 +775,17 @@ export async function addCustomerAddress({ user_id, barangay_id, other_barangay 
 // ONLINE_PAYMENT_METHODS (default gcash,qr_ph) can add maya and card, which must also be on in the PayMongo dashboard.
 const ONLINE_PAYMENT_METHODS = ['gcash', 'qr_ph']
 
+// POST /payments/orders/:id/check: "is my order paid?" The order page asks when it opens (and a few times right after
+// PayMongo sends the customer back with ?payment=done). The API asks PayMongo about the order's open payment page and
+// marks it paid if PayMongo says so; it never opens a new page. Returns { payment_status } or { error: 'not_online' }.
+export async function checkOnlinePayment(order_id, customer_id) {
+  const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
+  if (!order) return { error: 'not_found' }
+  const payment = payments.filter((p) => p.order_id === order_id).at(-1)
+  if (!payment || payment.payment_method === 'cod') return { error: 'not_online' }
+  return { payment_status: payment.payment_status }
+}
+
 // GET /payments/methods (public): which methods checkout shows right now. Returns { methods: ['cod', 'gcash', 'qr_ph'] }.
 export async function getPaymentMethods() {
   return { methods: ['cod', ...ONLINE_PAYMENT_METHODS] }

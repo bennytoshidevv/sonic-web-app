@@ -36,6 +36,17 @@
 
   /* Soft card shadow */
   --shadow-card: 0 2px 8px rgba(11, 16, 51, 0.08);
+
+  /* Landing page photo strips: slide left forever (the strip holds two copies, so -50% lands on the start again) */
+  --animate-marquee: marquee 45s linear infinite;
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
 }
 
 @layer base {

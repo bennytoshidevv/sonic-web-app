@@ -70,6 +70,11 @@ export default function Home() {
     .sort((a, b) => rank(a) - rank(b))
   const openCount = visible.filter((r) => r.open_status === 'open').length
 
+  // Banner on computers: a line about the stores and, on the right, photos of food categories that have a restaurant
+  const categoriesInUse = sortCuisines(cuisines).filter((c) => restaurants.some((r) => r.cuisines.includes(c.cuisine_name)))
+  const bannerFoods = categoriesInUse.filter((c) => c.image_url).slice(0, 4)
+  const openTotal = restaurants.filter((r) => r.open_status === 'open').length
+
   function clearFilters() {
     setSearch('')
     setCuisine(ALL)
@@ -93,7 +98,8 @@ export default function Home() {
       {/* Hero banner: the page's only gradient */}
       <section className="relative overflow-hidden rounded-xl bg-linear-135 from-sonic-blue to-sonic-violet p-4 text-white shadow-card md:p-6">
         <div aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-8 size-28 rounded-full bg-white/10 blur-xl md:size-48" />
-        <div className="relative flex flex-col items-start gap-2">
+        <div className="relative flex items-center justify-between gap-6">
+        <div className="flex flex-col items-start gap-2">
           <h1 className="flex items-center gap-1.5 font-display text-h3 font-bold md:text-h2">
             Hungry? We deliver fast.
             <Zap className="size-5 shrink-0 fill-sonic-bolt text-sonic-bolt" aria-hidden="true" />
@@ -102,13 +108,42 @@ export default function Home() {
             <Clock className="size-3.5" aria-hidden="true" />
             Open daily 7:30 AM – 8:30 PM
           </span>
+          {/* Computers only: phones keep the short banner */}
+          {restaurants.length > 0 && (
+            <p className="hidden max-w-md text-body text-white/85 md:block">
+              Food from {restaurants.length} partner restaurants in Sipocot
+              {openTotal > 0 && `, ${openTotal} open now`}. Pick a store, or tap a food to see who serves it.
+            </p>
+          )}
+        </div>
+
+        {/* Computers only: food photos; tapping one picks that category below */}
+        {bannerFoods.length > 0 && (
+          <ul className="hidden shrink-0 items-center md:flex">
+            {bannerFoods.map((c, i) => (
+              <li key={c.cuisine_id ?? c.cuisine_name} className={i > 0 ? '-ml-4' : ''}>
+                <button
+                  type="button"
+                  onClick={() => setCuisine(c.cuisine_name)}
+                  title={c.cuisine_name}
+                  aria-label={`Show ${c.cuisine_name} restaurants`}
+                  className={`block overflow-hidden rounded-2xl ring-4 ring-white/25 shadow-card transition hover:z-10 hover:-translate-y-1 hover:rotate-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                    i % 2 ? 'rotate-3' : '-rotate-3'
+                  }`}
+                >
+                  <img src={c.image_url} alt="" className="size-20 object-cover lg:size-24" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         </div>
       </section>
 
       {/* Food category tabs with photos. A category no restaurant offers yet is hidden (it would show nothing);
           it appears by itself once an operator tags a restaurant with it. */}
       <CuisineTabs
-        options={sortCuisines(cuisines).filter((c) => restaurants.some((r) => r.cuisines.includes(c.cuisine_name)))}
+        options={categoriesInUse}
         value={cuisine}
         onChange={setCuisine}
       />

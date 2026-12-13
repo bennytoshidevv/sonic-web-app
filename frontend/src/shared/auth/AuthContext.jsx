@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { SESSION_ENDED_EVENT, clearSession, isSessionError, loadSession, saveSession } from '@api/client'
 import { getMe } from '@api'
+import { googleSignedOut } from '@shared/auth/google'
 
 // Keeps the logged-in user (without password) and their login token for the whole app.
 // Saved in sessionStorage as { token, user } so a page refresh keeps you logged in.
@@ -65,6 +66,7 @@ export function AuthProvider({ children }) {
   function signOut() {
     clearSession()
     setUser(null)
+    googleSignedOut()
   }
 
   return <AuthContext.Provider value={{ user, signIn, signOut }}>{checking ? null : children}</AuthContext.Provider>

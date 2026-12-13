@@ -20,7 +20,9 @@ export default function GoogleButton({ onCredential, text = 'continue_with' }) {
         google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (answer) => callback.current(answer.credential) })
         google.accounts.id.renderButton(box.current, {
           theme: 'outline',
-          size: 'large',
+          // 'medium': Google never shows its personalized "Continue as <name>" version at this size (Google's docs,
+          // "Personalized button"), so everyone sees the plain "Continue with Google" / "Sign up with Google" button.
+          size: 'medium',
           shape: 'pill',
           text,
           logo_alignment: 'center',

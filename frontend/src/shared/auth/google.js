@@ -24,6 +24,12 @@ export function loadGoogleScript() {
   return loading
 }
 
+// After logging out: Google records that the person signed out of our site (Google's docs ask for this on log out),
+// so it doesn't pick the same account again by itself. Only if Google's script was loaded on this page.
+export function googleSignedOut() {
+  window.google?.accounts?.id?.disableAutoSelect()
+}
+
 // Reads the name and email inside a credential, ONLY to show them on the page (e.g. "Applying as …").
 // The API never trusts this: it checks the credential with Google itself.
 export function readGoogleProfile(credential) {

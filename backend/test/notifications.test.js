@@ -485,7 +485,7 @@ describe('reminders', () => {
     assert.equal(r.level, 'urgent')
     assert.equal(r.link, `/customer/orders/${order.order_id}`)
     assert.equal(await reminder(other.token, 'pay_now'), undefined)
-    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Test' }, me.token)
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Test order' }, me.token)
     assert.equal(await reminder(me.token, 'pay_now'), undefined)
   })
 
@@ -530,7 +530,7 @@ describe('reminders', () => {
     // A new order is live and waits for confirmation; cancelling it takes it off the badge
     const order = await placeOrder(TO_BUY)
     assert.deepEqual(await counts(ev.ana), { total: before.total + 1, needs_action: before.needs_action + 1 })
-    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Test' }, me.token)
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Test order' }, me.token)
     assert.deepEqual(await counts(ev.ana), before)
 
     // Rider R2 accepted the reminder order (still in transit): 1 delivery, nothing to answer

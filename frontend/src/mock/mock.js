@@ -969,11 +969,16 @@ export async function getOrderDetails(order_id, customer_id) {
 // Customers can cancel while the order is pending, and until pickup when the store didn't have an item and the order
 // waits for their choice ("Cancel the whole order"). Like staff rejecting it: the rider is freed and a paid online
 // payment gets a pending refund of what was not refunded yet (the API's cancel.service.js).
-// Returns { order } or { error: 'not_cancellable' }.
+// The reason is required and must be a real one (isRealReason: 5+ characters, 3+ letters, not one letter repeated);
+// the page offers a list (CUSTOMER_CANCEL_REASONS in labels.js) or "Other reason" written in words.
+// Returns { order } or { error: 'not_cancellable' | 'reason_required' | 'invalid_reason' }.
 export async function cancelOrder(order_id, customer_id, reason) {
   const order = customer_orders.find((o) => o.order_id === order_id && o.customer_id === customer_id)
   const waitingForMe = order && BEFORE_PICKUP.includes(order.order_status) && hasUnavailableItem(order_id)
   if (!order || (order.order_status !== 'pending' && !waitingForMe)) return { error: 'not_cancellable' }
+  if (!reason || !reason.trim()) return { error: 'reason_required' }
+  if (!isRealReason(reason.trim())) return { error: 'invalid_reason' }
+  reason = reason.trim()
   for (const item of order_items.filter((i) => i.order_id === order_id)) {
     item.unavailable_at = null
     item.unavailable_by = null
@@ -2477,12 +2482,20 @@ export async function undoOrderByStaff(staff_id, order_id) {
   return { order: { ...order } }
 }
 
+// A cancel / reject reason someone will read: at least 5 characters, 3+ letters, not one letter repeated.
+// Same rule as the API's isRealReason() and the frontend's isValidReason().
+function isRealReason(text) {
+  const letters = text.match(/\p{L}/gu) ?? []
+  return text.length >= 5 && letters.length >= 3 && new Set(letters.map((l) => l.toLowerCase())).size >= 2
+}
+
 // Reject (cancel) an order before the rider picks it up. The reason is shown to the customer.
 // Ends any rider assignment; the rider becomes available again if they have no other delivery.
 export async function rejectOrderByStaff(staff_id, order_id, reason) {
   const order = customer_orders.find((o) => o.order_id === order_id)
   if (!order || !['pending', 'confirmed', 'preparing', 'ready_for_pickup'].includes(order.order_status)) return { error: 'not_allowed' }
   if (!reason || !reason.trim()) return { error: 'reason_required' }
+  if (!isRealReason(reason.trim())) return { error: 'invalid_reason' }
   const now = localDateTime(new Date())
   order.order_status = 'cancelled'
   order.cancellation_reason = reason.trim()

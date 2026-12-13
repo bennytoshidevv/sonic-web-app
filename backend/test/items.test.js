@@ -157,7 +157,7 @@ describe('a paid online order', () => {
   test('without a missing item, a confirmed order still can not be cancelled by the customer', async () => {
     const id = await place([{ item_id: 1, quantity: 1 }])
     await staffPost(`/${id}/advance`)
-    assert.equal((await call('POST', `/orders/${id}/cancel`, { reason: 'x' }, customer)).body.error, 'not_cancellable')
+    assert.equal((await call('POST', `/orders/${id}/cancel`, { reason: 'Changed my mind' }, customer)).body.error, 'not_cancellable')
     await staffPost(`/${id}/reject`, { reason: 'Test cleanup' })
   })
 })

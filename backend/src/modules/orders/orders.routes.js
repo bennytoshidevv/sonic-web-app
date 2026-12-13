@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { badRequest, conflict, notFound } from '../../middleware/errors.js'
 import { markOrderNotificationsRead, notify, notifyStaff } from '../../utils/notify.js'
-import { checkReceiver, optionalText, toId } from '../../utils/validate.js'
+import { checkReceiver, optionalText, reasonText, toId } from '../../utils/validate.js'
 import { closeCheckout } from '../payments/payments.service.js'
 import { availablePaymentMethods } from '../payments/paymongo.js'
 import { cancelOrder } from './cancel.service.js'
@@ -72,11 +72,12 @@ router.get('/orders/:id', ...customerOnly, async (req, res) => {
 // process (same rule as when staff reject a paid order).
 router.post('/orders/:id/cancel', ...customerOnly, async (req, res) => {
   const orderId = toId(req.params.id, 'order id')
-  const reason = optionalText(req.body?.reason, 'Reason', 300)
   const order = await withTransaction(async (db) => {
     const current = await lockOwnOrder(db, orderId, req.user.user_id)
     const waitingForMe = BEFORE_PICKUP.includes(current.order_status) && (await hasUnavailableItem(db, orderId))
     if (current.order_status !== 'pending' && !waitingForMe) throw conflict('not_cancellable', 'Only pending orders can be cancelled')
+    // Checked after "can it be cancelled?", so a confirmed order says so first. 400 reason_required / invalid_reason.
+    const reason = reasonText(req.body?.reason)
     return cancelOrder(db, current, { reason, byUserId: req.user.user_id, byCustomer: true })
   })
   closeCheckout(orderId) // not awaited: the customer shouldn't wait for PayMongo (it never throws)

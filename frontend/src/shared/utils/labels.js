@@ -1,6 +1,17 @@
 // Display names for ERD enum values.
 
 // payments.payment_method (cod is the default)
+// Why a customer cancels (the dropdown on their order). "Other reason" asks them to write it.
+export const OTHER_REASON = 'Other reason'
+export const CUSTOMER_CANCEL_REASONS = [
+  'I changed my mind',
+  'I ordered by mistake',
+  'I want to change my order or address',
+  'It is taking too long',
+  'An item I wanted is not available',
+  OTHER_REASON,
+]
+
 export const PAYMENT_METHOD_LABELS = {
   cod: 'Cash on Delivery',
   gcash: 'GCash',

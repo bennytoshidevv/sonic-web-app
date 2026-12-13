@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Bike, Clock, Info, MessageSquareText, Phone, RotateCcw, Star, Store, Zap } from 'lucide-react'
+import { ArrowRight, Bike, CircleCheckBig, Clock, Info, MessageSquareText, Phone, RotateCcw, Star, Store, Zap } from 'lucide-react'
 import StatusBadge from '@shared/components/StatusBadge'
 import { averageRating, orderExtraStoreFees, orderItemsSubtotal, orderTotal } from '@shared/utils/calc'
 import { formatDate, formatMoney, formatTimestampTime } from '@shared/utils/format'
@@ -25,6 +25,10 @@ export default function OrderCard({ entry, onReorder }) {
   const total = orderTotal(orderItemsSubtotal(items), order.base_delivery_fee, orderExtraStoreFees(stores))
   const rating = averageRating(reviews)
   const trackUrl = `/customer/orders/${order.order_id}`
+  // Money going back after paying online: "Refund on the way" until every refund is done
+  const refunds = entry.refunds ?? []
+  const refundAmount = refunds.reduce((sum, r) => sum + Number(r.amount), 0)
+  const refundWaiting = refunds.some((r) => r.refund_status === 'pending')
 
   return (
     <article className={`flex flex-col gap-3 rounded-xl bg-white p-4 shadow-card ${isCancelled ? 'opacity-90' : ''}`}>
@@ -106,6 +110,15 @@ export default function OrderCard({ entry, onReorder }) {
         <p className="flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-small text-red-700">
           <Info className="size-4 shrink-0 text-red-600" aria-hidden="true" />
           Cancelled: {order.cancellation_reason}
+        </p>
+      )}
+
+      {refunds.length > 0 && (
+        <p
+          className={`flex items-center gap-2 rounded-lg p-2.5 text-small font-semibold ${refundWaiting ? 'bg-amber-500/10 text-amber-700' : 'bg-green-50 text-green-700'}`}
+        >
+          {refundWaiting ? <Clock className="size-4 shrink-0" aria-hidden="true" /> : <CircleCheckBig className="size-4 shrink-0" aria-hidden="true" />}
+          {refundWaiting ? `Refund of ${formatMoney(refundAmount)} on the way. Please wait.` : `Refunded ${formatMoney(refundAmount)}`}
         </p>
       )}
 

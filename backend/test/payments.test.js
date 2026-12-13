@@ -161,7 +161,7 @@ describe('checkout session', () => {
     assert.equal((await pay(order.order_id, await loginAs('operator@sonic.ph'))).status, 403)
     assert.equal((await call('POST', `/payments/orders/${order.order_id}/checkout`, {})).status, 401)
     assert.equal((await pay('abc')).body.error, 'invalid_id')
-    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'x' }, me)
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Changed my mind' }, me)
     assert.equal((await pay(order.order_id)).body.error, 'not_payable')
   })
 
@@ -201,19 +201,19 @@ describe('checkout session', () => {
     assert.equal((await check(order.order_id, other)).status, 404) // someone else's order
     const cod = await place('cod')
     assert.equal((await check(cod.order_id)).body.error, 'not_online')
-    for (const o of [unopened, cod]) await call('POST', `/orders/${o.order_id}/cancel`, { reason: 'x' }, me)
+    for (const o of [unopened, cod]) await call('POST', `/orders/${o.order_id}/cancel`, { reason: 'Changed my mind' }, me)
   })
 
   test('cancelling closes the checkout page', async () => {
     const { order, session } = await checkout('card')
-    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'x' }, me)
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Changed my mind' }, me)
     for (let i = 0; i < 50 && session.attributes.status !== 'expired'; i++) await new Promise((r) => setTimeout(r, 20))
     assert.equal(session.attributes.status, 'expired')
   })
 
   test('a staff rejection closes it too', async () => {
     const { order, session } = await checkout('card')
-    await call('POST', `/staff/orders/${order.order_id}/reject`, { reason: 'x' }, await loginAs('operator@sonic.ph'))
+    await call('POST', `/staff/orders/${order.order_id}/reject`, { reason: 'Store closed early' }, await loginAs('operator@sonic.ph'))
     for (let i = 0; i < 50 && session.attributes.status !== 'expired'; i++) await new Promise((r) => setTimeout(r, 20))
     assert.equal(session.attributes.status, 'expired')
   })
@@ -323,7 +323,7 @@ describe('webhook', () => {
 
   test('paid after the order was cancelled: a pending refund', async () => {
     const { order, payment, session } = await checkout('gcash')
-    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'x' }, me)
+    await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Changed my mind' }, me)
     await webhook(paidEvent(session, payment.amount * 100))
     const refunds = await rowsOf('SELECT * FROM refunds WHERE payment_id = $1', payment.payment_id)
     assert.equal(refunds.length, 1)
@@ -358,7 +358,7 @@ describe('which methods checkout offers (GET /payments/methods)', () => {
     assert.equal((await rowsOf('SELECT count(*)::int AS n FROM customer_orders'))[0].n, before)
     const qr = await checkout('qr_ph') // QR Ph works like GCash
     assert.deepEqual(qr.session.attributes.payment_method_types, ['qrph'])
-    await call('POST', `/orders/${qr.order.order_id}/cancel`, { reason: 'x' }, me)
+    await call('POST', `/orders/${qr.order.order_id}/cancel`, { reason: 'Changed my mind' }, me)
   })
 
   test('maya / card can be switched on by the setting alone; unknown names are ignored', async () => {
@@ -395,14 +395,14 @@ describe('without PayMongo keys', () => {
   test('COD still works; checkout and webhook answer 503', async () => {
     const order = await place('cod')
     assert.equal((await paymentOf(order.order_id)).payment_status, 'pending')
-    const cancelled = await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'x' }, me)
+    const cancelled = await call('POST', `/orders/${order.order_id}/cancel`, { reason: 'Changed my mind' }, me)
     assert.equal(cancelled.status, 200)
     const res = await pay(online.order_id)
     assert.equal(res.status, 503)
     assert.equal(res.body.error, 'payments_unavailable')
     assert.equal((await webhook({ data: {} })).status, 503)
     assert.equal(requests.length, 0)
-    await call('POST', `/orders/${online.order_id}/cancel`, { reason: 'x' }, me)
+    await call('POST', `/orders/${online.order_id}/cancel`, { reason: 'Changed my mind' }, me)
   })
 })
 

@@ -169,6 +169,8 @@ describe('rejecting', () => {
     const noReason = await call('POST', `/staff/orders/${order.order_id}/reject`, { reason: '  ' }, operator)
     assert.equal(noReason.status, 400)
     assert.equal(noReason.body.error, 'reason_required')
+    const tooShort = await call('POST', `/staff/orders/${order.order_id}/reject`, { reason: 'x' }, operator)
+    assert.equal(tooShort.body.error, 'invalid_reason')
 
     const res = await call('POST', `/staff/orders/${order.order_id}/reject`, { reason: 'Store ran out of chicken' }, operator)
     assert.equal(res.status, 200)
@@ -203,8 +205,8 @@ describe('rejecting', () => {
   })
 
   test('not after pickup', async () => {
-    assert.equal((await call('POST', '/staff/orders/1001/reject', { reason: 'x' }, operator)).body.error, 'not_allowed')
-    assert.equal((await call('POST', '/staff/orders/1002/reject', { reason: 'x' }, operator)).status, 409)
+    assert.equal((await call('POST', '/staff/orders/1001/reject', { reason: 'Store closed early' }, operator)).body.error, 'not_allowed')
+    assert.equal((await call('POST', '/staff/orders/1002/reject', { reason: 'Store closed early' }, operator)).status, 409)
   })
 })
 

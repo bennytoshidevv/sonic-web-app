@@ -54,6 +54,20 @@ export function optionalText(value, name, maxLength) {
   return text === '' ? null : text
 }
 
+// A cancel / reject reason, which the customer or staff read: required, at most 300 characters, and a real reason:
+// at least 5 characters with at least 3 letters, not one character repeated ("x", "....", "12345", "aaaaa" are refused).
+// Same rule as isValidReason() in the frontend's shared/utils/validate.js.
+export function reasonText(value) {
+  const text = optionalText(value, 'Reason', 300)
+  if (!text) throw badRequest('reason_required', 'Choose a reason')
+  if (!isRealReason(text)) throw badRequest('invalid_reason', 'Write a clear reason, in words (at least 5 characters)')
+  return text
+}
+export function isRealReason(text) {
+  const letters = text.match(/\p{L}/gu) ?? []
+  return text.length >= 5 && letters.length >= 3 && new Set(letters.map((l) => l.toLowerCase())).size >= 2
+}
+
 // Optional web link (e.g. a store's m.me Messenger link): must start with https:// so the page never opens an
 // unsafe or javascript: link. '' becomes null.
 export function optionalHttpsLink(value, name, maxLength = 255) {

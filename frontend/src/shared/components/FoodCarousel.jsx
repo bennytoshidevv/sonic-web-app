@@ -68,10 +68,17 @@ export default function FoodCarousel({ slides, label }) {
             loading={i < 2 ? 'eager' : 'lazy'}
             className={`size-full object-cover transition-transform duration-[4000ms] ease-out ${i === current && !reducedMotion ? 'scale-105' : 'scale-100'}`}
           />
-          {/* A very light darkening over the whole photo, plus a soft shadow behind the letters, keeps the white text
-              readable on bright and dark photos alike, with no box around it (and no gradient: the hero keeps the
-              page's only one). The text sits in the lower-left corner, above the dots. */}
+          {/* Keeps the white text readable whatever the photo's colors, with no box around it:
+              - a very light darkening over the whole photo;
+              - a little blur on the lower part of the photo, behind the text. It fades out upward (a mask, not a
+                colored gradient: the hero keeps the page's only one), so there is no visible edge;
+              - a soft shadow behind the letters.
+              The text sits in the lower-left corner, above the dots. */}
           <span aria-hidden="true" className="absolute inset-0 bg-sonic-ink/20" />
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-1/2 bg-sonic-ink/10 backdrop-blur-[6px] [mask-image:linear-gradient(to_top,black_55%,transparent)]"
+          />
           <figcaption className="absolute inset-x-0 bottom-10 px-6 text-left text-white [text-shadow:0_2px_10px_rgb(11_16_51/0.75),0_1px_2px_rgb(11_16_51/0.6)] md:bottom-12 md:px-8">
             <span className="block font-display text-[30px] leading-9 font-bold md:text-[40px] md:leading-[48px]">{slide.title}</span>
             {slide.text && <span className="mt-1 block text-body font-medium text-white/95 md:text-base">{slide.text}</span>}

@@ -70,15 +70,15 @@ export default function FoodCarousel({ slides, label }) {
           />
           {/* Keeps the white text readable whatever the photo's colors, with no box around it:
               - a very light darkening over the whole photo;
-              - a little blur on the lower part of the photo, behind the text. It fades out upward (a mask, not a
-                colored gradient: the hero keeps the page's only one), so there is no visible edge;
+              - a soft blur on the lower part of the photo, behind the text. It is three thin layers, each lower one
+                a bit stronger, and each fades out over its whole height (a mask, not a colored gradient: the hero
+                keeps the page's only one). Together the blur grows slowly toward the bottom, with no visible line;
               - a soft shadow behind the letters.
               The text sits in the lower-left corner, above the dots. */}
           <span aria-hidden="true" className="absolute inset-0 bg-sonic-ink/20" />
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-1/2 bg-sonic-ink/10 backdrop-blur-[6px] [mask-image:linear-gradient(to_top,black_55%,transparent)]"
-          />
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3/5 bg-sonic-ink/10 backdrop-blur-[1px] [mask-image:linear-gradient(to_top,black,transparent)]" />
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/5 backdrop-blur-[2px] [mask-image:linear-gradient(to_top,black,transparent)]" />
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/4 backdrop-blur-[3px] [mask-image:linear-gradient(to_top,black,transparent)]" />
           <figcaption className="absolute inset-x-0 bottom-10 px-6 text-left text-white [text-shadow:0_2px_10px_rgb(11_16_51/0.75),0_1px_2px_rgb(11_16_51/0.6)] md:bottom-12 md:px-8">
             <span className="block font-display text-[30px] leading-9 font-bold md:text-[40px] md:leading-[48px]">{slide.title}</span>
             {slide.text && <span className="mt-1 block text-body font-medium text-white/95 md:text-base">{slide.text}</span>}
